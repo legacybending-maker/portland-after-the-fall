@@ -62,9 +62,11 @@ Matches in unlabelled pictures are inferred from the look and props.
 
 See the [visual reference list](README.md#visual-references) for the files. They are kept in the private campaign Drive folder, not in this repository.
 
-### From the posters (Proposed)
+### From the posters
 
-The posters are generated artwork, so their text is not canon until William confirms it.
+**Title and signature gear (Established):** accepted on 2026-12-26 as a starting point. They can change as the campaign progresses.
+
+**Everything else on the posters (Proposed):** generated text, not canon until William confirms it.
 
 - **Title:** The Reluctant Raconteur.
 - **Other names:** Ambivalent Bard, Sheepish Chef, Restless Repairer, Resourceful Tinkerer, Perpetual Improviser.
@@ -82,7 +84,9 @@ The areas in section 1 describe what William is good at. Any signature Bard magi
 
 ## 6. Equipment and inventory
 
-**TBD.** No specific items have been confirmed. Items seen in artwork are visual direction, not inventory.
+**Signature gear (Established, may change):** the Bottomless Pockets, traveling workshop and repair kit, camp cook kit and recipe journal, mandolin, rope, chain, fasteners, and "useful bits".
+
+Other items seen in artwork are visual direction, not inventory.
 
 ## 7. Companions
 
@@ -139,13 +143,13 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | 2026-12-26 | Initial record created from the character bible supplied by Jeff. No in-game developments yet. | Awaiting player review |
 | 2026-12-26 | Visual references in the campaign Drive folder reviewed and recorded in section 3. No change to established facts. | Awaiting player review |
 | 2026-12-26 | More artwork and photographs added to Drive and recorded in section 3. No change to established facts. | Awaiting player review |
+| 2026-12-26 | Poster title and gear accepted, open to change. | Reported by Jeff |
 
 ## 11. Open questions and unconfirmed information
 
 All optional. Players can answer whenever they like, or discover the answers through play.
 
 - Does he have any signature Bard magic or performance style?
-- Which parts of the poster does William want to keep?
 - What is his species?
 - What is his background as a hermit?
 - What are his personal goals?
