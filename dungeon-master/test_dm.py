@@ -732,8 +732,10 @@ class PasteOnWindows(unittest.TestCase):
             window = subprocess.Popen([sys.executable, "-c", child, str(heard)], cwd=here,
                                       creationflags=subprocess.CREATE_NEW_CONSOLE)
             try:
-                subprocess.run([sys.executable, str(here / "type_into_window.py"), str(window.pid), typed],
-                               check=True, creationflags=subprocess.DETACHED_PROCESS)
+                typing = subprocess.run(
+                    [sys.executable, str(here / "type_into_window.py"), str(window.pid), typed],
+                    capture_output=True, text=True, creationflags=subprocess.DETACHED_PROCESS)
+                self.assertEqual(typing.returncode, 0, typing.stderr)
                 window.wait(30)
             finally:
                 window.kill()
