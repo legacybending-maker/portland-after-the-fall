@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Portland After the Fall</title>
+<meta name="claude:search" content="Illustrated campaign website for Portland After the Fall, a family tabletop roleplaying game. Visitors read about the world, explore an interactive map of an overgrown Portland, Oregon, and meet the five heroes. Looks like a green and rose illustrated travel poster. Also called a D&D campaign site or party page.">
+<meta name="description" content="A family adventure in an overgrown Portland, Oregon.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10372f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze+Gotisch:wght@600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <img src="art/hero.svg" alt="A green suspension bridge with pointed spires, covered in gardens and vines, above a river with a small sailing raft. Roses and ferns grow in the foreground.">
+  <nav aria-label="Sections">
+    <a href="#world">World</a><a href="#map">Map</a><a href="#party">Party</a><a href="#story" data-needs="story">Story</a><a href="#gallery" data-needs="gallery">Gallery</a>
+  </nav>
+  <div class="title">
+    <h1>Portland After the Fall</h1>
+    <p>The city fell. The forest moved in. Five people are about to find out what happens next.</p>
+  </div>
+</header>
+<main>
+  <section id="world" class="band world">
+    <h2>Nobody agrees on how it ended</h2>
+    <div class="cols">
+      <p><strong>The Fall</strong> Ask five survivors what caused it and you will get five answers. None of them have to be lying.</p>
+      <p><strong>The city now</strong> Firs stand in the avenues, foundries sit silent on the river, and people are rebuilding with whatever still works.</p>
+      <p><strong>The strange part</strong> Magic is loose in the Willamette Valley. Some of it is dangerous, some of it is kind, and some of it is just odd.</p>
+    </div>
+  </section>
+
+  <section id="map" class="band map">
+    <div class="maphead">
+      <h2>The city we know</h2>
+      <p>Choose a place to lift the mist around it. Places the party visits stay in full color, and new ones are added as they are found.</p>
+    </div>
+    <div class="mapwrap">
+      <div class="chart" id="chart">
+        <img src="art/map-old.svg" alt="Map of Portland showing the Willamette River running north to the Columbia, with forested hills to the west.">
+        <img src="art/map-found.svg" alt="" id="found">
+        <span class="water" style="left:78%;top:15.5%;rotate:24deg">Columbia River</span>
+        <div id="pins"></div>
+      </div>
+      <div class="place" id="place" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="party" class="band party">
+    <h2>The party</h2>
+    <div class="heroes" id="heroes"></div>
+    <p class="others">Also underfoot: <b>Guivnŭ</b> the dog, and <b>Deirdre</b>, a black cat with three legs.</p>
+  </section>
+
+  <section id="story" class="band story" data-needs="story">
+    <h2>The story so far</h2>
+    <div id="chapters"></div>
+  </section>
+
+  <section id="gallery" class="band gallery" data-needs="gallery">
+    <h2>Gallery</h2>
+    <div class="pics" id="pics"></div>
+  </section>
+
+  <section class="band play">
+    <h2>How we play</h2>
+    <ul>
+      <li><strong>Say what you do.</strong> The game runs on Discord. No character sheets and no homework.</li>
+      <li><strong>Drop in any time.</strong> Post when it suits you, and the dungeon master moves everyone forward together.</li>
+      <li><strong>Miss a turn, miss nothing.</strong> Your character keeps busy in the background until you are back.</li>
+      <li><strong>Cool beats correct.</strong> A clever or ridiculous idea always deserves a chance.</li>
+    </ul>
+  </section>
+</main>
+<footer class="band">
+  <p>Portland After the Fall</p>
+  <a href="#map">Back to the map</a>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
