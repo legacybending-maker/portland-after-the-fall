@@ -1,0 +1,169 @@
+# Maegen
+
+> **Status:** Initial draft, awaiting player review.
+> Labels such as **Established**, **Proposed** and **TBD** are defined in the [character index](README.md#how-to-read-these-records).
+
+## 1. Identity and established concept
+
+| Field | Value |
+| --- | --- |
+| Character name | Maegen |
+| Player | TBD |
+| Character type | Player character |
+| Established character identity | Domestic Engineer |
+
+**Spelling:** always **Maegen** (M-A-E-G-E-N). Never use any other spelling.
+
+**Established.** Maegen is a Domestic Engineer. This is her defining character identity.
+
+In the context of Portland After the Fall, Domestic Engineer means an expert in the practical systems that make a home, household, and community function. This is intentionally broader than conventional domestic work. In a post-collapse world, keeping a household functioning is a serious engineering and logistical challenge.
+
+Maegen's concept is centered on turning difficult living conditions into a sustainable, safe, functional, and welcoming home. Her contribution is not simply maintaining a shelter. It is helping people move beyond survival and establish a life worth living.
+
+## 2. Mechanical character sheet
+
+| Field | Value |
+| --- | --- |
+| Name | Maegen |
+| Established identity | Domestic Engineer |
+| D&D class | TBD |
+| Level | TBD |
+| Subclass / specialization | TBD |
+| Species / ancestry | TBD |
+| Background | TBD |
+| Alignment | TBD |
+| Ability scores | TBD |
+| Skills | TBD |
+| Proficiencies | TBD |
+| Spells | TBD |
+| Class features | TBD |
+| Equipment | TBD |
+| Inventory | TBD |
+| Companions | TBD |
+
+## 3. Visual references
+
+**Established visual characteristics**
+
+- Dark brown hair.
+- Straight bangs.
+- Black cat-eye glasses.
+- Hoop earrings.
+- Warm, expressive smile.
+
+Her hair appears both loose and tied up in the reference photographs. Both styles are acceptable.
+
+**Initial visual interpretation.** An illustrated character poster titled "Maegen — Domestic Engineer" was generated. It shows:
+
+- Practical layered clothing.
+- Utility-oriented equipment.
+- A resourceful post-collapse adventurer aesthetic.
+- Workshop and household problem-solving details.
+- A warm, capable, approachable appearance.
+
+**Which reference to follow**
+
+- The three supplied photographs are the primary reference for facial likeness.
+- The generated poster is an illustrative interpretation, not evidence of additional personal biography.
+- Keep the photographs and the poster as separate visual-reference assets.
+
+**Image files:** none in this repository yet. Neither the three photographs nor the poster has been added.
+
+## 4. Personality and history
+
+**TBD.** Her personal history and her reason for joining the party have not been confirmed.
+
+## 5. Abilities and special features
+
+**TBD.** No formal abilities or proficiencies have been confirmed.
+
+### Areas of competence (Proposed)
+
+These are proposed expressions of her Domestic Engineer identity. Do not convert them into formal mechanical proficiencies without player confirmation.
+
+**Household systems**
+
+- Establishing and maintaining functional living spaces.
+- Organizing household resources.
+- Managing supplies and logistics.
+- Creating practical systems for everyday living.
+
+**Food and provisions**
+
+- Food preparation.
+- Food preservation.
+- Managing food supplies.
+- Making efficient use of available resources.
+
+**Repair and fabrication**
+
+- Everyday equipment repair.
+- Clothing and textile repair.
+- Crafting and improvisation.
+- Turning salvaged materials into useful objects.
+
+**Shelter and organization**
+
+- Space planning.
+- Improving shelter functionality.
+- Creating safe and comfortable environments.
+- Organizing shared spaces.
+
+**Community care**
+
+- Supporting the daily needs of a group.
+- Establishing routines and systems.
+- Helping create a sense of stability and home.
+- Practical problem-solving for the community.
+
+## 6. Equipment and inventory
+
+**TBD.** No specific items have been confirmed. Items seen in artwork are visual direction, not inventory.
+
+## 7. Companions
+
+**TBD.** No companion is recorded for this character. See [unassigned companions](README.md#known-companions).
+
+## 8. Relationships
+
+**TBD.** No relationships with other characters have been confirmed.
+
+## 9. Personal goals and story threads
+
+**Personal goals:** TBD.
+
+### Suggested themes (Proposed)
+
+These are possible directions, not established biography.
+
+- The importance of home in a dangerous world.
+- The relationship between care and practical competence.
+- Building community through everyday work.
+- Making useful things from discarded materials.
+- The difference between merely surviving and actually living.
+- The often-overlooked importance of maintaining the systems that support a community.
+
+## 10. Character development history
+
+Add new entries at the bottom. Do not edit or remove earlier ones.
+
+| Date | Development | Status |
+| --- | --- | --- |
+| 2026-12-26 | Initial record created from the character bible supplied by Jeff. No in-game developments yet. | Awaiting player review |
+
+## 11. Open questions and unconfirmed information
+
+- Who plays Maegen?
+- What D&D class or combination of classes will represent Maegen?
+- What are her levels and abilities?
+- What is her species and background?
+- What are her personal goals?
+- What is her history before joining the party?
+- What are her relationships with the other characters?
+- What are her most important areas of expertise?
+
+## Continuity rules
+
+- Domestic Engineer is the established character identity. Its mechanical representation remains open for discussion with the player.
+- Do not automatically assign Maegen an Artificer, Bard, Rogue, or any other conventional D&D class.
+- Do not invent her relationship to the other characters, her personal history, or her reason for joining the party.
