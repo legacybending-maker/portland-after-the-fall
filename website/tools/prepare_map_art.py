@@ -16,7 +16,7 @@ if alpha.getextrema()[0] > 0:
 alpha = alpha.point(lambda v: 0 if v < 40 else 255 if v > 215 else round((v - 40) * 255 / 175))
 image.putalpha(alpha)
 image = image.crop(alpha.getbbox())
-image.thumbnail((900, 900), Image.LANCZOS)
+image.thumbnail((700, 700), Image.LANCZOS)
 out = Path(__file__).resolve().parent.parent / "public" / "art" / "map" / f"{name}.webp"
-image.save(out, quality=82, method=6)
+image.save(out, quality=80, method=6)
 print(out.name, image.size, out.stat().st_size // 1024, "KB")
