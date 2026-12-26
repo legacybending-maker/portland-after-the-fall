@@ -8,7 +8,7 @@
 | Field | Value |
 | --- | --- |
 | Character name | Maegen |
-| Player | TBD |
+| Player | Maegen |
 | Character type | Player character |
 | Established character identity | Domestic Engineer |
 
@@ -26,6 +26,7 @@ Maegen's concept is centered on turning difficult living conditions into a susta
 | --- | --- |
 | Name | Maegen |
 | Established identity | Domestic Engineer |
+| Turns | Optional; the round never waits for her ([how skipped turns work](README.md#skipped-turns)) |
 | Species / ancestry | TBD |
 | Background | TBD |
 | Companions | TBD |
@@ -146,7 +147,6 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 
 All optional. Players can answer whenever they like, or discover the answers through play.
 
-- Who plays Maegen?
 - What is her species and background?
 - What are her personal goals?
 - What is her history before joining the party?

@@ -12,7 +12,7 @@ The records for the player characters in *Portland After the Fall*.
 | [Erika](erika.md) | Erika | Herbalist witch | Herbalism and natural knowledge |
 | [Quinlan](quinlan.md) | Quinlan | Warlock | Shapeshifter; associated with Dionysus |
 | [William](william.md) | William | Bard | Hermit machinist |
-| [Maegen](maegen.md) | TBD | Domestic Engineer | Household systems and practical community survival |
+| [Maegen](maegen.md) | Maegen | Domestic Engineer | Household systems and practical community survival |
 
 Maegen is always spelled **M-A-E-G-E-N**.
 
@@ -33,6 +33,18 @@ This campaign is led by story and the rule of cool. Players say what their chara
 - **Not used:** levels, experience, ability scores, alignment, subclasses, skill and proficiency lists, spell lists, and class feature lists.
 - **Items matter when the story makes them matter.** Notable items are recorded. Everyday gear is assumed.
 - **The Dungeon Master keeps the records.** Players only need to speak up when something about their character looks wrong.
+
+### Skipped turns
+
+The story never has to stop because someone is busy. Any player can miss any number of turns, without asking or explaining.
+
+- **The round moves on without them.** It resolves with whatever actions came in.
+- **Their character stays in the story.** The Dungeon Master gives them something fitting to do in the background, such as Maegen getting the camp stove working while the others scout ahead.
+- **Nothing big happens to them.** Background actions stay small and in character. The Dungeon Master does not make major choices, reveal backstory, spend important belongings, or cause lasting harm on an absent player's behalf.
+- **No penalty.** Absent characters share in what the party finds and learns.
+- **Coming back is easy.** The player gets a short recap of what happened and what their character was doing, then joins the next round.
+
+**Maegen's turns are always optional.** The round does not wait for her. If she posts before it resolves, her action counts like anyone else's.
 
 ## Known companions
 
