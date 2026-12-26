@@ -61,7 +61,7 @@ Her hair appears both loose and tied up in the reference photographs. Both style
 
 **Reference photographs:** the three photographs are in the campaign Drive folder. They match the characteristics above.
 
-**Poster:** still missing. The "Maegen — Domestic Engineer" poster is not in the Drive folder yet, and she does not appear in either party picture.
+**Poster:** still missing. The "Maegen — Domestic Engineer" poster is not in the Drive folder yet, and she does not appear in any other artwork.
 
 See the [visual reference list](README.md#visual-references) for the files. They are kept in the private campaign Drive folder, not in this repository.
 

@@ -60,9 +60,12 @@ This is all the game needs. Levels, ability scores, and spell lists are [not use
 
 **What the available artwork shows**
 
-- *Party walking* and *Party resting*: long hair, a long graying beard, a flat cap, and a green-brown cloak. He wears a large brass compass or ship's-wheel pendant. He carries a staff and lantern when walking, and has glasses and a bandolier of tools when resting.
+- **Consistent look:** long brown hair, a long graying beard, round glasses, a flat tweed cap, and a green-brown cloak. He carries a lantern, tool rolls, a satchel, and a large brass compass or ship's-wheel device.
+- *Jeff portrait*: he studies a glowing carved stone in a mossy forest.
+- *Jeff and Erika*, *Jeff, Erika, and Quinlan*, and the party pictures show the same look.
+- *Party above the cavern* is a looser comic version with a long dark beard, a helmet, and a sword.
 
-The pictures are not labelled, so matching this figure to Jeff is an inference from the established look and props.
+Matches in unlabelled pictures are inferred from the look and props.
 
 **Reference photographs:** three photographs and one video. The video has not been reviewed.
 
@@ -111,6 +114,7 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | --- | --- | --- |
 | 2026-12-26 | Initial record created from the character bible supplied by Jeff. No in-game developments yet. | Awaiting player review |
 | 2026-12-26 | Visual references in the campaign Drive folder reviewed and recorded in section 3. No change to established facts. | Awaiting player review |
+| 2026-12-26 | More artwork and photographs added to Drive and recorded in section 3. No change to established facts. | Awaiting player review |
 
 ## 11. Open questions and unconfirmed information
 

@@ -49,27 +49,28 @@ This is all the game needs. Levels, ability scores, and spell lists are [not use
 
 **What the available artwork shows**
 
-- *Party walking* and *Party resting*: short brown hair, wire-rimmed glasses, no beard, a blue work shirt, and a leather tool apron. He carries a mandolin. An anvil and gears sit beside him when resting. The pictures are not labelled, so matching this figure to William is an inference from the established look and props.
-- *William poster*: labelled with his name. It shows a full beard, round glasses, a flat cap, a guitar, and a very well stocked tool rig with a cast-iron pan.
+- **Consistent look:** short brown hair, wire-rimmed glasses, no beard, rolled sleeves, and a leather tool apron or vest full of tools. He usually carries a mandolin.
+- *William poster*: labelled with his name. It shows the same look with a mandolin, a cast-iron pan, a black cat, and a German shepherd.
+- *William, Erika, and Kylie*: a comic version. He plays a flower-painted guitar while Kylie, on his shoulder, greets Erika.
+- *Party above the cavern*: a comic version with Kylie riding on his pack.
 
-**Differences to resolve**
+Matches in unlabelled pictures are inferred from the look and props.
 
-- The poster gives him a beard and cap. The two party pictures do not. Which look is right is TBD.
-- None of the three pictures shows Kylie. The poster shows a black cat and a German shepherd with him instead.
+**Superseded:** *William poster, earlier version* shows him with a full beard and cap. The newer poster, the other artwork, and the reference photographs all show no beard. The earlier version is kept as history.
 
-**Reference photographs:** none yet.
+**Reference photographs:** five. One shows him with an opossum on his shoulder, presumably Kylie.
 
 See the [visual reference list](README.md#visual-references) for the files. They are kept in the private campaign Drive folder, not in this repository.
 
-### From the poster (Proposed)
+### From the posters (Proposed)
 
-The poster is generated artwork, so its text is not canon until William confirms it.
+The posters are generated artwork, so their text is not canon until William confirms it.
 
 - **Title:** The Reluctant Raconteur.
-- **Other names:** Sheepish Chef, Restless Repairer, Resourceful Tinkerer, Perpetual Improviser.
-- **Description:** a poet at heart and a machinist by habit, who would rather be in his shop with a good meal on the stove and a story half-finished.
-- **Role:** mechanic, builder, and problem-solver; quartermaster; cook and morale officer; storykeeper and occasional bard; turns found junk into vital gear.
-- **Signature gear:** over-engineered tool rig; portable cook kit and spice pouch; field repair kit; rope, chain, and climbing gear; notebooks, poetry, and half-finished stories; a collection of "curious items".
+- **Other names:** Ambivalent Bard, Sheepish Chef, Restless Repairer, Resourceful Tinkerer, Perpetual Improviser.
+- **Description:** a storyteller at heart, a machinist by habit, and a cook when the party is hungry, who would rather be in his shop with a good meal on the stove and a story half-finished. The earlier version says "poet" instead of "storyteller".
+- **Role:** fixes, builds, and keeps things running; turns scrap into possibility; cooks surprisingly well; shares stories, songs, and questionable puns.
+- **Signature gear:** the Bottomless Pockets, traveling workshop and repair kit, camp cook kit and recipe journal, mandolin, rope, chain, fasteners, and "useful bits".
 
 ## 4. Personality and history
 
@@ -137,13 +138,13 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | --- | --- | --- |
 | 2026-12-26 | Initial record created from the character bible supplied by Jeff. No in-game developments yet. | Awaiting player review |
 | 2026-12-26 | Visual references in the campaign Drive folder reviewed and recorded in section 3. No change to established facts. | Awaiting player review |
+| 2026-12-26 | More artwork and photographs added to Drive and recorded in section 3. No change to established facts. | Awaiting player review |
 
 ## 11. Open questions and unconfirmed information
 
 All optional. Players can answer whenever they like, or discover the answers through play.
 
 - Does he have any signature Bard magic or performance style?
-- Does he have a beard, as on the poster, or not, as in the party pictures?
 - Which parts of the poster does William want to keep?
 - What is his species?
 - What is his background as a hermit?
