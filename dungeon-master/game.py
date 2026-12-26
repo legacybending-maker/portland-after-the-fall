@@ -1,6 +1,7 @@
 """The round: who has acted, when it closes, and what the game remembers."""
 
 import base64
+import hashlib
 import json
 import os
 import random
@@ -13,9 +14,12 @@ from pathlib import Path
 
 import art
 import claude_dm
+import record
+import website
 from claude_dm import ClaudeError
 from discord_api import DiscordError, sent_at, split_text
-from website import WebsiteError, slug
+from github import GitHubError
+from website import slug
 
 TICK = "\N{GAME DIE}"
 # What the website's dice button posts. Trusted only from a webhook, since anyone can type it.
@@ -50,6 +54,7 @@ Your character is safe whenever you're not here, and does something fitting in t
 def new_state():
     return {
         "started": False,
+        "begun": "",
         "round": 0,
         "from_notes": False,  # whether this story was opened from campaign notes
         "chapter": 0,
@@ -77,7 +82,8 @@ def new_state():
         "story": [],  # for the website: one entry per chapter
         "places": [],  # for the website: where the party has been
         "pictured": [],  # names of what an art prompt has been posted for
-        "site_shows": "",  # what the website was last given
+        "record": [],  # lasting things, kept for a later campaign
+        "published": {},  # fingerprints of what GitHub was last given
         "secret": "",
         "failures": 0,
         "retry_at": 0,
@@ -163,16 +169,17 @@ def load_notes(folder="", scrambled=None):
 
 
 class Game:
-    def __init__(self, discord, config, data, characters, world, notes=None, website=None,
+    def __init__(self, discord, config, data, characters, campaign, notes=None, site=None, archive=None,
                  ask=claude_dm.ask, now=time.time, log=print):
         self.discord = discord
         self.config = config
         self.data = Path(data)
         self.characters = characters
-        self.world = world
+        self.campaign = campaign  # campaign.json, plus its guidance and world
         self.notes = notes or {}
-        self.website = website
-        self.website_retry_at = 0
+        self.site = site  # the website's repository, if it follows the story
+        self.archive = archive  # the private repository for the record, if there is one
+        self.publish_after = {}
         self.ask = ask
         self.now = now
         self.log = log
@@ -298,7 +305,7 @@ class Game:
             self.maybe_close(actions, messages, go)
         elif state["start_wanted"] and self.may_call():
             self.play({}, state["cursor"])
-        self.update_website()
+        self.publish()
 
     def is_action(self, message):
         text = message["content"].strip()
@@ -476,7 +483,7 @@ class Game:
         self.say(f"You are **{name}**.{extra}{begin}")
 
     def seat(self, user, name):
-        around = name.split()[0].casefold() in [n.casefold() for n in self.config["play_around"]]
+        around = name.split()[0].casefold() in [n.casefold() for n in self.campaign["play_around"]]
         self.state["players"][user] = {
             "character": name, "mode": "around" if around else "wait", "away": False, "missed": 0,
         }
@@ -599,7 +606,14 @@ class Game:
             state["next_fact"] += 1
         state["recap"] = result["recap"]
         state["secret"] = scramble(result["secret_notes"])
+        if opening:
+            state["begun"] = datetime.fromtimestamp(self.now()).strftime("%Y-%m-%d-%H%M")
         self.note_for_website(result)
+        today = datetime.fromtimestamp(self.now()).strftime("%Y-%m-%d")
+        state["record"] += [
+            {"kind": item["kind"], "text": item["text"].strip(), "chapter": state["chapter"], "date": today}
+            for item in result["record"] if item["kind"] in record.KINDS and item["text"].strip()
+        ]
         state["chapter_rounds"] += not opening
         if opening:
             state["from_notes"] = bool(self.notes)
@@ -647,7 +661,7 @@ class Game:
         if not channel:
             return
         ours = {slug(name) for name in self.characters} | {slug(name.split()[0]) for name in self.characters}
-        done = {slug(name) for name in self.state["pictured"]} | art.DRAWN_PLACES | ours
+        done = {slug(name) for name in self.state["pictured"] + self.campaign["art"]["already_drawn"]} | ours
         new = []
         for picture in pictures:
             name = picture["name"].strip()[:40]
@@ -657,7 +671,7 @@ class Game:
         for kind, name, looks in new[:PICTURES_PER_ROUND]:
             self.state["pictured"].append(name)
             self.state["outbox"].append(
-                {"text": art.prompt(kind, name, looks), "nonce": secrets.token_hex(8), "channel": channel})
+                {"text": art.prompt(kind, name, looks, self.campaign["art"]), "nonce": secrets.token_hex(8), "channel": channel})
 
     # The website
 
@@ -684,25 +698,32 @@ class Game:
                 about = self.first_names(place["about"])[:400]
                 state["places"].append({"name": name, "about": about, "lat": place["lat"], "lon": place["lon"]})
 
-    def update_website(self):
-        """Publish anything new. A problem here never holds up the game."""
+    def publish(self):
+        """Send anything new to GitHub. A problem here never holds up the game."""
         state = self.state
-        shown = json.dumps([state["story"], state["places"]])
-        if not self.website or not state["story"] or shown == state["site_shows"]:
-            return
-        if self.now() < self.website_retry_at:
+        if self.site and state["story"]:
+            self.publish_one("website", json.dumps([state["story"], state["places"]]),
+                             lambda _: website.publish(self.site, state["story"], state["places"]))
+        if self.archive and state["begun"]:
+            where = record.path(self.campaign["id"], state["begun"])
+            self.publish_one("record", record.render(self.campaign["name"], state, unscramble(state["secret"])),
+                             lambda text: self.archive.save(where, text, "Update the record"))
+
+    def publish_one(self, what, content, send):
+        mark = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        if mark == self.state["published"].get(what) or self.now() < self.publish_after.get(what, 0):
             return
         try:
-            self.website.publish(state["story"], state["places"])
-        except WebsiteError as error:
+            send(content)
+        except GitHubError as error:
             refused = error.status in (401, 403, 404)
-            self.website_retry_at = self.now() + (6 * 3600 if refused else 1800)
-            advice = " Its key may have expired. Run Setup.bat to make a new one." if refused else ""
-            self.log(f"The website wasn't updated: {error}.{advice} The game carries on.")
+            self.publish_after[what] = self.now() + (6 * 3600 if refused else 1800)
+            advice = " The GitHub key may have expired. Run Setup.bat to make a new one." if refused else ""
+            self.log(f"The {what} wasn't updated: {error}.{advice} The game carries on.")
             return
-        state["site_shows"] = shown
+        self.state["published"][what] = mark
         self.save()
-        self.log("The website is up to date.")
+        self.log(f"The {what} is up to date.")
 
     def answer_questions(self):
         asked = self.state["questions"]
@@ -739,7 +760,8 @@ class Game:
             for s in state["scenes"]
         )
         sections = [
-            ("The world", self.world),
+            ("How to run this campaign", self.campaign["guidance"]),
+            ("The world everyone knows", self.campaign["world"]),
             ("Character profiles", "\n\n".join(self.characters.values())),
             ("Your private campaign notes. Never reveal them", self.chapter_notes()),
             ("Your secret_notes from last time", unscramble(state["secret"])),

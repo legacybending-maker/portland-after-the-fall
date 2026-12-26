@@ -19,11 +19,13 @@ import claude_dm
 import dm
 from claude_dm import ClaudeError
 from discord_api import Discord, DiscordError, split_text
-from website import PROGRESS, WORLD, Website, WebsiteError
+from github import GitHubError, Repository
+from website import PROGRESS, WORLD, publish
 from game import Game, NotesError, load_characters, load_notes, next_cutoff, scramble
 
 NOON = datetime(2026, 12, 26, 12, 0).timestamp()
 PARTY = {name: f"# {name}" for name in ("Jeff Ironwood-Hunt", "Erika", "William", "Quinlan", "Maegen")}
+CAMPAIGN, _ = dm.load_campaign(dm.DEFAULTS)
 JEFF, MAEGEN = "Jeff Ironwood-Hunt", "Maegen"
 
 
@@ -31,7 +33,7 @@ def scene(**changes):
     result = {
         "scene": "The river hums.", "recap": "It began.", "background": [], "party": [],
         "facts_add": [], "facts_retire": [], "secret_notes": "TWIST", "big_moment": False, "chapter": 0,
-        "pictures": [], "roll_for": [], "chapter_title": "", "chapter_story": "", "places_found": [],
+        "pictures": [], "record": [], "roll_for": [], "chapter_title": "", "chapter_story": "", "places_found": [],
     }
     result.update(changes)
     return result
@@ -74,11 +76,11 @@ class Table(unittest.TestCase):
         self.discord = FakeDiscord(self)
         self.prompts, self.replies, self.logs = [], [], []
         self.config = dict(dm.DEFAULTS, channel_id="1")
-        self.notes, self.site = {}, None
+        self.notes, self.site, self.archive = {}, None, None
         self.game = self.new_game()
 
     def new_game(self):
-        return Game(self.discord, self.config, self.data, PARTY, "Portland", self.notes, self.site, ask=self.ask,
+        return Game(self.discord, self.config, self.data, PARTY, CAMPAIGN, self.notes, self.site, self.archive, ask=self.ask,
                     now=lambda: self.clock, log=self.logs.append)
 
     def ask(self, prompt, schema, folder, model):
@@ -386,21 +388,31 @@ class Campaign(Table):
             self.assertEqual(dm.campaign_notes(self.config), self.notes)
 
 
-class FakeSite:
-    def __init__(self):
-        self.shown, self.error, self.tries = [], None, 0
+class FakeRepository:
+    """Holds files in memory. The website's world.json is always there."""
 
-    def publish(self, story, places):
+    def __init__(self):
+        world = {"bounds": {"north": 46, "south": 45, "west": -123, "east": -122},
+                 "places": [{"id": "st-johns", "name": "St. Johns"}]}
+        self.files, self.saves, self.error, self.tries = {WORLD: json.dumps(world)}, [], None, 0
+
+    def read(self, path):
         self.tries += 1
         if self.error:
             raise self.error
-        self.shown.append(json.loads(json.dumps([story, places])))
+        return "v1", self.files[path]
+
+    def save(self, path, text, message, always=False):
+        if self.error:
+            raise self.error
+        self.files[path] = text
+        self.saves.append((path, message))
 
 
 class Site(Table):
     def setUp(self):
         super().setUp()
-        self.site = FakeSite()
+        self.site, self.archive = FakeRepository(), FakeRepository()
         self.notes = {"always.md": "ALWAYS", "chapter-0.md": "PLOT0", "chapter-1.md": "PLOT1"}
         self.game = self.new_game()
 
@@ -418,37 +430,54 @@ class Site(Table):
                         places_found=[dict(albina, name="albina")])
         self.later(1)
         self.play_round(chapter_title="Upriver", chapter_story="They sailed.")
-        self.assertEqual(len(self.site.shown), 3, "only when something changed")
-        self.assertEqual(self.site.shown[0][0][0]["text"], "Jeff knocked.")
-        story, places = self.site.shown[-1]
-        self.assertEqual([(e["title"], e["text"]) for e in story], [("The bell", "They got in."), ("Upriver", "They sailed.")])
-        self.assertEqual([(p["name"], p["about"]) for p in places], [("Albina", "Jeff mended it.")])
+        self.assertEqual(len(self.site.saves), 3, "only when something changed")
+        shown = json.loads(self.site.files[PROGRESS])
+        self.assertEqual(shown["story"], [{"title": "The bell", "text": "They got in."},
+                                          {"title": "Upriver", "text": "They sailed."}])
+        self.assertEqual([(p["name"], p["about"]) for p in shown["places"]], [("Albina", "Jeff mended it.")])
+
+    def test_record_is_private_and_lasting(self):
+        self.begin()
+        self.play_round(chapter_title="The bell", chapter_story="They got in.", secret_notes="The ferryman did it",
+                        record=[{"kind": "choice", "text": "Spared the ferryman."}], chapter=1)
+        self.play_round(chapter_title="Upriver", chapter_story="They sailed.", secret_notes="The ferryman did it",
+                        record=[{"kind": "thread", "text": "Who rang the bell?"}])
+        path = "records/portland-after-the-fall-2026-12-26-1200.md"
+        text = self.archive.files[path]
+        for part in ("They got in.", "They sailed.", "Spared the ferryman. (chapter 0, 2026-12-26)",
+                     "Who rang the bell? (chapter 1", "The ferryman did it"):
+            self.assertIn(part, text)
+        self.assertNotIn("I knock", text, "no Discord messages")
+        self.assertNotIn("ferryman", self.site.files[PROGRESS] + "".join(self.logs))
+        self.assertEqual({p for p, _ in self.archive.saves}, {path})
 
     def test_trouble_never_holds_up_the_game(self):
         self.begin()
-        self.site.error = WebsiteError("GitHub answered 401", 401)
+        self.site.error = GitHubError("GitHub answered 401", 401)
         self.play_round(scene="Onward.", chapter_story="They got in.")
         self.assertEqual(self.discord.posts[-1], "Onward.")
         self.later(5)
         self.assertEqual(self.site.tries, 1)
+        self.assertEqual(len(self.archive.saves), 2, "one failing doesn't stop the other")
         self.site.error = None
         self.game = self.new_game()
         self.later(1)
-        self.assertEqual(len(self.site.shown), 1, "caught up after a restart")
+        self.assertEqual(len(self.site.saves), 1, "caught up after a restart")
 
     def test_setup_step(self):
         config = dict(self.config)
-        failures = [WebsiteError("GitHub answered 403", 403), None]
+        failures = [GitHubError("GitHub answered 403", 403), None, None]
         with mock.patch.object(dm, "DATA", self.data), mock.patch.object(dm.webbrowser, "open") as page, \
                 mock.patch("builtins.input", return_value=""), mock.patch("builtins.print"), \
                 mock.patch.object(dm.getpass, "getpass", side_effect=["wrong", "right"]), \
-                mock.patch.object(Website, "publish", side_effect=failures):
-            dm.setup_website(config)
-        self.assertEqual(config["website_key"], "right")
+                mock.patch.object(Repository, "save", side_effect=failures), \
+                mock.patch.object(Repository, "read", return_value=("v", FakeRepository().files[WORLD])):
+            dm.setup_github(config, CAMPAIGN)
+        self.assertEqual(config["github_key"], "right")
         self.assertIn("contents=write", page.call_args[0][0])
         with mock.patch("builtins.input", return_value="n"), mock.patch("builtins.print"):
-            dm.setup_website(config)
-        self.assertEqual(config["website_key"], "")
+            dm.setup_github(config, CAMPAIGN)
+        self.assertEqual(config["github_key"], "")
 
     def test_writes_one_file(self):
         world = {"bounds": {"north": 46, "south": 45, "west": -123, "east": -122},
@@ -481,15 +510,15 @@ class Site(Table):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        site = Website("key", "o/r", api=f"http://127.0.0.1:{server.server_port}")
+        site = Repository("key", "o/r", api=f"http://127.0.0.1:{server.server_port}")
         places = [{"name": n, "about": "Guivnŭ", "lat": lat, "lon": -122.5}
                   for n, lat in (("St Johns", 45.5), ("The Bell Tower", 45.5), ("The Moon", 90))]
         story = [{"chapter": 0, "title": "One", "text": "Two"}]
-        site.publish(story, places)
-        site.publish(story, places)
-        site.publish([], [], always=True)
+        publish(site, story, places)
+        publish(site, story, places)
+        publish(site, [], [], always=True)
         self.assertEqual(writes, [(f"/repos/o/r/contents/{PROGRESS}", None), (f"/repos/o/r/contents/{PROGRESS}", "v1")])
-        site.publish(story, places)
+        publish(site, story, places)
         self.assertEqual(json.loads(files[PROGRESS]), {
             "story": [{"title": "One", "text": "Two"}], "visited": ["st-johns"],
             "places": [{"id": "the-bell-tower", "name": "The Bell Tower", "about": "Guivnŭ", "lat": 45.5, "lon": -122.5}]})
@@ -610,7 +639,7 @@ class Pictures(Table):
 
     def test_prompts_fit_in_one_message(self):
         for kind in art.KINDS:
-            self.assertLess(len(art.prompt(kind, "N" * 40, "long words " * 200)), 2000)
+            self.assertLess(len(art.prompt(kind, "N" * 40, "long words " * 200, CAMPAIGN["art"])), 2000)
 
 
 class Trouble(Table):

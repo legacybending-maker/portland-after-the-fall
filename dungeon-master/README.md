@@ -17,7 +17,7 @@ You need a paid Claude plan and a Discord server you own.
 1. Get `portland-dungeon-master.zip` from the project's Library, where Claude shares files. GitHub's own **Download ZIP** also runs, but it doesn't have the campaign, only a made-up practice story. Right-click the file and choose **Extract All**.
 2. Open the `dungeon-master` folder and double-click **Setup.bat**. Windows may warn you about a downloaded file. Choose **More info**, then **Run anyway**.
 3. Follow the questions. Setup installs Python and Claude Code if they're missing, signs you in to Claude, invites the bot, and makes the `#story`, `#table-talk` and `#art-prompts` channels.
-4. The last question is optional: should the website follow the story by itself? If you say yes, a GitHub page opens to make a key that can change only this repository. Choose **Only select repositories**, pick this one, then **Generate token**, and paste the key into the setup window. It lasts a year.
+4. The last question is optional: should the program update the website and keep a record of the campaign? If you say yes, a GitHub page opens to make a key. Choose **Only select repositories**, pick the two that setup names, then **Generate token**, and paste the key into the setup window. It lasts a year.
 5. Double-click **Start.bat**. Keep its window open or minimized.
 
 ### 3. Protect your plan and your secrets
@@ -61,17 +61,17 @@ When the party meets someone who matters or finds a new place, a ready-made prom
 - **Secrets:** the dungeon master's private notes are stored scrambled on the computer. That stops accidents, not a determined reader.
 - **The campaign** comes as one scrambled file, `campaign.dat`, inside the project's ZIP. It never goes in this repository.
 - **The website** gets the story so far and newly found places after each round, first names only. It's public, so secrets never go there. If GitHub can't be reached, the game carries on and the program tries again later. Beginning a new story clears the old one from the website.
+- **The record** is kept in the private repository for the dungeon master of a later campaign: the chapters, choices that mattered, people met, how characters changed and threads left open. It holds secrets, so players shouldn't open it. It never holds Discord messages. Each story gets its own file, so nothing is overwritten.
 - **Updating:** close the window, get the newest ZIP from the project and run Setup.bat. The saved game is kept elsewhere, so it isn't affected.
 - **A new story:** run Setup.bat again. It offers to put the current story away.
 
 ## Settings
 
-Everything personal lives in `%LOCALAPPDATA%\PortlandDM`, outside this repository: the bot token, the website key, the saved game, the last 30 rounds and a log without story text. Change these in `config.json` there, then restart:
+Everything personal lives in `%LOCALAPPDATA%\PortlandDM`, outside this repository: the bot token, the GitHub key, the saved game, the last 30 rounds and a log without story text. Change these in `config.json` there, then restart:
 
 | Setting | Meaning | Starts as |
 | --- | --- | --- |
 | `cutoff` | When an unfinished round closes, in 24-hour time | `20:00` |
-| `play_around` | Characters rounds never wait for, applied when they join | `Maegen` |
 | `min_open_hours` | Shortest time a round stays open before a cutoff counts | `4` |
 | `settle_seconds` | Pause for afterthoughts once everyone has acted | `120` |
 | `check_every_seconds` | How often to look at Discord | `20` |
@@ -79,7 +79,17 @@ Everything personal lives in `%LOCALAPPDATA%\PortlandDM`, outside this repositor
 | `model` | A Claude model such as `opus` or `sonnet`. Empty uses your plan's usual one. | empty |
 | `secrets_folder` | A folder to read the campaign from instead of `campaign.dat`: `always.md`, `chapter-0.md`, `chapter-1.md` and so on | empty |
 
-How the dungeon master behaves is in [dungeon_master.md](dungeon_master.md), and what everyone knows about the world is in [world.md](world.md). Characters come from the `characters` folder.
+## What belongs to the campaign, and what belongs to the program
+
+Everything about this campaign is in [campaigns/portland-after-the-fall](campaigns/portland-after-the-fall), so another campaign can have its own folder. Setting `campaign` in `config.json` to a folder's name chooses it.
+
+| File | What it holds |
+| --- | --- |
+| `campaign.json` | Where the characters are, who rounds never wait for, channel names, the art style, and the GitHub repositories for the website and the record. Leave a repository out to go without it. |
+| `guidance.md` | The tone and house rules for the dungeon master |
+| `world.md` | What everyone knows about the setting |
+
+The program's own files work for any campaign. [dungeon_master.md](dungeon_master.md) is how the dungeon master runs a game in general. `claude_dm.py` is the only file that talks to Claude: another AI could take its place by offering the same `ask` function, plus its own sign-in check in `dm.py`.
 
 ## Not here yet
 

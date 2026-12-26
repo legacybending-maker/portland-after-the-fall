@@ -54,6 +54,9 @@ SCENE_SCHEMA = _object(
     pictures=_list(
         kind={"type": "string", "enum": ["character", "place", "scene"]}, name=TEXT, looks=TEXT
     ),
+    record=_list(
+        kind={"type": "string", "enum": ["choice", "character", "person", "thread"]}, text=TEXT
+    ),
     chapter_title=TEXT,
     chapter_story=TEXT,
     places_found=_list(name=TEXT, about=TEXT, lat={"type": "number"}, lon={"type": "number"}),

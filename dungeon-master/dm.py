@@ -1,4 +1,4 @@
-"""Portland After the Fall: runs the Discord dungeon master from this computer.
+"""Runs the Discord dungeon master from this computer.
 
     python dm.py setup    connect Discord and Claude (Setup.bat does this)
     python dm.py          run the game (Start.bat does this)
@@ -22,7 +22,8 @@ from urllib.parse import urlencode
 import claude_dm
 from discord_api import PERMISSIONS, Discord, DiscordError
 from game import Game, NotesError, load_characters, load_notes, write_json
-from website import Website, WebsiteError
+from github import GitHubError, Repository
+from website import publish as publish_website
 
 HERE = Path(__file__).resolve().parent
 # Outside the program's folder, so a new download never touches the saved game.
@@ -34,15 +35,14 @@ CONFIG_FILE = DATA / "config.json"
 LOCK_PORT = 47653
 DEFAULTS = {
     "cutoff": "20:00",
-    "play_around": ["Maegen"],
+    "campaign": "portland-after-the-fall",
     "check_every_seconds": 20,
     "settle_seconds": 120,
     "min_open_hours": 4,
     "max_calls_per_day": 24,
     "model": "",
     "secrets_folder": "",
-    "website_key": "",
-    "website_repository": "legacybending-maker/portland-after-the-fall",
+    "github_key": "",
 }
 
 
@@ -64,13 +64,26 @@ def load_config():
     return config
 
 
-def characters():
-    return load_characters(HERE.parent / "characters")
+def load_campaign(config):
+    """Everything that belongs to one campaign rather than to the program."""
+    folder = HERE / "campaigns" / config["campaign"]
+    if not (folder / "campaign.json").exists():
+        sys.exit(f"There is no campaign called {config['campaign']} in the campaigns folder.")
+    campaign = json.loads((folder / "campaign.json").read_text(encoding="utf-8-sig"))
+    campaign.update(
+        id=config["campaign"],
+        guidance=(folder / "guidance.md").read_text(encoding="utf-8-sig"),
+        world=(folder / "world.md").read_text(encoding="utf-8-sig"),
+    )
+    return campaign, load_characters(folder / campaign["characters"])
 
 
 def campaign_notes(config):
     """The private notes, if any. Keeps a copy with the saved game for later downloads."""
-    supplied, kept = HERE / "campaign.dat", DATA / "campaign.dat"
+    kept = DATA / "campaign.dat"
+    supplied = HERE / "campaigns" / config["campaign"] / "campaign.dat"
+    if not supplied.exists():
+        supplied = HERE / "campaign.dat"
     notes = load_notes(config["secrets_folder"], supplied if supplied.exists() else kept)
     if supplied.exists() and not config["secrets_folder"]:
         shutil.copyfile(supplied, kept)
@@ -123,7 +136,7 @@ def setup_claude():
     print("Claude is ready.")
 
 
-def setup_discord(config):
+def setup_discord(config, names):
     print("\n2 of 4: Discord")
     discord = Discord(config.get("token", ""))
     if not config.get("token") or not yes("Keep the bot token saved earlier?"):
@@ -147,16 +160,16 @@ def setup_discord(config):
         guilds = discord.call("GET", "/users/@me/guilds")
     guild = choose("Server:", guilds, lambda g: g["name"])
     try:
-        channel = game_channel(discord, guild, "story", "The adventure. Say what your character does.")
-        game_channel(discord, guild, "table-talk", "Planning and jokes. The dungeon master doesn't read this one.")
-        prompts = game_channel(discord, guild, "art-prompts", "Ready-to-paste picture prompts for ChatGPT.")
+        channel = game_channel(discord, guild, names["story"], "The adventure. Say what your character does.")
+        game_channel(discord, guild, names["table_talk"], "Planning and jokes. The dungeon master doesn't read this one.")
+        prompts = game_channel(discord, guild, names["art"], "Ready-to-paste picture prompts for ChatGPT.")
         config["art_channel_id"] = prompts["id"]
         if channel["id"] != config.get("channel_id"):
             discord.post(channel["id"], "The dungeon master has arrived. Type `!help` to see how to play.")
     except DiscordError as error:
         if error.status != 403:
             raise
-        sys.exit("The bot isn't allowed to make or use the #story channel. In Discord's server settings, "
+        sys.exit("The bot isn't allowed to make or use the game's channels. In Discord's server settings, "
                  "give its role 'View Channels', 'Send Messages' and 'Manage Channels', then run this again.")
     if config.get("channel_id") not in (None, channel["id"]):
         archive_story()  # a saved game belongs to the channel it was played in
@@ -191,38 +204,60 @@ def setup_game(config):
         shortcut(yes("Start the dungeon master by itself whenever you sign in to Windows?"))
 
 
-def setup_website(config):
-    print("\n4 of 4: The website (optional)")
-    if not yes("Should the website follow the story by itself?"):
-        config["website_key"] = ""
+def repository(config, campaign, use):
+    """The GitHub repository a campaign uses for something, or None."""
+    name = campaign.get(use)
+    return Repository(config["github_key"], name) if name and config["github_key"] else None
+
+
+def setup_github(config, campaign):
+    names = [campaign[use] for use in ("website_repository", "record_repository") if campaign.get(use)]
+    if not names:
         return
-    owner, name = config["website_repository"].split("/")
+    print("\n4 of 4: The website and the campaign's record (optional)")
+    print("After each round, the program can put the story on the website, and keep a private")
+    print("record of the campaign that a future one can build on.")
+    if not yes("Turn that on?"):
+        config["github_key"] = ""
+        return
     link = "https://github.com/settings/personal-access-tokens/new?" + urlencode({
-        "name": "Portland website", "target_name": owner, "expires_in": 366, "contents": "write",
-        "description": "Lets the dungeon master update the story on the website",
+        "name": "Dungeon master", "target_name": names[0].split("/")[0], "expires_in": 366, "contents": "write",
+        "description": "Lets the dungeon master update the website and the campaign's record",
     })
     state_file = DATA / "state.json"
     state = json.loads(state_file.read_text(encoding="utf-8")) if state_file.exists() else {}
     while True:
-        if not config["website_key"] or not yes("Keep the website key saved earlier?"):
+        if not config["github_key"] or not yes("Keep the GitHub key saved earlier?"):
             print("A GitHub page will open to make a key for this one job. If none opens, go to:")
             print(link)
-            print(f"Under 'Repository access', choose 'Only select repositories' and pick {name}.")
+            print("Under 'Repository access', choose 'Only select repositories' and pick:")
+            for name in names:
+                print("  " + name.split("/")[1])
             print("Then choose 'Generate token' and copy it. It stays on this computer.")
             webbrowser.open(link)
-            config["website_key"] = getpass.getpass("Paste the key (hidden), or press Enter to skip: ").strip()
-            if not config["website_key"]:
+            config["github_key"] = getpass.getpass("Paste the key (hidden), or press Enter to skip: ").strip()
+            if not config["github_key"]:
                 print("Skipped. The game works without it, and Setup.bat can add it later.")
                 return
+        site = repository(config, campaign, "website_repository")
+        archive = repository(config, campaign, "record_repository")
+        trying = "the website"
         try:
-            website = Website(config["website_key"], config["website_repository"])
-            website.publish(state.get("story", []), state.get("places", []), always=True)
-            print("The website will follow the story.")
+            if site:
+                publish_website(site, state.get("story", []), state.get("places", []), always=True)
+            trying = "the record"
+            if archive:
+                archive.save(
+                    "records/README.md",
+                    "# Campaign records\n\nWritten by the dungeon master program. "
+                    "They give away secrets, so players shouldn't read them.\n",
+                    "Check that records can be saved", always=True)
+            print("That works. Both will be kept up to date.")
             return
-        except WebsiteError as error:
-            config["website_key"] = ""
-            print(f"That didn't work. {error}.")
-            print(f"Check that the key is for {name} and that 'Contents' says 'Read and write'.")
+        except GitHubError as error:
+            config["github_key"] = ""
+            print(f"That didn't work for {trying}. {error}.")
+            print("Check that every repository listed is picked and that 'Contents' says 'Read and write'.")
 
 
 def archive_story():
@@ -255,17 +290,18 @@ def shortcut(wanted):
 
 def setup():
     config = load_config()
-    if not characters():
+    campaign, party = load_campaign(config)
+    if not party:
         sys.exit("The characters folder is missing. Download the whole repository, not just this folder.")
     if campaign_notes(config):
         print("Campaign notes found.")
     else:
         print("No campaign notes were found, so the dungeon master will make up a short practice story.")
     setup_claude()
-    setup_discord(config)
+    setup_discord(config, campaign["channels"])
     setup_game(config)
     write_json(CONFIG_FILE, config)  # so a problem in the last, optional step loses nothing
-    setup_website(config)
+    setup_github(config, campaign)
     write_json(CONFIG_FILE, config)
     print("\nAll set. Open Start.bat to begin, and keep its window open or minimized.")
 
@@ -277,12 +313,15 @@ def run():
     config = load_config()
     if not config.get("token") or not config.get("channel_id"):
         sys.exit("Run Setup.bat first.")
-    party = characters()
+    campaign, party = load_campaign(config)
     if not party:
         sys.exit("The characters folder is missing. Download the whole repository, not just this folder.")
-    website = Website(config["website_key"], config["website_repository"]) if config["website_key"] else None
-    game = Game(Discord(config["token"]), config, DATA, party,
-                (HERE / "world.md").read_text(encoding="utf-8"), campaign_notes(config), website, log=log)
+    game = Game(
+        Discord(config["token"]), config, DATA, party, campaign, campaign_notes(config),
+        site=repository(config, campaign, "website_repository"),
+        archive=repository(config, campaign, "record_repository"),
+        log=log,
+    )
     if game.notes and game.state["started"] and not game.state["from_notes"]:
         log("This story began before the campaign notes. To play the campaign, run Setup.bat and begin a new story.")
     log("The dungeon master is watching Discord. Close this window to stop.")
