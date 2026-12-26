@@ -43,6 +43,7 @@ def new_state():
         "round": 0,
         "from_notes": False,  # whether this story was opened from campaign notes
         "chapter": 0,
+        "chapter_rounds": 0,  # rounds played since this chapter began
         "cursor": None,  # last message looked at for commands
         "round_start": None,  # messages after this one belong to the open round
         "deadline": 0,
@@ -516,12 +517,13 @@ class Game:
             state["next_fact"] += 1
         state["recap"] = result["recap"]
         state["secret"] = scramble(result["secret_notes"])
+        state["chapter_rounds"] += not opening
         if opening:
             state["from_notes"] = bool(self.notes)
         elif state["from_notes"] and result["chapter"] == state["chapter"] + 1:
             # One step at a time, and never past the last chapter there is.
             if f"chapter-{result['chapter']}.md" in self.notes:
-                state["chapter"] = result["chapter"]
+                state.update(chapter=result["chapter"], chapter_rounds=0)
         written = "\n".join(f"{name}: {' / '.join(texts)}" for name, texts in actions.items())
         state["scenes"] = (state["scenes"] + [{"actions": written, "scene": result["scene"]}])[-RECENT_SCENES:]
 
@@ -611,7 +613,8 @@ class Game:
                 for name, texts in actions.items()
             ]
             task = (
-                "# Write the next scene\n\nWhat the players did this round:\n"
+                f"# Write the next scene\n\nThis is round {self.state['chapter_rounds'] + 1} of the chapter.\n\n"
+                "What the players did this round:\n"
                 f"{json.dumps(acted, ensure_ascii=False, indent=1)}\n\n{away}"
             )
         return self.context() + "\n\n" + task
