@@ -89,6 +89,13 @@ class Table(unittest.TestCase):
         self.game.tick()
         return message
 
+    def website(self, name, text):
+        message = self.add("webhook", text, bot=True)
+        message["webhook_id"] = "9"
+        message["author"]["username"] = name
+        self.game.tick()
+        return message
+
     def later(self, minutes):
         self.clock += minutes * 60
         self.game.tick()
@@ -222,6 +229,59 @@ class Rounds(Table):
         self.says("erika", "!play Jeff")
         self.assertIn("already has a player", self.discord.posts[-1])
         self.assertEqual(list(self.game.state["players"]), ["jeff"])
+
+
+class Website(Table):
+    def test_counts_as_the_players_turn(self):
+        self.begin()
+        self.game.played()["Erika"].update(missed=2, away=True)
+        self.game.state["background"]["Erika"] = ["Dried some nettles."]
+        message = self.website("Erika", "I pick the lock")
+        self.assertIn(message["id"], self.discord.ticks)
+        self.assertIn("Dried some nettles.", self.discord.posts[-1])
+        self.assertEqual((self.game.played()["Erika"]["missed"], self.game.played()["Erika"]["away"]), (0, False))
+        self.says("jeff", "!status")
+        self.assertIn("**Acted:** Erika", self.discord.posts[-1])
+        self.website("Jeff", "I hold the lamp")
+        self.says("william", "I hum")
+        self.website("Quinlan", "I become a heron")
+        self.later(3)
+        for text in ("I pick the lock", "I hold the lamp", "I become a heron"):
+            self.assertIn(text, self.prompts[0])
+        self.assertEqual(len(self.game.state["players"]), 5)
+
+    def test_seat_from_the_website_can_be_taken_over(self):
+        self.begin("jeff")
+        self.website("Erika", "I pick the lock")
+        self.website("Maegen", "I make tea")
+        self.assertEqual(self.game.played()[MAEGEN]["mode"], "around")
+        self.game.played()["Erika"]["mode"] = "around"
+        self.says("erika", "!play Erika")
+        self.assertIn("You are **Erika**", self.discord.posts[-1])
+        self.assertEqual(set(self.game.state["players"]), {"jeff", "erika", "web:Maegen"})
+        self.assertEqual(self.game.played()["Erika"]["mode"], "around", "keeps their setting")
+        self.website("Erika", "and open the door")
+        self.says("william", "!play Erika")
+        self.assertIn("already has a player", self.discord.posts[-1])
+        self.says("jeff", "!go")
+        self.assertIn("I pick the lock", self.prompts[0])
+        self.assertIn("and open the door", self.prompts[0])
+
+    def test_question(self):
+        self.begin()
+        self.replies = [{"answer": "Moss."}]
+        self.website("Erika", "? what grows here")
+        self.assertEqual(self.discord.posts, ["Moss."])
+
+    def test_other_webhooks_and_commands_are_ignored(self):
+        self.begin("jeff")
+        self.website("News", "I steal the boat")
+        self.website("erika", "I steal the boat")
+        self.website("Erika", "!go")
+        self.website("Jeff", "!away")
+        self.assertEqual(list(self.game.state["players"]), ["jeff"])
+        self.assertFalse(self.game.played()[JEFF]["away"])
+        self.assertEqual((self.prompts, self.discord.posts), ([], []))
 
 
 class Trouble(Table):

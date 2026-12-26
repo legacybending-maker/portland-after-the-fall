@@ -40,6 +40,8 @@ Type `!play` and a name in `#story` to take a character, such as `!play Erika`. 
 | `!go` | Moves on now with whoever has acted |
 | `!recap`, `!status`, `!help` | The story so far, who has acted, and these commands |
 
+Turns sent from the campaign website count too. They arrive in `#story` through a Discord webhook named after the character. Someone who has only played there can still type `!play` later and keep their character.
+
 A round closes two minutes after the last awaited player acts, or at the daily cutoff. If nobody acts, the story holds.
 
 **Nobody holds up the game.** Rounds never wait for Maegen, but her action counts whenever she posts in time. Anyone who misses two rounds in a row stops being waited for until they post. Characters whose players are away do something small and fitting in the background. When the player returns, the bot tells them what it was, and they can change it.
