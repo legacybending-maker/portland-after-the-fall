@@ -173,7 +173,7 @@
     // Landmark pictures and other scenery sit on the map and grow as it zooms.
     // A place's picture stays faint until the party has been there or it is chosen.
     const scene = (p, src) => {
-      const img = el('img', { src, alt: '', draggable: false });
+      const img = el('img', { alt: '', draggable: false, loading: 'lazy', src });
       const [x, y] = at(p.artAt || p);
       Object.assign(img.style, { left: x + '%', top: y + '%', width: (p.artWidth || 12) + '%' });
       $('scenery').append(img);
