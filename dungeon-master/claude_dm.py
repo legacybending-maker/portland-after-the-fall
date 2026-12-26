@@ -49,6 +49,7 @@ SCENE_SCHEMA = _object(
     facts_retire={"type": "array", "items": {"type": "integer"}},
     secret_notes=TEXT,
     big_moment={"type": "boolean"},
+    chapter={"type": "integer"},
     picture_request=TEXT,
 )
 ANSWER_SCHEMA = _object(answer=TEXT)

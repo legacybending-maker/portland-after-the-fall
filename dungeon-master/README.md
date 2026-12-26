@@ -14,7 +14,7 @@ You need a paid Claude plan and a Discord server you own.
 
 ### 2. Run the setup
 
-1. On this repository's page choose **Code**, then **Download ZIP**. Right-click the file and choose **Extract All**.
+1. Get `portland-dungeon-master.zip` from the project's Library, where Claude shares files. GitHub's own **Download ZIP** also runs, but it doesn't have the campaign, only a made-up practice story. Right-click the file and choose **Extract All**.
 2. Open the `dungeon-master` folder and double-click **Setup.bat**. Windows may warn you about a downloaded file. Choose **More info**, then **Run anyway**.
 3. Follow the questions. Setup installs Python and Claude Code if they're missing, signs you in to Claude, invites the bot, and makes the `#story` and `#table-talk` channels.
 4. Double-click **Start.bat**. Keep its window open or minimized.
@@ -51,7 +51,8 @@ A round closes two minutes after the last awaited player acts, or at the daily c
 - **The computer must be on and awake.** If it's off, messages wait in Discord and the game catches up later.
 - **It shares your plan's limits** with everything else you do in Claude. If a limit is reached, the bot says the dungeon master needs a breather and carries on after the reset. It asks Claude at most 24 times a day.
 - **Secrets:** the dungeon master's private notes are stored scrambled on the computer. That stops accidents, not a determined reader.
-- **Updating:** close the window, download the ZIP again and run Setup.bat. The saved game is kept elsewhere, so it isn't affected.
+- **The campaign** comes as one scrambled file, `campaign.dat`, inside the project's ZIP. It never goes in this repository.
+- **Updating:** close the window, get the newest ZIP from the project and run Setup.bat. The saved game is kept elsewhere, so it isn't affected.
 - **A new story:** run Setup.bat again. It offers to put the current story away.
 
 ## Settings
@@ -67,7 +68,7 @@ Everything personal lives in `%LOCALAPPDATA%\PortlandDM`, outside this repositor
 | `check_every_seconds` | How often to look at Discord | `20` |
 | `max_calls_per_day` | Most times to ask Claude in 24 hours | `24` |
 | `model` | A Claude model such as `opus` or `sonnet`. Empty uses your plan's usual one. | empty |
-| `secrets_folder` | A folder of private campaign notes (`.md` files) for the dungeon master | empty |
+| `secrets_folder` | A folder to read the campaign from instead of `campaign.dat`: `always.md`, `chapter-0.md`, `chapter-1.md` and so on | empty |
 
 How the dungeon master behaves is in [dungeon_master.md](dungeon_master.md), and what everyone knows about the world is in [world.md](world.md). Characters come from the `characters` folder.
 

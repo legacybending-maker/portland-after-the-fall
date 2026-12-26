@@ -16,7 +16,7 @@ import claude_dm
 import dm
 from claude_dm import ClaudeError
 from discord_api import Discord, DiscordError, split_text
-from game import Game, load_characters, next_cutoff
+from game import Game, NotesError, load_characters, load_notes, next_cutoff, scramble
 
 NOON = datetime(2026, 12, 26, 12, 0).timestamp()
 PARTY = {name: f"# {name}" for name in ("Jeff Ironwood-Hunt", "Erika", "William", "Quinlan", "Maegen")}
@@ -26,7 +26,7 @@ JEFF, MAEGEN = "Jeff Ironwood-Hunt", "Maegen"
 def scene(**changes):
     result = {
         "scene": "The river hums.", "recap": "It began.", "background": [], "party": [],
-        "facts_add": [], "facts_retire": [], "secret_notes": "TWIST", "big_moment": False,
+        "facts_add": [], "facts_retire": [], "secret_notes": "TWIST", "big_moment": False, "chapter": 0,
         "picture_request": "",
     }
     result.update(changes)
@@ -64,10 +64,11 @@ class Table(unittest.TestCase):
         self.discord = FakeDiscord(self)
         self.prompts, self.replies, self.logs = [], [], []
         self.config = dict(dm.DEFAULTS, channel_id="1")
+        self.notes = {}
         self.game = self.new_game()
 
     def new_game(self):
-        return Game(self.discord, self.config, self.data, PARTY, "Portland", ask=self.ask,
+        return Game(self.discord, self.config, self.data, PARTY, "Portland", self.notes, ask=self.ask,
                     now=lambda: self.clock, log=self.logs.append)
 
     def ask(self, prompt, schema, folder, model):
@@ -282,6 +283,95 @@ class Website(Table):
         self.assertEqual(list(self.game.state["players"]), ["jeff"])
         self.assertFalse(self.game.played()[JEFF]["away"])
         self.assertEqual((self.prompts, self.discord.posts), ([], []))
+
+
+class Campaign(Table):
+    def setUp(self):
+        super().setUp()
+        self.notes = {"always.md": "ALWAYS", "README.md": "RULES",
+                      **{f"chapter-{n}.md": f"PLOT{n}" for n in range(3)}}
+        self.game = self.new_game()
+
+    def play_round(self, chapter):
+        self.replies = [scene(chapter=chapter)]
+        self.says("jeff", "I knock")
+        self.says("jeff", "!go")
+        return self.game.state["chapter"]
+
+    def sent(self):
+        return [word for word in ("ALWAYS", "RULES", "PLOT0", "PLOT1", "PLOT2") if word in self.prompts[-1]]
+
+    def test_opens_from_the_notes(self):
+        self.game.tick()
+        self.says("jeff", "!play jeff")
+        self.replies = [scene(chapter=1)]
+        self.says("jeff", "!start")
+        self.assertEqual(self.sent(), ["ALWAYS", "PLOT0"])
+        self.assertIn("Open the current chapter", self.prompts[-1])
+        self.assertNotIn("First settle the hidden truth", self.prompts[-1])
+        self.assertEqual(self.game.state["chapter"], 0, "an opening can't end its own chapter")
+
+    def test_chapters_move_one_at_a_time(self):
+        self.begin()
+        self.assertEqual([self.play_round(n) for n in (0, 2, -1, 1)], [0, 0, 0, 1])
+        self.assertEqual(self.sent(), ["ALWAYS", "PLOT0"])
+        self.assertEqual([self.play_round(n) for n in (0, 1, 2)], [1, 1, 2])
+        self.assertEqual(self.sent(), ["ALWAYS", "PLOT1"])
+        self.game = self.new_game()
+        self.assertEqual([self.play_round(n) for n in (3, 2)], [2, 2])
+        self.assertEqual(self.sent(), ["ALWAYS", "PLOT2"])
+
+    def test_nothing_from_the_notes_is_saved_or_logged(self):
+        self.begin()
+        self.play_round(1)
+        saved = "".join(p.read_text(encoding="utf-8") for p in self.data.rglob("*.json"))
+        for place in (saved, "".join(self.logs), "".join(self.discord.posts)):
+            self.assertNotIn("PLOT", place)
+
+    def test_a_story_keeps_the_way_it_began(self):
+        notes, self.notes = self.notes, {}
+        self.game = self.new_game()
+        self.begin()
+        self.notes = notes
+        self.game = self.new_game()
+        self.play_round(1)
+        self.assertEqual(self.sent(), [])
+        self.assertEqual(self.game.state["chapter"], 0)
+
+    def test_a_campaign_does_not_run_without_its_notes(self):
+        self.begin()
+        self.notes = {}
+        with self.assertRaises(NotesError):
+            self.new_game()
+
+    def test_loading(self):
+        packed = self.data / "campaign.dat"
+        self.assertEqual(load_notes("", packed), {})
+        packed.write_text(scramble(json.dumps(self.notes)) + "\n", encoding="utf-8")
+        self.assertEqual(load_notes("", packed), self.notes)
+        folder = self.data / "notes"
+        folder.mkdir()
+        for name in ("always.md", "chapter-0.md"):
+            (folder / name).write_text("Guivnŭ", encoding="utf-8")
+        self.assertEqual(set(load_notes(str(folder), packed)), {"always.md", "chapter-0.md"})
+        (folder / "always.md").unlink()
+        for args in ((str(folder),), (str(self.data / "nowhere"),)):
+            with self.assertRaises(NotesError):
+                load_notes(*args)
+        for bad in ("not scrambled!", scramble("[]"), scramble("{}"), "QUJD"):
+            packed.write_text(bad, encoding="utf-8")
+            with self.assertRaises(NotesError):
+                load_notes("", packed)
+
+    def test_the_supplied_file_is_kept_for_later_downloads(self):
+        here, data = self.data / "program", self.data / "saved"
+        here.mkdir()
+        data.mkdir()
+        (here / "campaign.dat").write_text(scramble(json.dumps(self.notes)), encoding="utf-8")
+        with mock.patch.object(dm, "HERE", here), mock.patch.object(dm, "DATA", data):
+            self.assertEqual(dm.campaign_notes(self.config), self.notes)
+            (here / "campaign.dat").unlink()
+            self.assertEqual(dm.campaign_notes(self.config), self.notes)
 
 
 class Trouble(Table):

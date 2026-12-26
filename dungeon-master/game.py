@@ -41,6 +41,8 @@ def new_state():
     return {
         "started": False,
         "round": 0,
+        "from_notes": False,  # whether this story was opened from campaign notes
+        "chapter": 0,
         "cursor": None,  # last message looked at for commands
         "round_start": None,  # messages after this one belong to the open round
         "deadline": 0,
@@ -112,14 +114,43 @@ def load_characters(folder):
     return characters
 
 
+class NotesError(Exception):
+    """The campaign notes can't be used. The message gives nothing away."""
+
+
+def load_notes(folder="", scrambled=None):
+    """The dungeon master's private notes, as file name -> text. Empty if there are none.
+
+    They are always.md plus chapter-0.md, chapter-1.md and so on, either in a folder
+    or together in one scrambled file.
+    """
+    if folder:
+        if not Path(folder).is_dir():
+            raise NotesError("The secrets_folder in config.json doesn't exist.")
+        files = {p.name: p.read_text(encoding="utf-8-sig") for p in Path(folder).glob("*.md")}
+    elif scrambled and Path(scrambled).exists():
+        try:
+            files = json.loads(unscramble(Path(scrambled).read_text(encoding="utf-8").strip()))
+        except (ValueError, zlib.error):
+            files = None
+        if not isinstance(files, dict):
+            raise NotesError("The campaign notes file is damaged. Download the ZIP again.")
+    else:
+        return {}
+    if "always.md" not in files or "chapter-0.md" not in files:
+        raise NotesError("The campaign notes are incomplete. Download the ZIP again.")
+    return files
+
+
 class Game:
-    def __init__(self, discord, config, data, characters, world,
+    def __init__(self, discord, config, data, characters, world, notes=None,
                  ask=claude_dm.ask, now=time.time, log=print):
         self.discord = discord
         self.config = config
         self.data = Path(data)
         self.characters = characters
         self.world = world
+        self.notes = notes or {}
         self.ask = ask
         self.now = now
         self.log = log
@@ -128,6 +159,9 @@ class Game:
         self.state_file = self.data / "state.json"
         if self.state_file.exists():
             self.state.update(json.loads(self.state_file.read_text(encoding="utf-8")))
+
+        if self.state["from_notes"] and not self.notes:
+            raise NotesError("This story needs its campaign notes, and they're missing. Download the ZIP again.")
 
     # Saving
 
@@ -482,6 +516,12 @@ class Game:
             state["next_fact"] += 1
         state["recap"] = result["recap"]
         state["secret"] = scramble(result["secret_notes"])
+        if opening:
+            state["from_notes"] = bool(self.notes)
+        elif state["from_notes"] and result["chapter"] == state["chapter"] + 1:
+            # One step at a time, and never past the last chapter there is.
+            if f"chapter-{result['chapter']}.md" in self.notes:
+                state["chapter"] = result["chapter"]
         written = "\n".join(f"{name}: {' / '.join(texts)}" for name, texts in actions.items())
         state["scenes"] = (state["scenes"] + [{"actions": written, "scene": result["scene"]}])[-RECENT_SCENES:]
 
@@ -516,12 +556,15 @@ class Game:
 
     # What Claude is told
 
-    def secret_files(self):
-        folder = Path(self.config["secrets_folder"] or self.data / "secrets")
-        if not folder.is_dir():
+    def uses_notes(self):
+        """A story that began without notes carries on without them."""
+        return bool(self.notes) and (self.state["from_notes"] or not self.state["started"])
+
+    def chapter_notes(self):
+        if not self.uses_notes():
             return ""
-        files = [p for p in sorted(folder.rglob("*.md")) if ".git" not in p.parts]
-        return "\n\n".join(p.read_text(encoding="utf-8-sig", errors="replace") for p in files)
+        chapter = self.state["chapter"]
+        return f"{self.notes['always.md']}\n\n# Current chapter: {chapter}\n\n{self.notes[f'chapter-{chapter}.md']}"
 
     def context(self):
         state = self.state
@@ -537,7 +580,7 @@ class Game:
         sections = [
             ("The world", self.world),
             ("Character profiles", "\n\n".join(self.characters.values())),
-            ("Your private campaign notes. Never reveal them", self.secret_files()),
+            ("Your private campaign notes. Never reveal them", self.chapter_notes()),
             ("Your secret_notes from last time", unscramble(state["secret"])),
             ("Saved facts", facts),
             ("The party now", party),
@@ -551,10 +594,14 @@ class Game:
         away = f"Absent characters, who each need a background event: {', '.join(absent) or 'none'}."
         if opening:
             playing = ", ".join(self.played())
-            task = (
-                "# Open the story\n\n"
+            plan = (
+                "Open the current chapter from your private campaign notes. Then"
+                if self.uses_notes() else
                 "First settle the hidden truth of a short chapter of about seven rounds in secret_notes: what is "
-                "really going on, two or three ways it could end, and a surprise. Then write an opening scene "
+                "really going on, two or three ways it could end, and a surprise. Then"
+            )
+            task = (
+                f"# Open the story\n\n{plan} write an opening scene "
                 "that brings the party together, gives each player something to respond to, and hints at a mystery.\n\n"
                 f"Characters with players: {playing}.\n{away}"
             )

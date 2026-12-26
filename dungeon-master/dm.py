@@ -20,7 +20,7 @@ from pathlib import Path
 
 import claude_dm
 from discord_api import PERMISSIONS, Discord, DiscordError
-from game import Game, load_characters, write_json
+from game import Game, NotesError, load_characters, load_notes, write_json
 
 HERE = Path(__file__).resolve().parent
 # Outside the program's folder, so a new download never touches the saved game.
@@ -62,6 +62,15 @@ def load_config():
 
 def characters():
     return load_characters(HERE.parent / "characters")
+
+
+def campaign_notes(config):
+    """The private notes, if any. Keeps a copy with the saved game for later downloads."""
+    supplied, kept = HERE / "campaign.dat", DATA / "campaign.dat"
+    notes = load_notes(config["secrets_folder"], supplied if supplied.exists() else kept)
+    if supplied.exists() and not config["secrets_folder"]:
+        shutil.copyfile(supplied, kept)
+    return notes
 
 
 # Setup
@@ -208,6 +217,10 @@ def setup():
     config = load_config()
     if not characters():
         sys.exit("The characters folder is missing. Download the whole repository, not just this folder.")
+    if campaign_notes(config):
+        print("Campaign notes found.")
+    else:
+        print("No campaign notes were found, so the dungeon master will make up a short practice story.")
     setup_claude()
     setup_discord(config)
     setup_game(config)
@@ -226,7 +239,9 @@ def run():
     if not party:
         sys.exit("The characters folder is missing. Download the whole repository, not just this folder.")
     game = Game(Discord(config["token"]), config, DATA, party,
-                (HERE / "world.md").read_text(encoding="utf-8"), log=log)
+                (HERE / "world.md").read_text(encoding="utf-8"), campaign_notes(config), log=log)
+    if game.notes and game.state["started"] and not game.state["from_notes"]:
+        log("This story began before the campaign notes. To play the campaign, run Setup.bat and begin a new story.")
     log("The dungeon master is watching Discord. Close this window to stop.")
     trouble = None
     while True:
@@ -261,7 +276,7 @@ def main():
         sys.exit("The dungeon master is already running. Close its window first.")
     try:
         setup() if sys.argv[1:] == ["setup"] else run()
-    except DiscordError as error:
+    except (DiscordError, NotesError) as error:
         sys.exit(str(error))
     except (KeyboardInterrupt, EOFError):
         sys.exit("Stopped.")
