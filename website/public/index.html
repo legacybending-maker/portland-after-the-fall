@@ -17,7 +17,7 @@
 <header class="hero">
   <img src="art/hero.svg" alt="A green suspension bridge with pointed spires, covered in gardens and vines, above a river with a small sailing raft. Roses and ferns grow in the foreground.">
   <nav aria-label="Sections">
-    <a href="#world">World</a><a href="#map">Map</a><a href="#party">Party</a><a href="#story" data-needs="story">Story</a><a href="#gallery" data-needs="gallery">Gallery</a>
+    <a href="#world">World</a><a href="#map">Map</a><a href="#party">Party</a><a href="#turn">Your turn</a><a href="#story" data-needs="story">Story</a><a href="#gallery" data-needs="gallery">Gallery</a>
   </nav>
   <div class="title">
     <h1>Portland After the Fall</h1>
@@ -37,14 +37,21 @@
   <section id="map" class="band map">
     <div class="maphead">
       <h2>The city we know</h2>
-      <p>Choose a place to lift the mist around it. Places the party visits stay in full color, and new ones are added as they are found.</p>
+      <p>Choose a place to lift the mist around it. Pinch or use the buttons to zoom. Places the party visits stay in full color, and new ones are added as they are found.</p>
     </div>
     <div class="mapwrap">
       <div class="chart" id="chart">
-        <img src="art/map-old.svg" alt="Map of Portland showing the Willamette River running north to the Columbia, with forested hills to the west.">
-        <img src="art/map-found.svg" alt="" id="found">
-        <span class="water" style="left:78%;top:15.5%;rotate:24deg">Columbia River</span>
-        <div id="pins"></div>
+        <div class="sheet" id="sheet">
+          <img src="art/map-old.svg" draggable="false" alt="Map of Portland showing the Willamette River running north to the Columbia, with forested hills to the west.">
+          <img src="art/map-found.svg" draggable="false" alt="" id="found">
+          <div id="scenery"></div>
+          <span class="water" style="left:78%;top:15.5%;rotate:24deg">Columbia River</span>
+          <div id="pins"></div>
+        </div>
+        <div class="zoom">
+          <button type="button" id="in" aria-label="Zoom in">+</button>
+          <button type="button" id="out" aria-label="Zoom out">−</button>
+        </div>
       </div>
       <div class="place" id="place" aria-live="polite"></div>
     </div>
@@ -58,6 +65,26 @@
     </figure>
     <div class="heroes" id="heroes"></div>
     <p class="others">Also underfoot: <b>Guivnŭ</b> the dog.</p>
+  </section>
+
+  <section id="turn" class="band turn">
+    <div>
+      <h2>What do you do?</h2>
+      <p>Your words go straight to the story on Discord. Send as often as you like before the round closes.</p>
+    </div>
+    <form id="act">
+      <fieldset><legend>You are</legend><div class="faces" id="faces"></div></fieldset>
+      <fieldset class="kinds"><legend>You want to</legend>
+        <label><input type="radio" name="kind" value="do" checked> Do something</label>
+        <label><input type="radio" name="kind" value="ask"> Ask a question</label>
+      </fieldset>
+      <label for="words" id="wordslabel">What happens next?</label>
+      <textarea id="words" rows="4" maxlength="1500" required placeholder="I climb the old signal tower and look for smoke."></textarea>
+      <label for="pass">Family password</label>
+      <input id="pass" type="password" autocomplete="current-password" required>
+      <button id="send">Send it</button>
+      <p id="said" role="status"></p>
+    </form>
   </section>
 
   <section id="story" class="band story" data-needs="story">

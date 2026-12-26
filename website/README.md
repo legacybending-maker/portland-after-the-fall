@@ -1,6 +1,6 @@
 # Campaign website
 
-A public page for *Portland After the Fall*: the world, a map, the party, and later the story and gallery. It is plain files with nothing to build, so any web host can serve the `public` folder.
+A public page for *Portland After the Fall*: the world, a zoomable map, the party, the gallery and later the story. It also has a "What do you do?" box that sends a player's turn to Discord. There is nothing to build.
 
 ## What changes during the game
 
@@ -12,6 +12,8 @@ Everything lives in [`public/data/world.json`](public/data/world.json). No other
 | Add a place the party found | Add an entry to `places` with a `name`, `about`, `lat` and `lon`. The pin lands in the right spot by itself. Add `"label": "left"` if its name covers another pin. |
 | Add a chapter | Add `{ "title": "", "text": "" }` to `story`. The section and its menu link appear with the first one. |
 | Add a picture | Put the file in `public/art` and add `{ "image": "art/name.webp", "caption": "" }` to `gallery`. Add `"wide": true` for landscape pictures. |
+| Give a place a picture on the map | Put it in `public/art/map` and set the place's `art` to `art/map/name.webp`. It stays faint until the place is visited or chosen. `artAt` (a `lat` and `lon`) moves it, and `artWidth` sets its size as a percentage of the map. |
+| Add scenery to the map | Add `{ "image": "", "lat": 0, "lon": 0, "artWidth": 9 }` to a `scenery` list |
 | Add a portrait | Put the file in `public/art` and set the character's `portrait` to `art/name.webp` |
 
 ## Rules
@@ -29,9 +31,24 @@ For an animated WebP, also save one frame and name it in `portraitStill` (charac
 
 ## Preview and artwork
 
-- Preview: `python3 -m http.server -d website/public`, then open `http://localhost:8000`.
+- Preview: `python3 -m http.server -d website/public`, then open `http://localhost:8000`. The box stays closed there.
 - The bridge and both maps are drawn by `python3 website/tools/make_art.py`. The map is plotted from approximate real coordinates and simplified.
 
 ## Hosting
 
-`wrangler.jsonc` sets up Cloudflare static hosting at `portland.ironwoodtribe.com`. In Cloudflare, connect this repository to a Worker named `portland-after-the-fall` with root directory `website`. After that, every change on `main` publishes itself.
+`wrangler.jsonc` sets up Cloudflare hosting at `portland.ironwoodtribe.com`. In Cloudflare, connect this repository to a Worker named `portland-after-the-fall` with root directory `website`. After that, every change on `main` publishes itself.
+
+## The "What do you do?" box
+
+`src/worker.js` checks the family password and posts to Discord. The box stays closed until both secrets are set in Cloudflare, under the Worker's **Settings > Variables and Secrets**, each with type **Secret**:
+
+| Name | Value |
+| --- | --- |
+| `DISCORD_WEBHOOK` | A webhook address made in the `#story` channel: **Edit Channel > Integrations > Webhooks** |
+| `FAMILY_PASSWORD` | A phrase the family shares, at least 10 characters long |
+
+**Never put either one in this repository.** If one leaks, delete the webhook or change the password.
+
+- Everyone shares one password and chooses their own character, so the box relies on the family being honest about who is who.
+- Posts arrive under the character's first name, which is how the program in `dungeon-master` knows whose turn it is.
+- Tests: `node --experimental-default-type=module --test website/src/worker.test.js`

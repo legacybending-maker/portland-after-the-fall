@@ -29,7 +29,130 @@
 
   const fail = () => { $('place').textContent = 'The map notes did not load. Refresh the page to try again.'; };
 
+  // Zooming: buttons, pinch, double-click, or Ctrl and the wheel. One finger still
+  // scrolls the page until the map is zoomed in.
+  const zoom = (() => {
+    const chart = $('chart'), sheet = $('sheet'), MAX = 6;
+    const v = { z: 1, x: 0, y: 0 };
+    const fingers = new Map();
+    let travelled = 0;
+    const draw = () => {
+      const { clientWidth: W, clientHeight: H } = chart;
+      v.x = Math.min(0, Math.max(W * (1 - v.z), v.x));
+      v.y = Math.min(0, Math.max(H * (1 - v.z), v.y));
+      sheet.style.transform = `translate(${v.x}px,${v.y}px) scale(${v.z})`;
+      sheet.style.setProperty('--z', v.z);
+      chart.classList.toggle('zoomed', v.z > 1);
+      $('in').disabled = v.z >= MAX;
+      $('out').disabled = v.z <= 1;
+    };
+    const glide = on => sheet.classList.toggle('glide', on);
+    const to = (z, px = chart.clientWidth / 2, py = chart.clientHeight / 2) => {
+      z = Math.min(MAX, Math.max(1, z));
+      v.x = px - (px - v.x) * z / v.z;
+      v.y = py - (py - v.y) * z / v.z;
+      v.z = z;
+      draw();
+    };
+    const spot = e => { const r = chart.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const hold = () => {
+      const p = [...fingers.values()], [a, b = a] = p;
+      return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: p.length > 1 ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0 };
+    };
+    $('in').onclick = () => { glide(true); to(v.z * 1.7); };
+    $('out').onclick = () => { glide(true); to(v.z / 1.7); };
+    chart.addEventListener('dblclick', e => { if (!e.target.closest('button')) { glide(true); to(v.z * 1.7, ...spot(e)); } });
+    chart.addEventListener('wheel', e => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      glide(false);
+      to(v.z * Math.exp(-e.deltaY / 200), ...spot(e));
+    }, { passive: false });
+    chart.addEventListener('pointerdown', e => {
+      if (e.target.closest('.zoom')) return;
+      if (!fingers.size) travelled = 0;
+      fingers.set(e.pointerId, spot(e));
+      glide(false);
+    });
+    addEventListener('pointermove', e => {
+      if (!fingers.has(e.pointerId)) return;
+      const was = hold();
+      fingers.set(e.pointerId, spot(e));
+      const is = hold();
+      travelled += Math.abs(is.x - was.x) + Math.abs(is.y - was.y);
+      if (v.z === 1 && fingers.size < 2) return;
+      v.x += is.x - was.x;
+      v.y += is.y - was.y;
+      to(is.d && was.d ? v.z * is.d / was.d : v.z, is.x, is.y);
+    });
+    for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => fingers.delete(e.pointerId));
+    // A drag that ends on a pin is not a tap on it.
+    chart.addEventListener('click', e => { if (travelled > 12 && e.detail && !e.target.closest('.zoom')) { e.stopPropagation(); e.preventDefault(); } }, true);
+    chart.addEventListener('scroll', () => chart.scrollTo(0, 0)); // focusing a pin off screen must not shift the map
+    new ResizeObserver(draw).observe(chart);
+    return {
+      get z() { return v.z; },
+      centre(x, y) {
+        glide(true);
+        v.x = chart.clientWidth * (.5 - x / 100 * v.z);
+        v.y = chart.clientHeight * (.5 - y / 100 * v.z);
+        draw();
+      }
+    };
+  })();
+
+  // What the visitor typed or chose stays on this device only.
+  const keep = {
+    get(k) { try { return localStorage.getItem('portland-' + k) || ''; } catch { return ''; } },
+    set(k, value) { try { localStorage.setItem('portland-' + k, value); } catch { /* private window */ } }
+  };
+
+  const turn = characters => {
+    const form = $('act'), said = $('said'), words = $('words'), pass = $('pass'), send = $('send');
+    $('faces').append(...characters.map(c => el('label', {},
+      el('input', { type: 'radio', name: 'who', value: c.id, id: 'who-' + c.id, required: true, checked: keep.get('who') === c.id }),
+      el('img', { src: c.portraitStill || c.portrait, alt: '' }), el('span', { textContent: c.name }))));
+    words.value = keep.get('draft');
+    pass.value = keep.get('password');
+    const say = (text, bad) => { said.textContent = text; said.className = bad ? 'bad' : ''; };
+    const ask = () => form.elements.kind.value === 'ask';
+    const relabel = () => { $('wordslabel').textContent = ask() ? 'What do you want to know?' : 'What happens next?'; };
+    form.addEventListener('change', () => { keep.set('who', form.elements.who.value); relabel(); });
+    words.addEventListener('input', () => keep.set('draft', words.value));
+
+    let open = false;
+    const closed = 'This box opens once the website is connected to Discord.';
+    fetch('api/act').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(r => {
+      open = !!r.ready;
+      if (!open) say(closed);
+    });
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!open) return say(closed, true);
+      send.disabled = true;
+      say('Sending…');
+      try {
+        const r = await fetch('api/act', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ character: form.elements.who.value, kind: form.elements.kind.value, text: words.value, password: pass.value })
+        });
+        const reply = await r.json();
+        if (!r.ok) {
+          if (r.status === 401) keep.set('password', '');
+          say(reply.error, true);
+        } else {
+          keep.set('password', pass.value);
+          keep.set('draft', '');
+          words.value = '';
+          say(ask() ? 'Asked. The answer will appear in #story.' : 'Sent to #story. You can add more until the round closes.');
+        }
+      } catch { say('No connection. Your words are still here, so try again in a moment.', true); }
+      send.disabled = false;
+    });
+  };
+
   const start = w => {
+    turn(w.characters);
     for (const n of document.querySelectorAll('[data-needs]')) n.hidden = !(w[n.dataset.needs] || []).length;
 
     $('heroes').append(...w.characters.map(c => {
@@ -47,6 +170,18 @@
     // Pins use real coordinates, so a new place only needs lat and lon.
     const b = w.bounds;
     const at = p => [(p.lon - b.west) / (b.east - b.west) * 100, (b.north - p.lat) / (b.north - b.south) * 100];
+    // Landmark pictures and other scenery sit on the map and grow as it zooms.
+    // A place's picture stays faint until the party has been there or it is chosen.
+    const scene = (p, src) => {
+      const img = el('img', { src, alt: '', draggable: false });
+      const [x, y] = at(p.artAt || p);
+      Object.assign(img.style, { left: x + '%', top: y + '%', width: (p.artWidth || 12) + '%' });
+      $('scenery').append(img);
+      return img;
+    };
+    (w.scenery || []).forEach(s => scene(s, s.image));
+    const marks = w.places.map(p => p.art && scene(p, p.art));
+
     let now = 0;
     const pins = w.places.map((p, i) => {
       const [x, y] = at(p);
@@ -61,18 +196,21 @@
       now = (i + w.places.length) % w.places.length;
       const p = w.places[now];
       pins.forEach((n, k) => n.setAttribute('aria-pressed', k === now));
+      marks.forEach((m, k) => m && m.classList.toggle('faint', !(w.places[k].visited || k === now)));
       const clear = w.places.filter((q, k) => q.visited || k === now).map(q => {
         const [x, y] = at(q);
         return `radial-gradient(circle at ${x}% ${y}%,#000 12%,transparent 27%)`;
       }).join(',');
       $('found').style.webkitMaskImage = $('found').style.maskImage = clear;
-      $('place').replaceChildren(
+      $('place').replaceChildren(...[
+        p.art && el('img', { src: p.art, alt: '' }),
         el('small', { textContent: p.visited ? 'Visited by the party' : 'Known from the old maps' }),
         el('h3', { textContent: p.name }), el('p', { textContent: p.about }),
         el('div', {}, el('button', { type: 'button', id: 'prev', textContent: 'Previous', onclick: () => step(-1, 'prev') }),
-          el('button', { type: 'button', id: 'next', textContent: 'Next place', onclick: () => step(1, 'next') })));
+          el('button', { type: 'button', id: 'next', textContent: 'Next place', onclick: () => step(1, 'next') }))].filter(Boolean));
+      if (zoom.z > 1) zoom.centre(...at(p));
     };
-    const step = (d, id) => { show(now + d); $(id).focus(); };
+    const step = (d, id) => { show(now + d); $(id).focus({ preventScroll: true }); };
     if (pins.length) show(0);
 
     $('chapters').append(...(w.story || []).map(s => el('article', {}, el('h3', { textContent: s.title }), el('p', { textContent: s.text }))));

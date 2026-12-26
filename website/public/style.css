@@ -27,9 +27,18 @@ h1{font-size:clamp(50px,7vw,92px);line-height:.88;max-width:7.5em}
 .maphead{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 44px;align-items:end;margin-bottom:26px}
 .mapwrap{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);background:var(--fir);border-radius:6px;overflow:hidden}
 .chart{position:relative;aspect-ratio:960/1000;background:#c9dcd6;overflow:hidden}
-.chart img{position:absolute;inset:0;width:100%;height:100%}
+.chart{touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none}
+.chart.zoomed{touch-action:none;cursor:grab}.chart.zoomed:active{cursor:grabbing}
+.sheet{position:absolute;inset:0;transform-origin:0 0}
+.sheet.glide{transition:transform .35s ease-out}
+.sheet>img{position:absolute;inset:0;width:100%;height:100%}
+#scenery img{position:absolute;translate:-50% -50%;pointer-events:none;transition:opacity .3s}
+#scenery .faint{opacity:.45;filter:grayscale(.75)}
+.zoom{position:absolute;right:12px;bottom:12px;display:grid;gap:6px;z-index:3}
+.zoom button{width:44px;height:44px;border:0;border-radius:4px;background:var(--fir);color:#fff;font:700 26px/1 "Alegreya Sans",sans-serif;cursor:pointer}
+.zoom button:disabled{opacity:.4;cursor:default}
 .water{position:absolute;translate:-50% -50%;font:600 18px "Grenze Gotisch",serif;color:#12484d;white-space:nowrap}
-.pin{position:absolute;translate:-50% -50%;width:44px;height:44px;border:0;padding:0;background:none;cursor:pointer}
+.pin{position:absolute;translate:-50% -50%;scale:calc(1/var(--z,1));width:44px;height:44px;border:0;padding:0;background:none;cursor:pointer}
 .pin::before{content:"";position:absolute;inset:12px;border-radius:50%;background:#fff;border:5px solid var(--fir)}
 .pin.visited::before{border-color:var(--deep)}
 .pin[aria-pressed=true]{z-index:2}
@@ -38,6 +47,7 @@ h1{font-size:clamp(50px,7vw,92px);line-height:.88;max-width:7.5em}
 .pin.left span{left:auto;right:38px}
 .pin[aria-pressed=true] span{background:var(--deep);color:#fff}
 .place{color:#e8f3ea;padding:clamp(22px,3vw,40px);display:flex;flex-direction:column;justify-content:center;gap:12px}
+.place img{width:min(100%,260px);aspect-ratio:1;object-fit:contain}
 .place h3{font-size:clamp(32px,4vw,46px)}
 .place small{font-size:16px;color:#ff9fb2;font-weight:700}
 .place div{display:flex;gap:10px;margin-top:10px}
@@ -58,6 +68,25 @@ figure{margin:0}figcaption{margin-top:8px;font-weight:500}figure img{width:100%;
 .who p{margin-top:8px;font-size:17px;line-height:1.4}
 .who .pal{font-weight:700}
 
+.turn{background:var(--fir);color:#e8f3ea;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:24px 60px}
+.turn h2+p{margin-top:14px}
+form{display:grid;gap:10px}
+fieldset{border:0;margin:0 0 8px;padding:0}
+legend,form>label{font-weight:700;padding:0 0 6px}form>label{padding:0}
+.faces{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.faces label{cursor:pointer;text-align:center;font-weight:700;position:relative}
+.faces img{width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 12%;border-radius:6px;display:block;border:4px solid transparent}
+.faces input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.faces input:checked+img{border-color:#ff9fb2}.faces input:checked~span{color:#ff9fb2}
+.faces input:focus-visible+img{outline:3px solid #fff;outline-offset:2px}
+.kinds label{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-right:22px;cursor:pointer}
+.kinds input{width:22px;height:22px;margin:0;accent-color:var(--rose)}
+textarea,#pass{font:400 18px/1.45 "Alegreya Sans",sans-serif;color:var(--ink);background:#fff;border:0;border-radius:4px;padding:12px 14px;width:100%}
+textarea{resize:vertical}#pass{max-width:340px;min-height:48px}
+textarea:focus-visible,#pass:focus-visible{outline:3px solid #ff9fb2;outline-offset:2px}
+#send{justify-self:start;margin-top:8px;min-height:52px;padding:0 30px;border:0;border-radius:4px;background:var(--rose);color:#2b0713;font:700 20px "Alegreya Sans",sans-serif;cursor:pointer}
+#send:hover{background:#ff7e98}#send:disabled{opacity:.6}
+#said{min-height:1.5em;font-weight:500}#said.bad{color:#ffb3c1}
 .story{background:var(--mist)}
 #chapters article{max-width:68ch;margin-top:30px}
 #chapters h3{font-size:30px}#chapters p{margin-top:8px}
@@ -73,7 +102,7 @@ footer p{font:700 24px "Grenze Gotisch",serif}
 footer a{color:inherit;min-height:44px;display:flex;align-items:center}
 
 @media(max-width:1000px){.hero img{top:auto;height:76%}.heroes{grid-template-columns:repeat(6,minmax(0,1fr))}.who{grid-column:span 2}.who:nth-child(n+4){grid-column:span 3}.who:nth-child(n+4) .art{aspect-ratio:3/2}.play ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:760px){.maphead,.mapwrap,.cols{grid-template-columns:minmax(0,1fr)}.mapwrap{margin-inline:calc(-1*max(5vw,18px));border-radius:0}.place{min-height:270px;justify-content:flex-start}}
+@media(max-width:760px){.maphead,.mapwrap,.cols,.turn{grid-template-columns:minmax(0,1fr)}.mapwrap{margin-inline:calc(-1*max(5vw,18px));border-radius:0}.place{min-height:270px;justify-content:flex-start}}
 @media(max-width:560px){
   .hero{min-height:640px}
   .title p{font-size:18px}
@@ -86,3 +115,4 @@ footer a{color:inherit;min-height:44px;display:flex;align-items:center}
   .pics figure,.pics .wide{grid-column:1/-1}.pics img,.pics .wide img{aspect-ratio:auto}
   .party figure{margin-inline:calc(-1*max(5vw,18px))}.party figure img{border-radius:0}.party figcaption{padding-inline:max(5vw,18px)}
 }
+@media(prefers-reduced-motion:reduce){.sheet.glide{transition:none}}
