@@ -70,7 +70,7 @@
     if (pins.length) show(0);
 
     $('chapters').append(...(w.story || []).map(s => el('article', {}, el('h3', { textContent: s.title }), el('p', { textContent: s.text }))));
-    $('pics').append(...(w.gallery || []).map(g => el('figure', {}, el('img', { src: g.image, alt: g.caption, loading: 'lazy' }), el('figcaption', { textContent: g.caption }))));
+    $('pics').append(...(w.gallery || []).map(g => el('figure', { className: g.wide ? 'wide' : '' }, el('img', { src: g.image, alt: g.caption, loading: 'lazy' }), el('figcaption', { textContent: g.caption }))));
   };
 
   fetch('data/world.json').then(r => r.ok ? r.json() : Promise.reject(r.status)).then(start).catch(e => { console.error(e); fail(); });

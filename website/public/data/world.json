@@ -1,11 +1,11 @@
 {
   "bounds": { "north": 45.665, "south": 45.475, "west": -122.86, "east": -122.60 },
   "characters": [
-    { "id": "erika", "name": "Erika", "role": "Herbalist witch", "about": "Knows the living city: which plants heal, which feed you, and which to leave well alone.", "companion": "", "portrait": "", "colour": "#7fb04a" },
-    { "id": "jeff", "name": "Jeff", "role": "Artificer, ranger and wizard", "about": "Builds it, tracks it or studies it. Engineering, wilderness sense and arcane learning in one pack.", "companion": "", "portrait": "", "colour": "#e9b44c" },
+    { "id": "erika", "name": "Erika", "role": "Herbalist witch", "about": "Knows the living city: which plants heal, which feed you, and which to leave well alone.", "companion": "", "portrait": "art/erika.webp", "colour": "#7fb04a" },
+    { "id": "jeff", "name": "Jeff", "role": "Artificer, ranger and wizard", "about": "Builds it, tracks it or studies it. Engineering, wilderness sense and arcane learning in one pack.", "companion": "", "portrait": "art/jeff.webp", "colour": "#e9b44c" },
     { "id": "maegen", "name": "Maegen", "role": "Domestic Engineer", "about": "Expert in the systems that make a home and a community work, so people can do more than survive.", "companion": "", "portrait": "", "colour": "#ef8a73" },
-    { "id": "quinlan", "name": "Quinlan", "role": "Warlock and shapeshifter", "about": "Horned, tailed and tied to Dionysus. Never quite the same shape twice.", "companion": "Travels with Siosha the cat", "portrait": "", "portraitNote": "Saved for Quinlan’s own drawing", "colour": "#a88bd0" },
-    { "id": "william", "name": "William", "role": "Bard and hermit machinist", "about": "Hears what old machinery is trying to say, and usually has the right tool to answer it.", "companion": "Travels with Kylie the opossum", "portrait": "", "colour": "#5db3b5" }
+    { "id": "quinlan", "name": "Quinlan", "role": "Warlock and shapeshifter", "about": "Horned, tailed and tied to Dionysus. Never quite the same shape twice.", "companion": "Travels with Siosha the cat", "portrait": "art/quinlan.webp", "colour": "#a88bd0" },
+    { "id": "william", "name": "William", "role": "Bard and hermit machinist", "about": "Hears what old machinery is trying to say, and usually has the right tool to answer it.", "companion": "Travels with Kylie the opossum", "portrait": "art/william.webp", "colour": "#5db3b5" }
   ],
   "places": [
     { "id": "st-johns", "name": "St. Johns", "lat": 45.5915, "lon": -122.7520, "visited": false, "about": "The northern neighborhood under the green towers. It was a city of its own until Portland annexed it in 1915. Its great bridge opened in 1931." },
@@ -17,5 +17,11 @@
     { "id": "willamette", "name": "Willamette River", "lat": 45.4990, "lon": -122.6655, "label": "left", "visited": false, "about": "The river runs north through the middle of the city to meet the Columbia. It is still the oldest road in town." }
   ],
   "story": [],
-  "gallery": []
+  "gallery": [
+    {"image": "art/party-walking-away.webp", "caption": "The party heads for the old bridge", "wide": true},
+    {"image": "art/william-erika-kylie.webp", "caption": "William, Erika and Kylie under the stars", "wide": true},
+    {"image": "art/party-resting-2.webp", "caption": "A quiet hour, with music"},
+    {"image": "art/jeff-erika-quinlan.webp", "caption": "Jeff, Erika and Quinlan with the plant book"},
+    {"image": "art/jeff-and-erika.webp", "caption": "Erika explains, Jeff takes it in"}
+  ]
 }
