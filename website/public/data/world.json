@@ -7,6 +7,13 @@
     { "id": "quinlan", "name": "Quinlan", "role": "Warlock and shapeshifter", "about": "Horned, tailed and tied to Dionysus. Can turn into anything at all.", "companion": "Travels with Siosha the cat", "portrait": "art/quinlan.webp", "portraitStill": "art/quinlan-still.webp", "colour": "#a88bd0" },
     { "id": "william", "name": "William", "role": "Bard and hermit machinist", "about": "Hears what old machinery is trying to say, and usually has the right tool to answer it.", "companion": "Travels with Kylie the opossum", "portrait": "art/william.webp", "colour": "#5db3b5" }
   ],
+  "questions": [
+    { "id": "from", "ask": "Where do you come from?", "hint": "A place, a family, a job you had before the Fall, or a mystery." },
+    { "id": "personality", "ask": "What are you like?", "hint": "How would a friend describe you? How would a rival?" },
+    { "id": "love", "ask": "What do you love?", "hint": "People, places, small comforts, bad habits." },
+    { "id": "fear", "ask": "What are you afraid of?", "hint": "Big or silly." },
+    { "id": "hope", "ask": "What do you hope for?", "hint": "For yourself, or for the city." }
+  ],
   "places": [
     { "id": "st-johns", "name": "St. Johns", "lat": 45.5915, "lon": -122.7520, "label": "left", "art": "art/map/st-johns.webp", "artAt": { "lat": 45.6010, "lon": -122.7290 }, "artWidth": 17, "visited": false, "about": "The northern neighborhood under the green towers. It was a city of its own until Portland annexed it in 1915. Its great bridge opened in 1931." },
     { "id": "kaiser", "name": "Kaiser shipyards", "lat": 45.6100, "lon": -122.7760, "label": "left", "art": "art/map/kaiser.webp", "artAt": { "lat": 45.6327, "lon": -122.8015 }, "artWidth": 17, "visited": false, "about": "Just downriver of St. Johns, the Oregon Shipbuilding yard launched hundreds of Liberty and Victory ships during the Second World War." },
