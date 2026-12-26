@@ -49,13 +49,31 @@ This is all the game needs. Levels, ability scores, and spell lists are [not use
 
 **What the available artwork shows**
 
-- *Party walking* and *Party resting*: curly dark hair, a wide rust-red hat covered in autumn leaves and berries, and layered shawls in red, orange, and plum. She carries a basket of flowering herbs and small potion bottles when walking. An open book of plant drawings sits in front of the group when resting.
+- **Consistent look:** curly dark hair, a wide rust-red hat covered in autumn leaves and berries, and layered shawls and skirts in red, orange, and plum. She carries herbs, small bottles, and a book of plant drawings.
+- *Erika portrait*: she sits with herbs, a basket, and a cauldron over a fire.
+- *Erika poster* and *Erika's travel pack*: labelled with her name.
+- *William, Erika, and Kylie* and *Party above the cavern* are comic versions with her hair up and a colorful patterned sweater.
 
-The pictures are not labelled, so matching this figure to Erika is an inference from the established look and props.
+Matches in unlabelled pictures are inferred from the look and props.
 
-**Reference photographs:** none yet.
+**Reference photographs:** five.
 
 See the [visual reference list](README.md#visual-references) for the files. They are kept in the private campaign Drive folder, not in this repository.
+
+### From the posters (Proposed)
+
+The posters are generated artwork, so their text is not canon until Erika confirms it.
+
+- **Title:** The Wildroot Witch.
+- **Description:** a keeper of plant wisdom, wild medicines, and the hidden language of the living world.
+- **Role:** healer and herbalist; knows plants, fungi, and natural remedies; studies the arcane properties of flora; senses imbalances in land, people, and place.
+- **Signature gear:** field journal and plant press, herbal satchel, mortar and pestle, foraging tools, charms and talismans, seeds from near and far.
+- **Travel pack:** a wicker perch on top where the three-legged black cat rides, with an apothecary hold below for tinctures, tools, smoke bombs, and curios.
+
+**Differences to resolve**
+
+- The poster also calls her "Arcane Botanist" and "Druid". Herbalist witch is the established identity, so neither has been adopted.
+- The travel pack suggests that Deirdre travels with Erika. It spells the name "Dierdra". Both points need confirming.
 
 ## 4. Personality and history
 
@@ -119,12 +137,14 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | --- | --- | --- |
 | 2026-12-26 | Initial record created from the character bible supplied by Jeff. No in-game developments yet. | Awaiting player review |
 | 2026-12-26 | Visual references in the campaign Drive folder reviewed and recorded in section 3. No change to established facts. | Awaiting player review |
+| 2026-12-26 | More artwork and photographs added to Drive and recorded in section 3. No change to established facts. | Awaiting player review |
 
 ## 11. Open questions and unconfirmed information
 
 All optional. Players can answer whenever they like, or discover the answers through play.
 
 - Does she have any signature magic?
+- Does Deirdre travel with Erika, as the travel pack suggests?
 - What is her species and background?
 - What is her personal history?
 - What are her individual goals?

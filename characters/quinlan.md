@@ -47,17 +47,29 @@ Her horns and tail are recurring elements of the established visual concept. Her
 
 **What the available artwork shows**
 
-- *Party walking* and *Party resting*: long hair with pink-red ends, a crooked purple witch's hat hung with charms, a patterned purple cloak or shawl, striped arm warmers, and laced boots. A purple moon-and-stars backpack with a jester badge sits beside her when resting.
+- **Consistent look:** long dark hair turning pink-red at the ends, a crooked purple witch's hat hung with charms, patterned purple layers, striped arm warmers, and laced boots.
+- *Quinlan portrait*: she sits on ruined steps with a black cat, headphones, a sketchbook of creatures, and a backpack with a jester badge.
+- *Quinlan poster*: labelled with her name. She carries a vine-wrapped staff with grapes, masks, and bells.
 
-The pictures are not labelled, so matching this figure to Quinlan is an inference from the established look and props.
+Matches in unlabelled pictures are inferred from the look and props.
 
-**Difference to resolve:** neither picture shows her horns or tail. They remain established. These pictures may simply show another form, but that has not been confirmed.
+**Difference to resolve:** none of the artwork shows her horns or tail. They remain established. The witch look may simply be another form, but that has not been confirmed.
 
-**Original drawings:** still missing. No drawings by Quinlan are in the Drive folder yet. They remain the primary reference once added.
+**Original drawings:** still missing. They remain the primary reference once added.
 
 **Reference photographs:** five.
 
 See the [visual reference list](README.md#visual-references) for the files. They are kept in the private campaign Drive folder, not in this repository.
+
+### From the poster (Proposed)
+
+The poster is generated artwork, so its text is not canon until Quinlan confirms it.
+
+- **Title:** The Thorn in the Revel.
+- **Description:** a curious and irrepressible spirit who seeks wonder in the ruins, beauty in decay, and the many faces a person can grow to wear.
+- **Gifts of the patron:** transformation and revelation; charm, persuasion, and performance; ecstatic magic and inspiration; the wild, untamed spirit; masks, illusion, and altered perception.
+- **Role:** arcane power and unexpected solutions; scout of the strange and marvelous; interpreter of ritual, symbol, and performance; levity, creativity, and necessary unpredictability.
+- **Signature gear:** vine-wrapped staff, spellbook of theatre, poetry, and forbidden notes, masks and performance kit, token of Dionysus, eclectic curios.
 
 ## 4. Personality and history
 
@@ -115,13 +127,14 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | --- | --- | --- |
 | 2026-12-26 | Initial record created from the character bible supplied by Jeff. No in-game developments yet. | Awaiting player review |
 | 2026-12-26 | Visual references in the campaign Drive folder reviewed and recorded in section 3. No change to established facts. | Awaiting player review |
+| 2026-12-26 | More artwork and photographs added to Drive and recorded in section 3. No change to established facts. | Awaiting player review |
 
 ## 11. Open questions and unconfirmed information
 
 All optional. Players can answer whenever they like, or discover the answers through play.
 
 - What are the precise terms of her relationship with Dionysus?
-- Is the witch look in the party pictures one of her forms?
+- Is the witch look in the artwork one of her forms?
 - Where does her shapeshifting come from, and what can it not do?
 - Does she have a defined number of forms?
 - What is her personal history?

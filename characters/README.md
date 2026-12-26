@@ -113,26 +113,44 @@ The images live in the private campaign Drive folder. **Photographs of real peop
 
 | Name used here | File in Drive | Shows |
 | --- | --- | --- |
-| Party walking | `file_00000000888482a794a1d6dd4e54a050.png` | Four party members walking side by side with a German shepherd and a black cat. Cut out, with no background. |
-| Party resting | `file_0000000047f881fda7560130d348a787.png` | Four party members sitting together among mossy forest ruins, with a black cat. |
-| William poster | `file_00000000748081fdaabac5173a8f206a.png` | "William, the Reluctant Raconteur": full figure, description, role, and gear. |
+| Party walking in Portland | `file_000000002ba481fdb0b64ece2eccb616.png` | William, Quinlan, Erika, and Jeff with a German shepherd and a black cat, below the bridge and the Portland sign. A darker near-duplicate is `file_00000000e4fc82a79095221c0067de41.webp`. |
+| Party walking away | `file_00000000111c81fd951e897918f5cf1b.png` | The same party from behind, beside a ruined streetcar. |
+| Party walking, cutout | `file_00000000888482a794a1d6dd4e54a050.png` | The same party with no background. |
+| Party resting | `file_0000000047f881fda7560130d348a787.png` | The four together among mossy forest ruins, with a black cat. |
+| Party resting, second version | `file_000000007e7881fd8d726813cf7c4a92.png` | A similar scene. |
+| Jeff, Erika, and Quinlan | `file_0000000033b481fdb592b435f68f2652.png` | The three together with a black cat. |
+| Jeff and Erika | `file_00000000183481fd9a73efcfc54d65f6.png` | The two talking over a book of plants. |
+| William, Erika, and Kylie | `file_00000000635881fdbf4e818b0c7979fb.png` | Comic style, under the stars. |
+| Party above the cavern | `file_000000003ef481fd876846c69f58ad07.png` | Comic style. The four with Kylie, cats, and a husky above a crystal cavern. |
+| Party above the cavern, early version | `file_00000000ad0081fd963205894db517d5.png` | The people do not match the established looks. Not a reference. |
+| Jeff portrait | `file_0000000024c081fd95f9ab75c5eb3434.png` | Jeff at a carved stone in the forest. |
+| Erika portrait | `file_00000000a26081fdaaf1fb3a1824b594.png` | Erika with herbs and a cauldron. |
+| Erika poster | `file_00000000fd6081fdb2a23d0e648ec28e.png` | Figure, description, role, and gear. |
+| Erika's travel pack | `file_0000000088f881fd9a3c09731b5c8796.png` | Her pack, with the black cat riding on top. |
+| Quinlan portrait | `file_000000009f6481fda9cec9bfeb42b833.png` | Quinlan on ruined steps with a black cat. |
+| Quinlan poster | `file_00000000388c81fd9c2f7571a1d3c319.png` | Figure, description, role, and gear. |
+| William poster | `file_000000000a0881fd86034b09b04433f9.png` | Current look, without a beard. |
+| William poster, earlier version | `file_00000000748081fdaabac5173a8f206a.png` | Superseded: shows a beard. |
 
-All three appear to be generated illustrations. Each character file describes what they show. The animals are not named in any of them. The dog may be Guivnŭ. The cat may be Siosha or Deirdre, but Deirdre has three legs and the cat in *Party walking* has four.
+These are generated illustrations. Jeff approved using them on the campaign website on 2026-12-26.
+
+The black cat is named only in *Erika's travel pack*, which points to Deirdre. The other pictures often show a black cat with four legs, so those may be Siosha. The dog is a German shepherd in most pictures and a husky in the cavern scenes. Whether it is Guivnŭ is not confirmed.
+
+**Inspiration only:** `file_000000009d7081fd9a1e4f797fcfb8d0.webp` shows a boy walking above a sleeping dragon. It carries an artist's signature, so it must not be published.
 
 ### Reference photographs
 
 | Character | In Drive |
 | --- | --- |
 | Jeff Ironwood-Hunt | Three photographs, one video |
-| Erika | None yet |
+| Erika | Five photographs |
 | Quinlan | Five photographs |
-| William | None yet |
+| William | Five photographs |
 | Maegen | Three photographs |
 
 ### Missing images
 
 - Quinlan's original drawings (primary reference).
-- The "Maegen — Domestic Engineer" poster.
-- Artwork showing Kylie with William.
+- The "Maegen — Domestic Engineer" poster, or any artwork of Maegen.
 - Artwork showing Quinlan's horns and tail.
 - Artwork with all five party members.
