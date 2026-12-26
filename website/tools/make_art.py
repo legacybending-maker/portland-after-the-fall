@@ -1,20 +1,11 @@
-"""Draws art/hero.svg, art/map-old.svg and art/map-found.svg.
+"""Draws art/hero.svg, the picture at the top of the page.
 
-The map is plotted from real latitudes and longitudes, simplified. BOUNDS must
-match "bounds" in public/data/world.json, which the page uses to place pins.
 Run: python3 website/tools/make_art.py
 """
 import math, random
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "public" / "art"
-W, H = 960, 1000
-BOUNDS = dict(north=45.665, south=45.475, west=-122.86, east=-122.60)
-
-
-def xy(lat, lon):
-    return ((lon - BOUNDS["west"]) / (BOUNDS["east"] - BOUNDS["west"]) * W,
-            (BOUNDS["north"] - lat) / (BOUNDS["north"] - BOUNDS["south"]) * H)
 
 
 def curve(pts):
@@ -29,27 +20,6 @@ def curve(pts):
     return d
 
 
-def line(*ll):
-    return [xy(*p) for p in ll]
-
-
-WILLAMETTE = line((45.455, -122.664), (45.4643, -122.6655), (45.482, -122.669), (45.492, -122.668),
-    (45.5012, -122.664), (45.5075, -122.6693), (45.5132, -122.6702), (45.5177, -122.6698),
-    (45.5231, -122.6675), (45.5276, -122.669), (45.5317, -122.674), (45.5378, -122.683),
-    (45.546, -122.695), (45.5535, -122.709), (45.5615, -122.7225), (45.570, -122.7355),
-    (45.5776, -122.747), (45.5815, -122.756), (45.5852, -122.7646), (45.595, -122.776),
-    (45.608, -122.787), (45.620, -122.792), (45.632, -122.788), (45.643, -122.776), (45.653, -122.762))
-CHANNEL = line((45.618, -122.793), (45.627, -122.805), (45.640, -122.812), (45.655, -122.822), (45.68, -122.835))
-COLUMBIA = line((45.598, -122.585), (45.602, -122.61), (45.609, -122.64), (45.6175, -122.6755),
-    (45.6248, -122.6915), (45.637, -122.715), (45.650, -122.745), (45.661, -122.765), (45.69, -122.772))
-LAGOON = line((45.5735, -122.736), (45.5685, -122.7215), (45.563, -122.708))
-RIDGE = [(45.488, -122.715), (45.50, -122.712), (45.518, -122.722), (45.533, -122.737), (45.545, -122.757),
-         (45.558, -122.778), (45.572, -122.798), (45.585, -122.818), (45.60, -122.838), (45.613, -122.855)]
-BRIDGES = [(45.5012, -122.664), (45.5132, -122.6702), (45.5177, -122.6698), (45.5231, -122.6675), (45.5276, -122.669),
-           (45.5317, -122.674), (45.5378, -122.683), (45.5776, -122.747), (45.5852, -122.7646)]
-COLUMBIA_BRIDGES = [(45.6175, -122.6755), (45.6248, -122.6915)]
-
-
 def fir(x, y, h, dark, light):
     w = h * .27
     body = "M{x:.0f} {t:.0f}l{a:.0f} {b:.0f}h-{c:.0f}l{d:.0f} {e:.0f}H{l:.0f}l{d:.0f} -{e:.0f}h-{c:.0f}Z".format(
@@ -57,65 +27,6 @@ def fir(x, y, h, dark, light):
     side = "M{x:.0f} {t:.0f}L{l:.0f} {m:.0f}h{q:.0f}L{ll:.0f} {y:.0f}H{x:.0f}Z".format(
         x=x, t=y - h, l=x - w, m=y - h * .45, q=w * .4, ll=x - w * 1.35, y=y)
     return f'<path fill="{dark}" d="{body}"/><path fill="{light}" d="{side}"/>'
-
-
-def map_svg(c):
-    rnd = random.Random(7)
-    o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}">',
-         f'<rect width="{W}" height="{H}" fill="{c["land"]}"/>']
-    # old street grid, east side, fading under the green
-    for i in range(16):
-        x, y = xy(45.5, -122.655 + i * .004)[0], 170 + i * 6
-        o.append(f'<path d="M{x:.0f} {y + 60}V{H}" stroke="{c["grid"]}" stroke-width="2"/>')
-    for i in range(13):
-        y = 390 + i * 48
-        x0 = 520 if y < 520 else 740
-        o.append(f'<path d="M{x0} {y}H{W}" stroke="{c["grid"]}" stroke-width="2"/>')
-    # soft meadows
-    for _ in range(26):
-        x, y = rnd.uniform(560, W), rnd.uniform(330, H)
-        o.append(f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{rnd.uniform(26, 74):.0f}" ry="{rnd.uniform(16, 40):.0f}" fill="{c["meadow"]}"/>')
-    hills = curve([xy(*p) for p in RIDGE])
-    o.append(f'<path d="{hills}" fill="none" stroke="{c["hill"]}" stroke-width="190" stroke-linecap="round"/>')
-    o.append(f'<path d="{hills}" fill="none" stroke="{c["hill2"]}" stroke-width="110" stroke-linecap="round"/>')
-    water = [(COLUMBIA, 62), (WILLAMETTE, 27), (CHANNEL, 11), (LAGOON, 9)]
-    for col, extra in ((c["bank"], 12), (c["water"], 0)):
-        for pts, w in water:
-            o.append(f'<path d="{curve(pts)}" fill="none" stroke="{col}" stroke-width="{w + extra}" stroke-linecap="round" stroke-linejoin="round"/>')
-    for pts, w in water[:2]:
-        for dx in (-w * .2, w * .22):
-            o.append(f'<path d="{curve([(x + dx, y + dx * .6) for x, y in pts])}" fill="none" stroke="{c["ripple"]}" stroke-width="2" stroke-dasharray="26 34 9 48" stroke-linecap="round"/>')
-    for lat, lon, rx, ry, rot in ((45.487, -122.6635, 8, 24, 0), (45.6135, -122.6905, 13, 62, -62)):  # Ross and Hayden islands
-        x, y = xy(lat, lon)
-        o.append(f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{rx}" ry="{ry}" transform="rotate({rot} {x:.0f} {y:.0f})" fill="{c["meadow"]}" stroke="{c["bank"]}" stroke-width="4"/>')
-    for river, spots, half in ((WILLAMETTE, BRIDGES, 26), (COLUMBIA, COLUMBIA_BRIDGES, 46)):
-        for spot in spots:
-            x, y = xy(*spot)
-            i = river.index((x, y))
-            (ax, ay), (bx, by) = river[i - 1], river[i + 1]
-            n = math.hypot(bx - ax, by - ay)
-            dx, dy = -(by - ay) / n * half, (bx - ax) / n * half
-            o.append(f'<path d="M{x - dx:.0f} {y - dy:.0f}L{x + dx:.0f} {y + dy:.0f}" stroke="{c["ink"]}" stroke-width="5" stroke-dasharray="7 5"/>')
-    trees = []
-    for lat, lon in RIDGE:
-        x, y = xy(lat, lon)
-        for _ in range(17):
-            trees.append((x + rnd.gauss(0, 42), y + rnd.gauss(0, 34), rnd.uniform(26, 46)))
-    for lat, lon, n in ((45.5115, -122.608, 7), (45.545, -122.612, 7), (45.578, -122.70, 5), (45.592, -122.735, 5), (45.565, -122.645, 5), (45.635, -122.63, 9), (45.645, -122.665, 8), (45.633, -122.835, 8)):
-        x, y = xy(lat, lon)
-        trees += [(x + rnd.gauss(0, 24), y + rnd.gauss(0, 14), rnd.uniform(22, 34)) for _ in range(n)]
-    river = WILLAMETTE + CHANNEL
-    trees = [t for t in trees if min(math.dist(t[:2], r) for r in river) > 44]
-    for x, y, h in sorted(trees, key=lambda t: t[1]):
-        o.append(fir(x, y, h, c["fir"], c["fir2"]))
-    o.append("</svg>")
-    return "".join(o)
-
-
-OLD = dict(land="#c9dcd6", grid="#b6cdc7", meadow="#bfd5ce", hill="#b3cdc5", hill2="#a5c3bb", bank="#e4efeb",
-           water="#8fb9bb", ripple="#b4d3d3", ink="#3f6d6d", fir="#7ba69d", fir2="#92b8af")
-FOUND = dict(land="#a9c46a", grid="#97b45c", meadow="#bcd37d", hill="#7fa94f", hill2="#5f9146", bank="#f3e7b8",
-             water="#2b8a94", ripple="#7cc6c4", ink="#7a2440", fir="#1f5a3f", fir2="#3b7f4f")
 
 
 def hero_svg():
@@ -215,6 +126,4 @@ def hero_svg():
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "map-old.svg").write_text(map_svg(OLD))
-    (OUT / "map-found.svg").write_text(map_svg(FOUND))
     (OUT / "hero.svg").write_text(hero_svg())

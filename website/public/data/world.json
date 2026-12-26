@@ -1,5 +1,5 @@
 {
-  "bounds": { "north": 45.665, "south": 45.475, "west": -122.86, "east": -122.60 },
+  "bounds": { "north": 45.6654, "south": 45.4679, "west": -122.8627, "east": -122.5891 },
   "characters": [
     { "id": "erika", "name": "Erika", "role": "Herbalist witch", "about": "Knows the living city: which plants heal, which feed you, and which to leave well alone.", "companion": "Travels with Deirdre, a black cat with three legs", "portrait": "art/erika.webp", "colour": "#7fb04a" },
     { "id": "jeff", "name": "Jeff", "role": "Artificer, ranger and wizard", "about": "Builds it, tracks it or studies it. Engineering, wilderness sense and arcane learning in one pack.", "companion": "", "portrait": "art/jeff.webp", "colour": "#e9b44c" },
@@ -15,18 +15,18 @@
     { "id": "hope", "ask": "What do you hope for?", "hint": "For yourself, or for the city." }
   ],
   "places": [
-    { "id": "st-johns", "name": "St. Johns", "lat": 45.5915, "lon": -122.7520, "label": "left", "art": "art/map/st-johns.webp", "artAt": { "lat": 45.6010, "lon": -122.7290 }, "artWidth": 17, "visited": false, "about": "The northern neighborhood under the green towers. It was a city of its own until Portland annexed it in 1915. Its great bridge opened in 1931." },
-    { "id": "kaiser", "name": "Kaiser shipyards", "lat": 45.6100, "lon": -122.7760, "label": "left", "art": "art/map/kaiser.webp", "artAt": { "lat": 45.6327, "lon": -122.8015 }, "artWidth": 17, "visited": false, "about": "Just downriver of St. Johns, the Oregon Shipbuilding yard launched hundreds of Liberty and Victory ships during the Second World War." },
-    { "id": "forest-park", "name": "Forest Park", "lat": 45.5620, "lon": -122.7900, "art": "art/map/forest-park.webp", "artAt": { "lat": 45.5415, "lon": -122.8262 }, "artWidth": 18, "visited": false, "about": "More than 5,000 acres of forest along the western hills, inside the city since 1948. Now it is hard to say where the park stops." },
-    { "id": "swan-island", "name": "Swan Island", "lat": 45.5607, "lon": -122.7090, "art": "art/map/swan-island.webp", "artAt": { "lat": 45.5795, "lon": -122.6858 }, "artWidth": 16, "visited": false, "about": "Once a real island, then the city’s airport, then a wartime yard that built tankers. A causeway tied it to the east bank." },
-    { "id": "waterfront", "name": "Industrial waterfront", "lat": 45.5475, "lon": -122.7210, "label": "left", "art": "art/map/waterfront.webp", "artAt": { "lat": 45.5263, "lon": -122.7560 }, "artWidth": 17, "visited": false, "about": "Rail yards and warehouses on filled ground. A lake lay here when the 1905 world’s fair came to town." },
-    { "id": "albina", "name": "Albina", "lat": 45.5405, "lon": -122.6660, "art": "art/map/albina.webp", "artAt": { "lat": 45.5577, "lon": -122.6312 }, "artWidth": 16, "visited": false, "about": "A railroad town on the east bank, with shops and docks that kept the trains running. It joined Portland in 1891." },
-    { "id": "willamette", "name": "Willamette River", "lat": 45.4990, "lon": -122.6655, "label": "left", "art": "art/map/willamette.webp", "artAt": { "lat": 45.4959, "lon": -122.6338 }, "artWidth": 17, "visited": false, "about": "The river runs north through the middle of the city to meet the Columbia. It is still the oldest road in town." }
+    { "id": "st-johns", "name": "St. Johns", "lat": 45.5915, "lon": -122.7520, "label": "left", "art": "art/map/st-johns.webp", "artAt": { "lat": 45.6010, "lon": -122.7310 }, "artWidth": 25, "visited": false, "about": "The northern neighborhood under the green towers. It was a city of its own until Portland annexed it in 1915. Its great bridge opened in 1931." },
+    { "id": "kaiser", "name": "Kaiser shipyards", "lat": 45.6100, "lon": -122.7760, "label": "left", "art": "art/map/kaiser.webp", "artAt": { "lat": 45.6350, "lon": -122.7990 }, "artWidth": 21, "visited": false, "about": "Just downriver of St. Johns, the Oregon Shipbuilding yard launched hundreds of Liberty and Victory ships during the Second World War." },
+    { "id": "forest-park", "name": "Forest Park", "lat": 45.5620, "lon": -122.7900, "art": "art/map/forest-park.webp", "artAt": { "lat": 45.5480, "lon": -122.8205 }, "artWidth": 23, "visited": false, "about": "More than 5,000 acres of forest along the western hills, inside the city since 1948. Now it is hard to say where the park stops." },
+    { "id": "swan-island", "name": "Swan Island", "lat": 45.5607, "lon": -122.7090, "art": "art/map/swan-island.webp", "artAt": { "lat": 45.5870, "lon": -122.6790 }, "artWidth": 20, "visited": false, "about": "Once a real island, then the city’s airport, then a wartime yard that built tankers. A causeway tied it to the east bank." },
+    { "id": "waterfront", "name": "Industrial waterfront", "lat": 45.5475, "lon": -122.7210, "label": "left", "art": "art/map/waterfront.webp", "artAt": { "lat": 45.5210, "lon": -122.7560 }, "artWidth": 21, "visited": false, "about": "Rail yards and warehouses on filled ground. A lake lay here when the 1905 world’s fair came to town." },
+    { "id": "albina", "name": "Albina", "lat": 45.5405, "lon": -122.6660, "art": "art/map/albina.webp", "artAt": { "lat": 45.5640, "lon": -122.6215 }, "artWidth": 20, "visited": false, "about": "A railroad town on the east bank, with shops and docks that kept the trains running. It joined Portland in 1891." },
+    { "id": "willamette", "name": "Willamette River", "lat": 45.4970, "lon": -122.6734, "label": "left", "art": "art/map/willamette.webp", "artAt": { "lat": 45.5070, "lon": -122.6290 }, "artWidth": 21, "visited": false, "about": "The river runs north through the middle of the city to meet the Columbia. It is still the oldest road in town." }
   ],
   "scenery": [
-    { "image": "art/map/compass.webp", "lat": 45.4978, "lon": -122.8236, "artWidth": 18 },
-    { "image": "art/map/heron.webp", "lat": 45.5928, "lon": -122.6416, "artWidth": 11 },
-    { "image": "art/map/sturgeon.webp", "lat": 45.6394, "lon": -122.7196, "artWidth": 11 }
+    { "image": "art/map/compass.webp", "lat": 45.4990, "lon": -122.8200, "artWidth": 22 },
+    { "image": "art/map/heron.webp", "lat": 45.5980, "lon": -122.6360, "artWidth": 14 },
+    { "image": "art/map/sturgeon.webp", "lat": 45.6395, "lon": -122.7170, "artWidth": 12 }
   ],
   "story": [],
   "gallery": [
