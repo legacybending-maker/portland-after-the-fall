@@ -62,6 +62,7 @@ SCENE_SCHEMA = _object(
     places_found=_list(name=TEXT, about=TEXT, lat={"type": "number"}, lon={"type": "number"}),
 )
 ANSWER_SCHEMA = _object(answer=TEXT)
+PORTRAIT_SCHEMA = _object(portraits=_list(character=TEXT, text=TEXT))
 
 
 class ClaudeError(Exception):

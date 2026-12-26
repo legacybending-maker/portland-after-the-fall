@@ -17,8 +17,9 @@ You need a paid Claude plan and a Discord server you own.
 1. Get `portland-dungeon-master.zip` from the project's Library, where Claude shares files. GitHub's own **Download ZIP** also runs, but it doesn't have the campaign, only a made-up practice story. Right-click the file and choose **Extract All**.
 2. Open the `dungeon-master` folder and double-click **Setup.bat**. Windows may warn you about a downloaded file. Choose **More info**, then **Run anyway**.
 3. Follow the questions. Setup installs Python and Claude Code if they're missing, signs you in to Claude, invites the bot, and makes the `#story`, `#table-talk` and `#art-prompts` channels.
-4. The last question is optional: should the program update the website and keep a record of the campaign? If you say yes, a GitHub page opens to make a key. Choose **Only select repositories**, pick the two that setup names, then **Generate token**, and paste the key into the setup window. It lasts a year.
-5. Double-click **Start.bat**. Keep its window open or minimized.
+4. The next question is optional: should the program update the website and keep a record of the campaign? If you say yes, a GitHub page opens to make a key. Choose **Only select repositories**, pick the two that setup names, then **Generate token**, and paste the key into the setup window. It lasts a year.
+5. One more optional question makes a key so the program can read players' private notes from the website. Setup shows it and says where it goes in Cloudflare. If the website isn't live yet, run Setup.bat again later to see the key.
+6. Double-click **Start.bat**. Keep its window open or minimized.
 
 ### 3. Protect your plan and your secrets
 
@@ -49,6 +50,14 @@ A round closes two minutes after the last awaited player acts, or at the daily c
 **Dice** come up now and then, when a surprise would be fun. The dungeon master asks someone by name, and their first roll after that counts. Bold or funny ideas improve the odds, and there are no sheets or modifiers. If someone doesn't roll before the round closes, it's rolled for them.
 
 **Nobody holds up the game.** Rounds never wait for Maegen, but her action counts whenever she posts in time. Anyone who misses two rounds in a row stops being waited for until they post. Characters whose players are away do something small and fitting in the background. When the player returns, the bot tells them what it was, and they can change it.
+
+## Your character, in your words
+
+On the website, each player can describe their own character: where they come from, their personality, and what they love, fear and hope for. The dungeon master reads it before every scene and treats it as true. The program never changes it.
+
+A few minutes after someone finishes writing, the dungeon master writes a short "who you are in this world" portrait for the website. Portraits grow at the end of each chapter. They need the GitHub key from setup, and use at most half of the day's requests to Claude, so the story comes first.
+
+Players can also leave the dungeon master a private note. It is never sent to Discord or GitHub by the program, and the dungeon master is told not to reveal it. It is stored scrambled, which stops accidents. The owner of this computer could still dig it out, so it's for surprises, not real secrets.
 
 ## Pictures
 

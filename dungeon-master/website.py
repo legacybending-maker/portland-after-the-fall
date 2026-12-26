@@ -16,7 +16,16 @@ def slug(name):
     return re.sub(r"[^a-z0-9]+", "-", name.casefold()).strip("-")
 
 
-def progress(story, places, world):
+def character_id(name):
+    """The website knows a character by first name."""
+    return slug(name.split()[0])
+
+
+def by_id(portraits):
+    return {character_id(name): text for name, text in portraits.items()}
+
+
+def progress(story, places, portraits, world):
     """The file's contents. Places already on the map are named by id, and new ones described."""
     known = {slug(place["name"]): place["id"] for place in world["places"]}
     bounds = world["bounds"]
@@ -31,17 +40,20 @@ def progress(story, places, world):
             and bounds["west"] <= place["lon"] <= bounds["east"]
         ):
             found.append({"id": name, **{key: place[key] for key in ("name", "about", "lat", "lon")}})
-    return {
+    contents = {
         "story": [{"title": entry["title"], "text": entry["text"]} for entry in story],
         "visited": visited,
         "places": found,
     }
+    if portraits:
+        contents["portraits"] = portraits
+    return contents
 
 
-def publish(repository, story, places, always=False):
+def publish(repository, story, places, portraits, always=False):
     """Write the file if it changed. Pushing to main republishes the website."""
     try:
-        wanted = progress(story, places, json.loads(repository.read(WORLD)[1]))
+        wanted = progress(story, places, portraits, json.loads(repository.read(WORLD)[1]))
     except (KeyError, TypeError, ValueError):
         raise GitHubError("The website's world.json can't be read") from None
     text = json.dumps(wanted, ensure_ascii=False, indent=2) + "\n"

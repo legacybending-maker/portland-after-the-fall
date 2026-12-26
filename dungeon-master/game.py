@@ -15,10 +15,12 @@ from pathlib import Path
 import art
 import claude_dm
 import record
+import sheets
 import website
 from claude_dm import ClaudeError
 from discord_api import DiscordError, sent_at, split_text
 from github import GitHubError
+from sheets import SheetsError
 from website import slug
 
 TICK = "\N{GAME DIE}"
@@ -32,6 +34,9 @@ WEBSITE = "web:"  # starts the player key of someone who has only used the websi
 RETRY_MINUTES = (5, 15, 30, 60)
 SAVES_KEPT = 30
 PICTURES_PER_ROUND = 2
+SHEETS_EVERY_SECONDS = 300
+SHEETS_SETTLE_SECONDS = 300  # lets a player finish writing before a portrait is made
+LONGEST_PORTRAIT = 2000
 
 HELP = """**How to play**
 Say what your character does, in plain words. That's it. You can add to it or edit it until the round closes.
@@ -82,6 +87,12 @@ def new_state():
         "story": [],  # for the website: one entry per chapter
         "places": [],  # for the website: where the party has been
         "pictured": [],  # names of what an art prompt has been posted for
+        "words": {},  # character -> what their player wrote about them on the website
+        "words_since": {},  # character -> when those words last changed
+        "player_secrets": {},  # character -> their player's private note, scrambled
+        "portraits": {},  # for the website: character -> who they are in this world
+        "portrait_of": {},  # character -> the words their portrait was made from
+        "portraits_due": [],  # characters whose portrait the story has outgrown
         "record": [],  # lasting things, kept for a later campaign
         "published": {},  # fingerprints of what GitHub was last given
         "secret": "",
@@ -170,7 +181,7 @@ def load_notes(folder="", scrambled=None):
 
 class Game:
     def __init__(self, discord, config, data, characters, campaign, notes=None, site=None, archive=None,
-                 ask=claude_dm.ask, now=time.time, log=print):
+                 ask=claude_dm.ask, read_sheets=sheets.read, now=time.time, log=print):
         self.discord = discord
         self.config = config
         self.data = Path(data)
@@ -181,6 +192,10 @@ class Game:
         self.archive = archive  # the private repository for the record, if there is one
         self.publish_after = {}
         self.ask = ask
+        self.read_sheets = read_sheets
+        self.sheets_read_at = 0
+        self.sheets_trouble = None
+        self.portraits_after = 0
         self.now = now
         self.log = log
         self.channel = config["channel_id"]
@@ -305,6 +320,8 @@ class Game:
             self.maybe_close(actions, messages, go)
         elif state["start_wanted"] and self.may_call():
             self.play({}, state["cursor"])
+        self.update_words(SHEETS_EVERY_SECONDS)
+        self.update_portraits()
         self.publish()
 
     def is_action(self, message):
@@ -542,15 +559,18 @@ class Game:
         self.state["calls"] = [t for t in self.state["calls"] if now - t < 86400]
         return now >= self.state["retry_at"] and len(self.state["calls"]) < self.config["max_calls_per_day"]
 
-    def call(self, prompt, schema):
-        """Ask Claude, and return None if it could not answer."""
-        state = self.state
-        state["calls"].append(self.now())
+    def ask_claude(self, prompt, schema):
+        self.state["calls"].append(self.now())
         self.save()
         folder = self.data / "empty"
         folder.mkdir(exist_ok=True)
+        return self.ask(prompt, schema, folder, self.config["model"])
+
+    def call(self, prompt, schema):
+        """Ask Claude, and return None if it could not answer."""
+        state = self.state
         try:
-            answer = self.ask(prompt, schema, folder, self.config["model"])
+            answer = self.ask_claude(prompt, schema)
         except ClaudeError as error:
             wait = RETRY_MINUTES[min(state["failures"], len(RETRY_MINUTES) - 1)]
             state["failures"] += 1
@@ -570,6 +590,7 @@ class Game:
         """Get the next scene from Claude, save what changed, and post it."""
         state = self.state
         opening = not state["started"]
+        self.update_words(60)
         absent = [name for name in self.characters if name not in actions]
         if opening:
             absent = [name for name in self.characters if name not in self.played()]
@@ -620,7 +641,7 @@ class Game:
         elif state["from_notes"] and result["chapter"] == state["chapter"] + 1:
             # One step at a time, and never past the last chapter there is.
             if f"chapter-{result['chapter']}.md" in self.notes:
-                state.update(chapter=result["chapter"], chapter_rounds=0)
+                state.update(chapter=result["chapter"], chapter_rounds=0, portraits_due=list(self.played()))
         written = "\n".join(f"{name}: {' / '.join(texts)}" for name, texts in actions.items())
         state["scenes"] = (state["scenes"] + [{"actions": written, "scene": result["scene"]}])[-RECENT_SCENES:]
 
@@ -701,9 +722,10 @@ class Game:
     def publish(self):
         """Send anything new to GitHub. A problem here never holds up the game."""
         state = self.state
-        if self.site and state["story"]:
-            self.publish_one("website", json.dumps([state["story"], state["places"]]),
-                             lambda _: website.publish(self.site, state["story"], state["places"]))
+        if self.site and (state["story"] or state["portraits"]):
+            portraits = website.by_id(state["portraits"])
+            self.publish_one("website", json.dumps([state["story"], state["places"], portraits]),
+                             lambda _: website.publish(self.site, state["story"], state["places"], portraits))
         if self.archive and state["begun"]:
             where = record.path(self.campaign["id"], state["begun"])
             self.publish_one("record", record.render(self.campaign["name"], state, unscramble(state["secret"])),
@@ -736,6 +758,103 @@ class Game:
         self.save()
         self.flush()
 
+    # What players write about their characters
+
+    def update_words(self, every):
+        """Read the players' words again, unless that was tried moments ago."""
+        address, now = self.campaign.get("website"), self.now()
+        if not address or now - self.sheets_read_at < every:
+            return
+        self.sheets_read_at = now
+        trouble = None
+        try:
+            try:
+                found = self.read_sheets(address, self.config["sheets_key"])
+            except SheetsError as error:
+                if error.status != 401:
+                    raise
+                trouble = ("The website doesn't accept the key for players' private notes. "
+                           "Run Setup.bat to see it, and paste it into Cloudflare")
+                found = self.read_sheets(address)
+        except SheetsError as error:
+            found, trouble = None, str(error)
+        if trouble and trouble != self.sheets_trouble:
+            self.log(f"{trouble}. The game carries on with what it already has.")
+        self.sheets_trouble = trouble
+        if found is None:
+            return
+        state, changed = self.state, False
+        for name in self.characters:
+            sheet = found.get(website.character_id(name), {"words": {}, "secret": None})
+            if sheet["words"] != state["words"].get(name, {}):
+                state["words"][name] = sheet["words"]
+                state["words_since"][name] = now
+                changed = True
+            if sheet["secret"] is not None and sheet["secret"] != unscramble(state["player_secrets"].get(name, "")):
+                state["player_secrets"][name] = scramble(sheet["secret"])
+                changed = True
+        if changed:
+            self.save()
+
+    def update_portraits(self):
+        """Write the "who you are in this world" pages that are out of date.
+
+        They are an extra, so they use at most half of the day's calls, and a problem
+        here is never announced and never holds up the story.
+        """
+        state, now = self.state, self.now()
+        if not self.site or now < self.portraits_after:
+            return
+        marks = {name: json.dumps(words, sort_keys=True) if words else ""
+                 for name, words in state["words"].items()}
+        due = [
+            name for name in self.characters
+            if name in state["portraits_due"]
+            or marks.get(name, "") != state["portrait_of"].get(name, "")
+            and now - state["words_since"][name] >= SHEETS_SETTLE_SECONDS
+        ]
+        if not due or not self.may_call() or len(state["calls"]) >= self.config["max_calls_per_day"] / 2:
+            return
+        self.log("Writing character portraits for the website.")
+        try:
+            result = self.ask_claude(self.portrait_prompt(due), claude_dm.PORTRAIT_SCHEMA)
+        except ClaudeError as error:
+            self.portraits_after = now + 3600
+            self.log(f"{error}. Trying the portraits again in an hour.")
+            return
+        for item in result["portraits"]:
+            text = self.first_names(item["text"])[:LONGEST_PORTRAIT]
+            if item["character"] in due and text:
+                state["portraits"][item["character"]] = text
+        for name in due:
+            state["portrait_of"][name] = marks.get(name, "")
+        state["portraits_due"] = []
+        self.save()
+
+    def words_for_claude(self, names):
+        """As JSON, so nothing a player types can pass for part of the request."""
+        words = {
+            name: {sheets.FIELDS[field]: text for field, text in self.state["words"][name].items()}
+            for name in names if self.state["words"].get(name)
+        }
+        return json.dumps(words, ensure_ascii=False, indent=1) if words else ""
+
+    def portrait_prompt(self, names):
+        """Portraits are public, so this holds nothing secret for Claude to let slip."""
+        state = self.state
+        sections = [
+            ("How to run this campaign", self.campaign["guidance"]),
+            ("The world everyone knows", self.campaign["world"]),
+            ("Character profiles", "\n\n".join(self.characters[name] for name in names)),
+            ("What players wrote about their own characters", self.words_for_claude(names)),
+            ("The story so far", "\n\n".join(f"{e['title']}\n\n{e['text']}" for e in state["story"])),
+            ("The party now", "\n".join(f"- {n}: {state['party'][n]}" for n in names if n in state["party"])),
+            ("Their portraits until now", "\n\n".join(
+                f"{n}:\n{state['portraits'][n]}" for n in names if n in state["portraits"])),
+            ("Write portraits", f"Write one for each of these characters: {', '.join(names)}."),
+        ]
+        return "\n\n".join(f"# {title}\n\n{body}" for title, body in sections if body.strip())
+
     # What Claude is told
 
     def uses_notes(self):
@@ -763,6 +882,7 @@ class Game:
             ("How to run this campaign", self.campaign["guidance"]),
             ("The world everyone knows", self.campaign["world"]),
             ("Character profiles", "\n\n".join(self.characters.values())),
+            ("What players wrote about their own characters", self.words_for_claude(self.characters)),
             ("Your private campaign notes. Never reveal them", self.chapter_notes()),
             ("Your secret_notes from last time", unscramble(state["secret"])),
             ("Saved facts", facts),
@@ -808,4 +928,10 @@ class Game:
                 "What the players did this round:\n"
                 f"{json.dumps(acted, ensure_ascii=False, indent=1)}\n\n{away}"
             )
+        # Only for scenes. Answers to quick questions are too direct to risk it.
+        secrets_told = {name: unscramble(text) for name, text in self.state["player_secrets"].items()}
+        secrets_told = {name: text for name, text in secrets_told.items() if text}
+        if secrets_told:
+            task = ("# Private notes from players, for you alone\n\n"
+                    + json.dumps(secrets_told, ensure_ascii=False, indent=1) + "\n\n" + task)
         return self.context() + "\n\n" + task

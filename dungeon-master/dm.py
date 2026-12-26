@@ -8,6 +8,7 @@ import getpass
 import json
 import os
 import re
+import secrets
 import shutil
 import socket
 import subprocess
@@ -23,7 +24,7 @@ import claude_dm
 from discord_api import PERMISSIONS, Discord, DiscordError
 from game import Game, NotesError, load_characters, load_notes, write_json
 from github import GitHubError, Repository
-from website import publish as publish_website
+from website import by_id, publish as publish_website
 
 HERE = Path(__file__).resolve().parent
 # Outside the program's folder, so a new download never touches the saved game.
@@ -43,6 +44,7 @@ DEFAULTS = {
     "model": "",
     "secrets_folder": "",
     "github_key": "",
+    "sheets_key": "",
 }
 
 
@@ -112,7 +114,7 @@ def yes(question, default=True):
 
 
 def setup_claude():
-    print("\n1 of 4: Claude")
+    print("\n1 of 5: Claude")
     if not claude_dm.find_claude():
         sys.exit("Claude Code isn't installed. Run Setup.bat, which installs it.")
     status = claude_dm.sign_in_status()
@@ -137,7 +139,7 @@ def setup_claude():
 
 
 def setup_discord(config, names):
-    print("\n2 of 4: Discord")
+    print("\n2 of 5: Discord")
     discord = Discord(config.get("token", ""))
     if not config.get("token") or not yes("Keep the bot token saved earlier?"):
         print("Paste the bot token. It stays hidden as you paste. Then press Enter.")
@@ -187,7 +189,7 @@ def game_channel(discord, guild, name, topic):
 
 
 def setup_game(config):
-    print("\n3 of 4: The game")
+    print("\n3 of 5: The game")
     while True:
         answer = input(f"When should an unfinished round close each day? [{config['cutoff']}] ").strip()
         if not answer:
@@ -214,7 +216,7 @@ def setup_github(config, campaign):
     names = [campaign[use] for use in ("website_repository", "record_repository") if campaign.get(use)]
     if not names:
         return
-    print("\n4 of 4: The website and the campaign's record (optional)")
+    print("\n4 of 5: The website and the campaign's record (optional)")
     print("After each round, the program can put the story on the website, and keep a private")
     print("record of the campaign that a future one can build on.")
     if not yes("Turn that on?"):
@@ -244,7 +246,8 @@ def setup_github(config, campaign):
         trying = "the website"
         try:
             if site:
-                publish_website(site, state.get("story", []), state.get("places", []), always=True)
+                publish_website(site, state.get("story", []), state.get("places", []),
+                                by_id(state.get("portraits", {})), always=True)
             trying = "the record"
             if archive:
                 archive.save(
@@ -258,6 +261,25 @@ def setup_github(config, campaign):
             config["github_key"] = ""
             print(f"That didn't work for {trying}. {error}.")
             print("Check that every repository listed is picked and that 'Contents' says 'Read and write'.")
+
+
+def setup_sheets(config, campaign):
+    if not campaign.get("website"):
+        return
+    print("\n5 of 5: Players' private notes (optional)")
+    print("On the website, players can describe their characters and leave the dungeon master a private")
+    print("note. The program needs a key to read the private notes. It works without one, too.")
+    if config["sheets_key"]:
+        if not yes("There is a key already. Show it again?", default=False):
+            return
+    elif not yes("Make a key?"):
+        return
+    else:
+        config["sheets_key"] = secrets.token_urlsafe(32)
+    print("In Cloudflare, open the website's project, then Settings, then Variables and Secrets.")
+    print("Add a secret named SHEETS_KEY with this value:")
+    print(f"\n  {config['sheets_key']}\n")
+    print("Paste it only there. If the website isn't live yet, run Setup.bat again later to see the key.")
 
 
 def archive_story():
@@ -302,6 +324,7 @@ def setup():
     setup_game(config)
     write_json(CONFIG_FILE, config)  # so a problem in the last, optional step loses nothing
     setup_github(config, campaign)
+    setup_sheets(config, campaign)
     write_json(CONFIG_FILE, config)
     print("\nAll set. Open Start.bat to begin, and keep its window open or minimized.")
 
