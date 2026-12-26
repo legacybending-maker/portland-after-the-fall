@@ -1,0 +1,48 @@
+name: Dungeon master
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ["dungeon-master/**", "characters/**", ".github/workflows/dungeon-master.yml"]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: dungeon-master
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m unittest -v
+      - name: Start.bat runs and asks for setup first
+        run: |
+          $out = "" | cmd /c Start.bat 2>&1 | Out-String
+          $out
+          if ($out -notmatch "Run Setup.bat first") { exit 1 }
+          exit 0
+      - name: The startup shortcut is made and removed
+        run: |
+          $link = Join-Path ([Environment]::GetFolderPath('Startup')) 'Portland Dungeon Master.lnk'
+          python -c "import dm; dm.shortcut(True)"
+          if (-not (Test-Path $link)) { throw "not made" }
+          python -c "import dm; dm.shortcut(False)"
+          if (Test-Path $link) { throw "not removed" }
+      - name: Setup.bat installs Claude Code
+        run: |
+          # Without the characters folder, setup stops before it would wait for a sign-in.
+          Remove-Item ../characters -Recurse -ErrorAction SilentlyContinue
+          $out = "" | cmd /c Setup.bat 2>&1 | Out-String
+          $out
+          if ($out -notmatch "characters folder is missing") { exit 1 }
+          exit 0
+      - name: Claude Code accepts the way it is called
+        run: |
+          python -c "import claude_dm, tempfile; claude_dm.ask('hi', claude_dm.ANSWER_SCHEMA, tempfile.gettempdir())" 2>&1 | Tee-Object -Variable out
+          if ("$out" -notmatch "(?i)logged in|sign|authenticat") { exit 1 }
+          exit 0

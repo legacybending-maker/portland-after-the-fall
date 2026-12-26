@@ -1,0 +1,74 @@
+# The automatic dungeon master
+
+A small program for a Windows computer. It checks the family's Discord server every 20 seconds, gathers what everyone's characters do, and asks Claude for the next scene when the round is ready. It uses your own Claude plan.
+
+## Set it up (about 15 minutes, once)
+
+You need a paid Claude plan and a Discord server you own.
+
+### 1. Make the bot on Discord
+
+1. Open the [Discord Developer Portal](https://discord.com/developers/applications), choose **New Application** and name it.
+2. Open **Bot** on the left. Turn on **Message Content Intent** and save.
+3. On the same page choose **Reset Token**, then **Copy**. Treat the token like a password. It goes only into the setup window, never into a chat, a document or GitHub.
+
+### 2. Run the setup
+
+1. On this repository's page choose **Code**, then **Download ZIP**. Right-click the file and choose **Extract All**.
+2. Open the `dungeon-master` folder and double-click **Setup.bat**. Windows may warn you about a downloaded file. Choose **More info**, then **Run anyway**.
+3. Follow the questions. Setup installs Python and Claude Code if they're missing, signs you in to Claude, invites the bot, and makes the `#story` and `#table-talk` channels.
+4. Double-click **Start.bat**. Keep its window open or minimized.
+
+### 3. Protect your plan and your secrets
+
+- Turn [usage credits](https://claude.ai/settings/usage) off. Then the game can never cost more than your plan.
+- Set Windows to stay awake: **Settings > System > Power**, sleep **Never** when plugged in.
+
+## Play
+
+Type `!play` and a name in `#story` to take a character, such as `!play Erika`. When everyone is in, someone types `!start`. After that, just say what your character does.
+
+| Type | What it does |
+| --- | --- |
+| Plain words | Your action. Add to it or edit it until the round closes. |
+| `?` and a question | A quick answer that doesn't use your turn |
+| `(` and anything | Table talk the dungeon master ignores |
+| `!skip` | Sits this round out |
+| `!skip William` | Moves on without someone, for this round |
+| `!away` | Stops waiting for you until you next post |
+| `!around` or `!wait` | Always plays around you, or waits for you again |
+| `!go` | Moves on now with whoever has acted |
+| `!recap`, `!status`, `!help` | The story so far, who has acted, and these commands |
+
+A round closes two minutes after the last awaited player acts, or at the daily cutoff. If nobody acts, the story holds.
+
+**Nobody holds up the game.** Rounds never wait for Maegen, but her action counts whenever she posts in time. Anyone who misses two rounds in a row stops being waited for until they post. Characters whose players are away do something small and fitting in the background. When the player returns, the bot tells them what it was, and they can change it.
+
+## Good to know
+
+- **The computer must be on and awake.** If it's off, messages wait in Discord and the game catches up later.
+- **It shares your plan's limits** with everything else you do in Claude. If a limit is reached, the bot says the dungeon master needs a breather and carries on after the reset. It asks Claude at most 24 times a day.
+- **Secrets:** the dungeon master's private notes are stored scrambled on the computer. That stops accidents, not a determined reader.
+- **Updating:** close the window, download the ZIP again and run Setup.bat. The saved game is kept elsewhere, so it isn't affected.
+- **A new story:** run Setup.bat again. It offers to put the current story away.
+
+## Settings
+
+Everything personal lives in `%LOCALAPPDATA%\PortlandDM`, outside this repository: the bot token, the saved game, the last 30 rounds and a log without story text. Change these in `config.json` there, then restart:
+
+| Setting | Meaning | Starts as |
+| --- | --- | --- |
+| `cutoff` | When an unfinished round closes, in 24-hour time | `20:00` |
+| `play_around` | Characters rounds never wait for, applied when they join | `Maegen` |
+| `min_open_hours` | Shortest time a round stays open before a cutoff counts | `4` |
+| `settle_seconds` | Pause for afterthoughts once everyone has acted | `120` |
+| `check_every_seconds` | How often to look at Discord | `20` |
+| `max_calls_per_day` | Most times to ask Claude in 24 hours | `24` |
+| `model` | A Claude model such as `opus` or `sonnet`. Empty uses your plan's usual one. | empty |
+| `secrets_folder` | A folder of private campaign notes (`.md` files) for the dungeon master | empty |
+
+How the dungeon master behaves is in [dungeon_master.md](dungeon_master.md), and what everyone knows about the world is in [world.md](world.md). Characters come from the `characters` folder.
+
+## Not here yet
+
+Private solo arcs, secret actions, undo and automatic pictures.
