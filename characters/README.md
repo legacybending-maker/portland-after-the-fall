@@ -105,12 +105,34 @@ None of this is needed before play starts. Leave it marked TBD until the player 
 - Personal motivations.
 - Relationships and personal story arcs.
 
+## Visual references
+
+The images live in the private campaign Drive folder. **Photographs of real people stay there** and are never added to this repository or the website. Reviewed 2026-12-26.
+
+### Campaign artwork
+
+| Name used here | File in Drive | Shows |
+| --- | --- | --- |
+| Party walking | `file_00000000888482a794a1d6dd4e54a050.png` | Four party members walking side by side with a German shepherd and a black cat. Cut out, with no background. |
+| Party resting | `file_0000000047f881fda7560130d348a787.png` | Four party members sitting together among mossy forest ruins, with a black cat. |
+| William poster | `file_00000000748081fdaabac5173a8f206a.png` | "William, the Reluctant Raconteur": full figure, description, role, and gear. |
+
+All three appear to be generated illustrations. Each character file describes what they show. The animals are not named in any of them. The dog may be Guivnŭ. The cat may be Siosha or Deirdre, but Deirdre has three legs and the cat in *Party walking* has four.
+
+### Reference photographs
+
+| Character | In Drive |
+| --- | --- |
+| Jeff Ironwood-Hunt | Three photographs, one video |
+| Erika | None yet |
+| Quinlan | Five photographs |
+| William | None yet |
+| Maegen | Three photographs |
+
 ### Missing images
 
-| Character | Images to add |
-| --- | --- |
-| Jeff Ironwood-Hunt | Earlier campaign artwork |
-| Erika | Earlier campaign artwork |
-| Quinlan | Original drawings by Quinlan (primary reference); earlier campaign artwork |
-| William | Earlier campaign artwork, including Kylie |
-| Maegen | Three reference photographs; generated "Maegen — Domestic Engineer" poster |
+- Quinlan's original drawings (primary reference).
+- The "Maegen — Domestic Engineer" poster.
+- Artwork showing Kylie with William.
+- Artwork showing Quinlan's horns and tail.
+- Artwork with all five party members.
