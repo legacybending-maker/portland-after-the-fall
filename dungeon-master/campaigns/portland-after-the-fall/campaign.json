@@ -3,6 +3,7 @@
   "characters": "../../../characters",
   "play_around": ["Maegen"],
   "channels": { "story": "story", "table_talk": "table-talk", "art": "art-prompts" },
+  "website": "https://portland.ironwoodtribe.com",
   "website_repository": "legacybending-maker/portland-after-the-fall",
   "record_repository": "legacybending-maker/portland-after-the-fall-secrets",
   "art": {

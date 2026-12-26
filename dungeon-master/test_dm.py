@@ -17,9 +17,11 @@ from unittest import mock
 import art
 import claude_dm
 import dm
+import sheets
 from claude_dm import ClaudeError
 from discord_api import Discord, DiscordError, split_text
 from github import GitHubError, Repository
+from sheets import SheetsError
 from website import PROGRESS, WORLD, publish
 from game import Game, NotesError, load_characters, load_notes, next_cutoff, scramble
 
@@ -77,15 +79,23 @@ class Table(unittest.TestCase):
         self.prompts, self.replies, self.logs = [], [], []
         self.config = dict(dm.DEFAULTS, channel_id="1")
         self.notes, self.site, self.archive = {}, None, None
+        self.sheets, self.sheet_reads = {}, []
         self.game = self.new_game()
 
     def new_game(self):
         return Game(self.discord, self.config, self.data, PARTY, CAMPAIGN, self.notes, self.site, self.archive, ask=self.ask,
-                    now=lambda: self.clock, log=self.logs.append)
+                    read_sheets=self.read_sheets, now=lambda: self.clock, log=self.logs.append)
+
+    def read_sheets(self, address, key=""):
+        self.sheet_reads.append(key)
+        if isinstance(self.sheets, Exception):
+            raise self.sheets
+        return self.sheets
 
     def ask(self, prompt, schema, folder, model):
         self.prompts.append(prompt)
-        reply = self.replies.pop(0) if self.replies else scene()
+        usual = {"portraits": []} if schema is claude_dm.PORTRAIT_SCHEMA else scene()
+        reply = self.replies.pop(0) if self.replies else usual
         if isinstance(reply, Exception):
             raise reply
         return reply
@@ -514,15 +524,167 @@ class Site(Table):
         places = [{"name": n, "about": "Guivnŭ", "lat": lat, "lon": -122.5}
                   for n, lat in (("St Johns", 45.5), ("The Bell Tower", 45.5), ("The Moon", 90))]
         story = [{"chapter": 0, "title": "One", "text": "Two"}]
-        publish(site, story, places)
-        publish(site, story, places)
-        publish(site, [], [], always=True)
+        publish(site, story, places, {})
+        publish(site, story, places, {})
+        publish(site, [], [], {}, always=True)
         self.assertEqual(writes, [(f"/repos/o/r/contents/{PROGRESS}", None), (f"/repos/o/r/contents/{PROGRESS}", "v1")])
-        publish(site, story, places)
+        publish(site, story, places, {})
         self.assertEqual(json.loads(files[PROGRESS]), {
             "story": [{"title": "One", "text": "Two"}], "visited": ["st-johns"],
             "places": [{"id": "the-bell-tower", "name": "The Bell Tower", "about": "Guivnŭ", "lat": 45.5, "lon": -122.5}]})
         self.assertEqual(len(writes), 3)
+
+
+def sheet(secret=None, **words):
+    return {"words": words, "secret": secret}
+
+
+class Words(Table):
+    """What players write about their characters on the website."""
+
+    def setUp(self):
+        super().setUp()
+        self.site = FakeRepository()
+        self.notes = {"always.md": "ALWAYS", "chapter-0.md": "PLOT0", "chapter-1.md": "PLOT1"}
+        self.game = self.new_game()
+
+    def portraits(self):
+        return json.loads(self.site.files[PROGRESS]).get("portraits")
+
+    def test_words_reach_scenes_and_secrets_only_scenes(self):
+        self.begin()
+        self.sheets = {"erika": sheet("Kylie is a spy", love="old maps"), "jeff": sheet("", fear="deep water")}
+        self.replies = [scene(), {"answer": "Yes."}]
+        self.later(6)
+        self.prompts.clear()
+        self.says("erika", "I knock")
+        self.says("jeff", "!go")
+        self.assertIn("old maps", self.prompts[0])
+        self.assertIn("deep water", self.prompts[0])
+        self.assertIn("Kylie is a spy", self.prompts[0])
+        self.replies = [{"answer": "Yes."}]
+        self.says("jeff", "? is it dark")
+        self.assertIn("old maps", self.prompts[-1])
+        self.assertNotIn("spy", self.prompts[-1])
+        self.replies = [{"portraits": []}]
+        self.later(6)
+        saved = "".join(p.read_text(encoding="utf-8") for p in self.data.rglob("*.json"))
+        for place in (saved, "".join(self.logs), "".join(self.discord.posts), "".join(self.prompts[1:])):
+            self.assertNotIn("spy", place)
+
+    def test_keeps_what_it_had(self):
+        self.sheets = {"erika": sheet("Kylie is a spy", love="old maps")}
+        self.game.tick()
+        self.sheets = SheetsError("The website answered 500", 500)
+        self.later(6)
+        self.later(6)
+        self.assertEqual(len([line for line in self.logs if "500" in line]), 1, "said once")
+        self.assertEqual(self.game.state["words"]["Erika"], {"love": "old maps"})
+        self.sheets = {"erika": sheet(love="new maps")}
+        self.later(6)
+        self.assertEqual(self.game.state["words"]["Erika"], {"love": "new maps"})
+        self.assertIn("spy", self.game.scene_prompt({}, [], True), "a missing note isn't an empty one")
+        self.sheets = {"erika": sheet("", love="new maps")}
+        self.later(6)
+        self.assertNotIn("spy", self.game.scene_prompt({}, [], True))
+
+    def test_a_refused_key_still_reads_the_public_words(self):
+        self.config["sheets_key"] = "old"
+
+        def read(address, key=""):
+            if key:
+                raise SheetsError("The website answered 401", 401)
+            return {"erika": sheet(love="old maps")}
+
+        self.game.read_sheets = read
+        self.game.tick()
+        self.assertEqual(self.game.state["words"], {"Erika": {"love": "old maps"}})
+        self.assertIn("Setup.bat", self.logs[-1])
+
+    def test_portrait_waits_for_the_player_to_finish(self):
+        self.sheets = {"jeff": sheet("Spy", love="ferries")}
+        self.game.tick()
+        self.later(3)
+        self.assertEqual(self.prompts, [])
+        self.replies = [{"portraits": [
+            {"character": JEFF, "text": "You are Jeff Ironwood-Hunt."}, {"character": "Erika", "text": "Not asked for."}]}]
+        self.later(3)
+        self.assertEqual(self.portraits(), {"jeff": "You are Jeff."})
+        for private in ("Spy", "ALWAYS", "PLOT0"):
+            self.assertNotIn(private, self.prompts[0])
+        self.later(60)
+        self.assertEqual(len(self.prompts), 1, "only when the words change")
+
+    def test_portraits_follow_the_story(self):
+        self.begin("jeff", "erika")
+        self.replies = [scene(chapter=1, chapter_story="They got in.", secret_notes="FERRYMAN"),
+                        {"portraits": [{"character": "Erika", "text": "You opened the door."}]}]
+        self.says("erika", "I knock")
+        self.says("jeff", "!go")
+        self.assertEqual(self.portraits(), {"erika": "You opened the door."})
+        self.assertIn("They got in.", self.prompts[-1])
+        self.assertNotIn("FERRYMAN", self.prompts[-1])
+        self.later(60)
+        self.assertEqual(len(self.prompts), 2)
+
+    def test_portraits_never_get_in_the_way(self):
+        self.begin()
+        self.sheets = {"erika": sheet(love="old maps")}
+        self.later(6)
+        self.replies = [ClaudeError("Claude took too long to answer")]
+        self.later(6)
+        self.assertEqual(self.discord.posts, [], "nobody is told")
+        self.replies = [scene(scene="Onward.")]
+        self.says("erika", "I knock")
+        self.says("jeff", "!go")
+        self.assertEqual(self.discord.posts[-1], "Onward.")
+        self.game.state["calls"] = [self.clock] * 12
+        count = len(self.prompts)
+        self.later(90)
+        self.assertEqual(len(self.prompts), count, "leaves half the day's calls for the story")
+
+    def test_setup_step(self):
+        config = dict(self.config)
+        with mock.patch("builtins.input", return_value=""), mock.patch("builtins.print") as shown:
+            dm.setup_sheets(config, CAMPAIGN)
+            key = config["sheets_key"]
+            self.assertGreater(len(key), 40)
+            self.assertIn(key, str(shown.call_args_list))
+            shown.reset_mock()
+            dm.setup_sheets(config, CAMPAIGN)
+            self.assertNotIn(key, str(shown.call_args_list))
+        self.assertEqual(config["sheets_key"], key)
+
+    def test_reading_over_http(self):
+        seen, replies = [], [
+            (200, {"sheets": {"erika": {"words": {"love": " maps ", "fear": "", "other": "x", "hope": 5},
+                                        "secret": "s" * 3000, "updated": 1}, "jeff": {"words": {}}}}),
+            (401, {}), (200, []),
+        ]
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append((self.path, self.headers["Authorization"]))
+                status, body = replies[len(seen) - 1]
+                self.send_response(status)
+                self.end_headers()
+                self.wfile.write(json.dumps(body).encode())
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        address = f"http://127.0.0.1:{server.server_port}"
+        self.assertEqual(sheets.read(address, "k"), {"erika": sheet("s" * 2000, love="maps"), "jeff": sheet()})
+        with self.assertRaises(SheetsError) as caught:
+            sheets.read(address)
+        self.assertEqual(caught.exception.status, 401)
+        with self.assertRaises(SheetsError):
+            sheets.read(address)
+        self.assertEqual(seen[:2], [("/api/sheets", "Bearer k"), ("/api/sheets", None)])
 
 
 class Dice(Table):
