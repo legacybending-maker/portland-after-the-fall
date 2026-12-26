@@ -8,6 +8,12 @@
     return n;
   };
 
+  // Animated pictures can name a still, shown to anyone who prefers less motion.
+  const picture = (src, still, alt) => {
+    const img = el('img', { alt, loading: 'lazy', src });
+    return still ? el('picture', {}, el('source', { srcset: still, media: '(prefers-reduced-motion: reduce)' }), img) : img;
+  };
+
   // Emblems hold the space until real portraits arrive. They show each
   // character's craft, never an invented likeness.
   const EMBLEMS = {
@@ -29,7 +35,7 @@
     $('heroes').append(...w.characters.map(c => {
       const art = el('div', { className: 'art' });
       art.style.setProperty('--c', c.colour);
-      if (c.portrait) art.append(el('img', { src: c.portrait, alt: `Portrait of ${c.name}`, loading: 'lazy' }));
+      if (c.portrait) art.append(picture(c.portrait, c.portraitStill, `Portrait of ${c.name}`));
       else {
         art.innerHTML = `<svg viewBox="0 0 300 400" aria-hidden="true">${EMBLEMS[c.id] || ''}</svg>`;
         art.append(el('em', { textContent: c.portraitNote || 'Portrait to come' }));
@@ -70,7 +76,7 @@
     if (pins.length) show(0);
 
     $('chapters').append(...(w.story || []).map(s => el('article', {}, el('h3', { textContent: s.title }), el('p', { textContent: s.text }))));
-    $('pics').append(...(w.gallery || []).map(g => el('figure', { className: g.wide ? 'wide' : '' }, el('img', { src: g.image, alt: g.caption, loading: 'lazy' }), el('figcaption', { textContent: g.caption }))));
+    $('pics').append(...(w.gallery || []).map(g => el('figure', { className: g.wide ? 'wide' : '' }, picture(g.image, g.still, g.caption), el('figcaption', { textContent: g.caption }))));
   };
 
   fetch('data/world.json').then(r => r.ok ? r.json() : Promise.reject(r.status)).then(start).catch(e => { console.error(e); fail(); });
