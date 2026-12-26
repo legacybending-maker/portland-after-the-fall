@@ -1,4 +1,5 @@
-// Everything that changes during the game lives in data/world.json.
+// data/world.json is edited by hand. data/progress.json is written by the dungeon
+// master program after each round, and adds to it.
 // Story and gallery sections stay hidden until that file has entries for them.
 {
   const $ = id => document.getElementById(id);
@@ -213,9 +214,29 @@
     const step = (d, id) => { show(now + d); $(id).focus({ preventScroll: true }); };
     if (pins.length) show(0);
 
-    $('chapters').append(...(w.story || []).map(s => el('article', {}, el('h3', { textContent: s.title }), el('p', { textContent: s.text }))));
+    $('chapters').append(...(w.story || []).map(s => el('article', {}, s.title && el('h3', { textContent: s.title }),
+      ...s.text.split(/\n\s*\n/).map(t => el('p', { textContent: t.trim() })))));
     $('pics').append(...(w.gallery || []).map(g => el('figure', { className: g.wide ? 'wide' : '' }, picture(g.image, g.still, g.caption), el('figcaption', { textContent: g.caption }))));
   };
 
-  fetch('data/world.json').then(r => r.ok ? r.json() : Promise.reject(r.status)).then(start).catch(e => { console.error(e); fail(); });
+  // The program's file may be missing, or wrong in places. Keep only what makes sense.
+  const merge = (w, p) => {
+    const list = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : [];
+    const text = v => typeof v === 'string' ? v.trim() : '';
+    const b = w.bounds;
+    const visited = Array.isArray(p?.visited) ? p.visited : [];
+    const places = w.places.map(q => visited.includes(q.id) ? { ...q, visited: true } : q);
+    for (const q of list(p?.places)) {
+      const inside = q.lat <= b.north && q.lat >= b.south && q.lon >= b.west && q.lon <= b.east;
+      if (text(q.id) && text(q.name) && inside && !places.some(o => o.id === q.id)) {
+        places.push({ id: q.id, name: text(q.name), about: text(q.about), lat: q.lat, lon: q.lon, visited: true });
+      }
+    }
+    const story = list(p?.story).map(c => ({ title: text(c.title), text: text(c.text) })).filter(c => c.text);
+    return { ...w, places, story: [...(w.story || []), ...story] };
+  };
+
+  const load = file => fetch(file, { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject(r.status));
+  Promise.all([load('data/world.json'), load('data/progress.json').catch(() => null)])
+    .then(([w, p]) => start(merge(w, p))).catch(e => { console.error(e); fail(); });
 }

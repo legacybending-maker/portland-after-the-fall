@@ -4,7 +4,9 @@ A public page for *Portland After the Fall*: the world, a zoomable map, the part
 
 ## What changes during the game
 
-Everything lives in [`public/data/world.json`](public/data/world.json). No other file needs editing.
+The dungeon master program writes `public/data/progress.json` after each round: story chapters, places the party has visited, and new places it found. The page adds those to `world.json`. **Don't edit `progress.json` by hand**, because the program replaces it. The page works without it.
+
+Everything else lives in [`public/data/world.json`](public/data/world.json). Keep each place's `id` as it is, because the program refers to places by id.
 
 | To do this | Change this |
 | --- | --- |
