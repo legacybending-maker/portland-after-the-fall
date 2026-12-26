@@ -5,7 +5,7 @@
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   // Slows down anyone guessing the family password.
-  "ratelimits": [{ "name": "LIMIT", "namespace_id": "4207", "simple": { "limit": 8, "period": 60 } }],
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "4207", "simple": { "limit": 12, "period": 60 } }],
   // A subdomain of its own, so the main ironwoodtribe.com site is never touched.
   "routes": [{ "pattern": "portland.ironwoodtribe.com", "custom_domain": true }]
   // FAMILY_PASSWORD and DISCORD_WEBHOOK are secrets, set in Cloudflare. Never write them here.

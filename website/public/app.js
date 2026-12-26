@@ -127,22 +127,53 @@
       open = !!r.ready;
       if (!open) say(closed);
     });
+    // One request for both the box and the die. Remembers a good password, forgets a bad one.
+    const post = async body => {
+      const r = await fetch('api/act', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ character: form.elements.who.value, password: pass.value, ...body })
+      });
+      const reply = await r.json();
+      if (r.ok) keep.set('password', pass.value);
+      else if (r.status === 401) keep.set('password', '');
+      return r.ok ? reply : { error: reply.error };
+    };
+
+    // The real number comes from the server. The browser only spins the die.
+    const die = $('roll'), pip = $('pip'), rolled = $('rolled');
+    const any = () => 1 + Math.floor(Math.random() * 20);
+    die.addEventListener('click', async () => {
+      if (open && (!form.elements.who.value || !pass.value)) {
+        rolled.textContent = !form.elements.who.value ? 'Choose who you are first, then roll.' : 'Enter the family password first, then roll.';
+        (form.elements.who.value ? pass : form.elements.who[0]).focus();
+        return;
+      }
+      die.disabled = true;
+      die.classList.add('rolling');
+      rolled.textContent = 'Rolling…';
+      const spin = setInterval(() => { pip.textContent = any(); }, 70);
+      const [reply] = await Promise.all([
+        open ? post({ kind: 'roll' }).catch(() => ({ error: 'No connection, so that roll may not have counted. Check #story before you try again.' })) : { roll: any() },
+        new Promise(r => setTimeout(r, 1100))
+      ]);
+      clearInterval(spin);
+      die.classList.remove('rolling');
+      die.disabled = false;
+      const n = reply.roll;
+      pip.textContent = n || '?';
+      const cheer = n === 20 ? 'A natural 20! ' : n === 1 ? 'A natural 1. Oh dear. ' : n ? `You rolled ${n}. ` : '';
+      rolled.textContent = cheer + (reply.error || (open ? 'It’s in #story.' : 'Just for practice: rolls count once the website is connected to Discord.'));
+    });
+
     form.addEventListener('submit', async e => {
       e.preventDefault();
       if (!open) return say(closed, true);
       send.disabled = true;
       say('Sending…');
       try {
-        const r = await fetch('api/act', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ character: form.elements.who.value, kind: form.elements.kind.value, text: words.value, password: pass.value })
-        });
-        const reply = await r.json();
-        if (!r.ok) {
-          if (r.status === 401) keep.set('password', '');
-          say(reply.error, true);
-        } else {
-          keep.set('password', pass.value);
+        const reply = await post({ kind: form.elements.kind.value, text: words.value });
+        if (reply.error) say(reply.error, true);
+        else {
           keep.set('draft', '');
           words.value = '';
           say(ask() ? 'Asked. The answer will appear in #story.' : 'Sent to #story. You can add more until the round closes.');

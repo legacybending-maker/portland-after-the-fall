@@ -19,10 +19,21 @@ async function same(a, b) {
   return x.reduce((diff, byte, i) => diff | (byte ^ y[i]), 0) === 0;
 }
 
-/** The dungeon master reads "?" as a question and skips "!" and "(", so an action must not start with them. */
+/** The dungeon master reads "?" as a question and skips "!" and "(", so an action must not start with them.
+ *  Nor may it start with the die, which marks a real roll. */
 export function toMessage(kind, text) {
   if (kind === "ask") return "? " + text.replace(/^[?\s]+/, "");
-  return /^[!?(]/.test(text) ? "– " + text : text;
+  return /^(?:[!?(]|🎲)/u.test(text) ? "– " + text : text;
+}
+
+/** The dungeon master program looks for exactly this wording. */
+export const rollMessage = n => `🎲 rolled **${n}** on a d20`;
+
+/** A fair 1 to 20. Bytes of 240 and up are thrown away, since they would favor low numbers. */
+export function d20() {
+  const byte = new Uint8Array(1);
+  do crypto.getRandomValues(byte); while (byte[0] >= 240);
+  return byte[0] % 20 + 1;
 }
 
 async function act(request, env) {
@@ -37,7 +48,8 @@ async function act(request, env) {
     return answer(401, { error: "That isn’t the family password." });
   }
   const who = world.characters.find(c => c.id === body.character);
-  const text = String(body.text || "").trim();
+  const roll = body.kind === "roll" ? d20() : 0;
+  const text = roll ? rollMessage(roll) : String(body.text || "").trim();
   if (!who) return answer(400, { error: "Choose who you are first." });
   if (!text.replace(/^[?\s]+/, "")) return answer(400, { error: "Write something first." });
   if (text.length > MAX_TEXT) return answer(400, { error: `That’s too long. Keep it under ${MAX_TEXT} characters.` });
@@ -50,7 +62,7 @@ async function act(request, env) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         username: who.name, // the dungeon master matches this to the player
-        content: toMessage(body.kind, text),
+        content: roll ? text : toMessage(body.kind, text),
         avatar_url: portrait ? new URL("/" + portrait, request.url).href : undefined,
         allowed_mentions: { parse: [] },
       }),
@@ -58,9 +70,10 @@ async function act(request, env) {
   } catch { sent = null; }
   if (!sent || !sent.ok) {
     console.error("Discord answered", sent ? sent.status : "nothing");
-    return answer(502, { error: "Discord didn’t take it. Your words are still here, so try again in a minute." });
+    return answer(502, { error: roll ? "Discord didn’t take the roll, so it doesn’t count. Try again in a minute."
+      : "Discord didn’t take it. Your words are still here, so try again in a minute." });
   }
-  return answer(200, { ok: true });
+  return answer(200, roll ? { ok: true, roll } : { ok: true });
 }
 
 export default {

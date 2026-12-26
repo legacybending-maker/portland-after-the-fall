@@ -71,6 +71,21 @@
     <div>
       <h2>What do you do?</h2>
       <p>Your words go straight to the story on Discord. Send as often as you like before the round closes.</p>
+      <div class="dice">
+        <button type="button" id="roll" aria-describedby="rolled">
+          <svg viewBox="0 0 200 220" aria-hidden="true">
+            <path fill="#a81f45" d="M100 6L190 58V162L100 214L10 162V58Z"/>
+            <path fill="#e5486b" d="M100 50L156 148H44Z"/>
+            <path fill="#ff8ba2" d="M100 6L100 50L44 148L10 58Z"/>
+            <path fill="#d63a5e" d="M100 6L100 50L156 148L190 58Z"/>
+            <path fill="#7e1433" d="M44 148H156L100 214Z"/>
+            <path fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linejoin="round" d="M100 6L190 58V162L100 214L10 162V58ZM100 6V50M100 50L156 148H44ZM44 148L10 58M156 148L190 58M44 148L10 162M156 148L190 162M44 148L100 214L156 148"/>
+            <text id="pip" x="100" y="131" text-anchor="middle">20</text>
+          </svg>
+          <span>Roll the die</span>
+        </button>
+        <p id="rolled" role="status">When the dungeon master asks you for a roll, tap the die.</p>
+      </div>
     </div>
     <form id="act">
       <fieldset><legend>You are</legend><div class="faces" id="faces"></div></fieldset>

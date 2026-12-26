@@ -53,4 +53,20 @@ For an animated WebP, also save one frame and name it in `portraitStill` (charac
 
 - Everyone shares one password and chooses their own character, so the box relies on the family being honest about who is who.
 - Posts arrive under the character's first name, which is how the program in `dungeon-master` knows whose turn it is.
+- **The die:** the Worker makes the number, posts `🎲 rolled **17** on a d20` as the character, and only then shows it to the player. The program in `dungeon-master` relies on that exact wording and decides which rolls count.
 - Tests: `node --experimental-default-type=module --test website/src/worker.test.js`
+
+## Using this for another campaign
+
+Copy the `website` folder and change only these. The code in `app.js`, `worker.js` and most of `style.css` knows nothing about Portland.
+
+| What | Where |
+| --- | --- |
+| Characters, places, map edges, scenery, gallery | `public/data/world.json` |
+| Pictures | `public/art`. The two map backgrounds are `map-old.svg` and `map-found.svg`, and the top picture is `hero.svg` |
+| Title, introduction, "How we play" and other wording | `public/index.html` |
+| Colors | The first lines of `public/style.css` |
+| Web address and Worker name | `wrangler.jsonc` |
+| Story so far | Delete `public/data/progress.json` in the copy. The program starts a new one. |
+
+Give each campaign its own webhook, password and Worker name, so players in one can't post in another.
