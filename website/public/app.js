@@ -201,20 +201,24 @@
 
     // Pins use real coordinates, so a new place only needs lat and lon.
     const b = w.bounds;
+    let now = 0;
     const at = p => [(p.lon - b.west) / (b.east - b.west) * 100, (b.north - p.lat) / (b.north - b.south) * 100];
     // Landmark pictures and other scenery sit on the map and grow as it zooms.
     // A place's picture stays faint until the party has been there or it is chosen.
     const scene = (p, src) => {
-      const img = el('img', { alt: '', draggable: false, loading: 'lazy', src });
+      const img = el('img', { alt: '', draggable: false, src });
       const [x, y] = at(p.artAt || p);
       Object.assign(img.style, { left: x + '%', top: y + '%', width: (p.artWidth || 12) + '%' });
       $('scenery').append(img);
       return img;
     };
     (w.scenery || []).forEach(s => scene(s, s.image));
-    const marks = w.places.map(p => p.art && scene(p, p.art));
+    const marks = w.places.map(p => {
+      const img = p.art && scene(p, p.art);
+      if (img) img.onerror = () => { img.remove(); p.art = ''; if (p === w.places[now]) $('place').querySelector('img')?.remove(); };
+      return img;
+    });
 
-    let now = 0;
     const pins = w.places.map((p, i) => {
       const [x, y] = at(p);
       const n = el('button', { type: 'button', className: 'pin' + (p.visited ? ' visited' : '') + (x > 78 || p.label === 'left' ? ' left' : ''), onclick: () => show(i) }, el('span', { textContent: p.name }));
@@ -260,7 +264,14 @@
     for (const q of list(p?.places)) {
       const inside = q.lat <= b.north && q.lat >= b.south && q.lon >= b.west && q.lon <= b.east;
       if (text(q.id) && text(q.name) && inside && !places.some(o => o.id === q.id)) {
-        places.push({ id: q.id, name: text(q.name), about: text(q.about), lat: q.lat, lon: q.lon, visited: true });
+        const place = { id: q.id, name: text(q.name), about: text(q.about), lat: q.lat, lon: q.lon, visited: true };
+        // A picture named after the place shows up by itself, above the pin or below it near the top edge.
+        if (/^[a-z0-9-]+$/.test(q.id)) {
+          const gap = (b.north - b.south) * .1;
+          place.art = `art/map/${q.id}.webp`;
+          place.artAt = { lat: q.lat + (q.lat + 2 * gap > b.north ? -gap : gap), lon: q.lon };
+        }
+        places.push(place);
       }
     }
     const story = list(p?.story).map(c => ({ title: text(c.title), text: text(c.text) })).filter(c => c.text);
