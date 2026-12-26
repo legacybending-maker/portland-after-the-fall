@@ -56,7 +56,7 @@ Her hair appears both loose and tied up in the reference photographs. Both style
 **Which reference to follow**
 
 - The three supplied photographs are the primary reference for facial likeness.
-- The generated poster is an illustrative interpretation, not evidence of additional personal biography.
+- The generated poster is an illustrative interpretation. Only its written text has been accepted as part of her record.
 - Keep the photographs and the poster as separate visual-reference assets.
 
 **Reference photographs:** the three photographs are in the campaign Drive folder. They match the characteristics above.
@@ -65,9 +65,9 @@ Her hair appears both loose and tied up in the reference photographs. Both style
 
 See the [visual reference list](README.md#visual-references) for the files. They are kept in the private campaign Drive folder, not in this repository.
 
-### From the poster (Proposed)
+### From the poster
 
-The poster is generated artwork, so its text is not canon until Maegen confirms it.
+**Role, skills, and purpose (Established):** Maegen likes the poster, so its text was accepted on 2026-12-26 as a starting point. It can change as the campaign progresses.
 
 - **Role:** base of operations; logistics and supply; food, health, and wellbeing; repair, craft, and improvisation; turning salvage into home.
 - **Skills and talents:** crafting and fabrication; cooking and preservation; textile and gear repair; space planning and shelter; resourcefulness; community care.
@@ -75,15 +75,19 @@ The poster is generated artwork, so its text is not canon until Maegen confirms 
 
 ## 4. Personality and history
 
-**TBD.** Her personal history and her reason for joining the party have not been confirmed.
+**TBD.** Her personal history and how she came to join the party have not been confirmed.
 
 ## 5. Abilities and special features
 
-Maegen is a Domestic Engineer, as described in section 1. Any signature abilities are TBD.
+Maegen is a Domestic Engineer, as described in section 1.
+
+**Skills and talents (Established, may change):** crafting and fabrication; cooking and preservation; textile and gear repair; space planning and shelter; resourcefulness; community care.
+
+Any signature abilities are TBD.
 
 ### Areas of competence (Proposed)
 
-These are proposed expressions of her Domestic Engineer identity. They stay proposals until her player confirms them.
+These are more detailed ideas for how those skills might show up in play. They stay proposals until Maegen confirms them.
 
 **Household systems**
 
@@ -134,7 +138,9 @@ These are proposed expressions of her Domestic Engineer identity. They stay prop
 
 ## 9. Personal goals and story threads
 
-**Personal goals:** TBD.
+**Purpose (Established, may change):** to make a livable, thriving home in a changed world, for her found family and for the people of Portland.
+
+**Other personal goals:** TBD.
 
 ### Suggested themes (Proposed)
 
@@ -156,14 +162,14 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | 2026-12-26 | Initial record created from the character bible supplied by Jeff. No in-game developments yet. | Awaiting player review |
 | 2026-12-26 | Visual references in the campaign Drive folder reviewed and recorded in section 3. No change to established facts. | Awaiting player review |
 | 2026-12-26 | Character poster added to Drive and recorded in section 3. No change to established facts. | Awaiting player review |
+| 2026-12-26 | Poster role, skills, and purpose accepted, open to change. | Reported by Jeff |
 
 ## 11. Open questions and unconfirmed information
 
 All optional. Players can answer whenever they like, or discover the answers through play.
 
 - What is her species and background?
-- Does Maegen like the poster's reason for being here?
-- What are her personal goals?
+- What other personal goals does she have?
 - What is her history before joining the party?
 - What are her relationships with the other characters?
 - What are her most important areas of expertise?
@@ -172,4 +178,4 @@ All optional. Players can answer whenever they like, or discover the answers thr
 
 - Domestic Engineer is the established character identity. It does not need a D&D class to go with it.
 - Do not automatically assign Maegen an Artificer, Bard, Rogue, or any other conventional D&D class.
-- Do not invent her relationship to the other characters, her personal history, or her reason for joining the party.
+- Do not invent her relationship to the other characters, her personal history, or how she came to join the party.

@@ -34,6 +34,16 @@ This campaign is led by story and the rule of cool. Players say what their chara
 - **Items matter when the story makes them matter.** Notable items are recorded. Everyday gear is assumed.
 - **The Dungeon Master keeps the records.** Players only need to speak up when something about their character looks wrong.
 
+### Flaws and limits
+
+Players never have to choose flaws, weaknesses, or limits for their characters. The story imposes them during play.
+
+- **Start with yes.** A character's signature power works as described until the story gives a reason for it not to.
+- **Limits come from events.** A cost, complication, or weakness grows out of what the characters do and what the world does back.
+- **Limits make the story more interesting.** They open up new choices. They do not take away what makes a character fun to play.
+- **Limits stay consistent.** Once one appears, the Dungeon Master saves it as a story fact, and it stays true until the story changes it.
+- **Nothing is imposed on an absent player.** New lasting limits wait until that player is back.
+
 ### Skipped turns
 
 The story never has to stop because someone is busy. Any player can miss any number of turns, without asking or explaining.
@@ -77,7 +87,7 @@ The party should be able to accomplish meaningful things through investigation, 
 
 Every character file uses the same eleven numbered sections, so information is always in the same place.
 
-- **Player approval:** the Dungeon Master and campaign-management tools may propose developments, but consequential changes to established canon require player approval.
+- **Player approval:** the Dungeon Master and campaign-management tools may propose developments, but consequential changes to established canon require player approval. Flaws and limits that arise in play are the exception, because the story [imposes those](README.md#flaws-and-limits).
 - **Preserve the history:** when a character changes, add an entry to section 10 of their file. Do not erase earlier developments or silently overwrite established information.
 - **Record what happened:** the bible is a living record of the campaign, not a collection of assumptions about what might happen.
 - **Images:** link artwork only when the actual file is available. Keep original drawings and photographs separate from generated art.

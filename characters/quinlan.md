@@ -26,7 +26,7 @@ Shapeshifting is a defining aspect of her identity and must not be treated as me
 | Patron | Dionysus association; terms of the pact TBD |
 | Species / ancestry | TBD |
 | Background | TBD |
-| Shapeshifting | Established; source and limits TBD |
+| Shapeshifting | Can turn into anything she wants; the story sets the limits |
 | Companion | Siosha |
 
 This is all the game needs. Levels, ability scores, and spell lists are [not used](README.md#how-characters-work-in-play).
@@ -58,7 +58,7 @@ Matches in unlabelled pictures are inferred from the look and props.
 - *Quinlan poster, horned look*: labelled with her name. It includes a second picture with a witch's hat and tail.
 - *Quinlan grows horns*, *Quinlan casts magic*, and *Quinlan beast shift*: short animated loops. The last one changes her into a snarling, furred beast and back.
 
-**Forms:** the witch look is one of Quinlan's looks (Established). The horns and tail remain established. The beast in the animation, and the cat shown on the horned poster, are Proposed until Quinlan confirms them.
+**Forms:** the witch look is one of Quinlan's looks (Established). The horns and tail remain established. She can become anything, so the beast in the animation and the cat on the horned poster both fit.
 
 **Original drawings:** still missing. They remain the primary reference once added.
 
@@ -85,7 +85,7 @@ See the [visual reference list](README.md#visual-references) for the files. They
 
 ## 5. Abilities and special features
 
-- **Shapeshifting (Established):** a defining ability. Its source and limits are TBD.
+- **Shapeshifting (Established):** a defining ability. She can turn into anything she wants, and there is no list or number of forms. Any costs or limits come from the story during play. See [Flaws and limits](README.md#flaws-and-limits). Its source is TBD.
 - **Association with Dionysus (Established):** the exact nature of the pact and the terms of the relationship are TBD.
 - **All other abilities:** TBD.
 
@@ -139,20 +139,21 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | 2026-12-26 | Visual references in the campaign Drive folder reviewed and recorded in section 3. No change to established facts. | Awaiting player review |
 | 2026-12-26 | More artwork and photographs added to Drive and recorded in section 3. No change to established facts. | Awaiting player review |
 | 2026-12-26 | Witch look confirmed as one of her looks. Horned artwork added. Poster title and gear accepted, open to change. | Reported by Jeff |
+| 2026-12-26 | Shapeshifting clarified: she can turn into anything she wants, with limits set by the story. | Reported by Jeff |
 
 ## 11. Open questions and unconfirmed information
 
 All optional. Players can answer whenever they like, or discover the answers through play.
 
 - What are the precise terms of her relationship with Dionysus?
-- Are the beast and the cat in the artwork among her forms?
-- Where does her shapeshifting come from, and what can it not do?
-- Does she have a defined number of forms?
+- Where does her shapeshifting come from?
 - What is her personal history?
 - What are her individual goals?
 
 ## Continuity rules
 
 - Shapeshifting is established canon.
-- Do not assume a specific species, transformation mechanic, number of forms, or limitation without player confirmation.
+- Do not restrict her to a list or number of forms.
+- Do not assume a specific species or source for her power without player confirmation.
+- Limits on her shapeshifting are discovered in play and stay true once the story has shown them.
 - Dionysus is an established association, but the exact pact and relationship remain open. Do not invent these details.
