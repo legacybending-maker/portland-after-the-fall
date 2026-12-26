@@ -1,4 +1,5 @@
-// Everything that changes during the game lives in data/world.json.
+// data/world.json is edited by hand. data/progress.json is written by the dungeon
+// master program after each round, and adds to it.
 // Story and gallery sections stay hidden until that file has entries for them.
 {
   const $ = id => document.getElementById(id);
@@ -126,22 +127,53 @@
       open = !!r.ready;
       if (!open) say(closed);
     });
+    // One request for both the box and the die. Remembers a good password, forgets a bad one.
+    const post = async body => {
+      const r = await fetch('api/act', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ character: form.elements.who.value, password: pass.value, ...body })
+      });
+      const reply = await r.json();
+      if (r.ok) keep.set('password', pass.value);
+      else if (r.status === 401) keep.set('password', '');
+      return r.ok ? reply : { error: reply.error };
+    };
+
+    // The real number comes from the server. The browser only spins the die.
+    const die = $('roll'), pip = $('pip'), rolled = $('rolled');
+    const any = () => 1 + Math.floor(Math.random() * 20);
+    die.addEventListener('click', async () => {
+      if (open && (!form.elements.who.value || !pass.value)) {
+        rolled.textContent = !form.elements.who.value ? 'Choose who you are first, then roll.' : 'Enter the family password first, then roll.';
+        (form.elements.who.value ? pass : form.elements.who[0]).focus();
+        return;
+      }
+      die.disabled = true;
+      die.classList.add('rolling');
+      rolled.textContent = 'Rolling…';
+      const spin = setInterval(() => { pip.textContent = any(); }, 70);
+      const [reply] = await Promise.all([
+        open ? post({ kind: 'roll' }).catch(() => ({ error: 'No connection, so that roll may not have counted. Check #story before you try again.' })) : { roll: any() },
+        new Promise(r => setTimeout(r, 1100))
+      ]);
+      clearInterval(spin);
+      die.classList.remove('rolling');
+      die.disabled = false;
+      const n = reply.roll;
+      pip.textContent = n || '?';
+      const cheer = n === 20 ? 'A natural 20! ' : n === 1 ? 'A natural 1. Oh dear. ' : n ? `You rolled ${n}. ` : '';
+      rolled.textContent = cheer + (reply.error || (open ? 'It’s in #story.' : 'Just for practice: rolls count once the website is connected to Discord.'));
+    });
+
     form.addEventListener('submit', async e => {
       e.preventDefault();
       if (!open) return say(closed, true);
       send.disabled = true;
       say('Sending…');
       try {
-        const r = await fetch('api/act', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ character: form.elements.who.value, kind: form.elements.kind.value, text: words.value, password: pass.value })
-        });
-        const reply = await r.json();
-        if (!r.ok) {
-          if (r.status === 401) keep.set('password', '');
-          say(reply.error, true);
-        } else {
-          keep.set('password', pass.value);
+        const reply = await post({ kind: form.elements.kind.value, text: words.value });
+        if (reply.error) say(reply.error, true);
+        else {
           keep.set('draft', '');
           words.value = '';
           say(ask() ? 'Asked. The answer will appear in #story.' : 'Sent to #story. You can add more until the round closes.');
@@ -169,20 +201,24 @@
 
     // Pins use real coordinates, so a new place only needs lat and lon.
     const b = w.bounds;
+    let now = 0;
     const at = p => [(p.lon - b.west) / (b.east - b.west) * 100, (b.north - p.lat) / (b.north - b.south) * 100];
     // Landmark pictures and other scenery sit on the map and grow as it zooms.
     // A place's picture stays faint until the party has been there or it is chosen.
     const scene = (p, src) => {
-      const img = el('img', { alt: '', draggable: false, loading: 'lazy', src });
+      const img = el('img', { alt: '', draggable: false, src });
       const [x, y] = at(p.artAt || p);
       Object.assign(img.style, { left: x + '%', top: y + '%', width: (p.artWidth || 12) + '%' });
       $('scenery').append(img);
       return img;
     };
     (w.scenery || []).forEach(s => scene(s, s.image));
-    const marks = w.places.map(p => p.art && scene(p, p.art));
+    const marks = w.places.map(p => {
+      const img = p.art && scene(p, p.art);
+      if (img) img.onerror = () => { img.remove(); p.art = ''; if (p === w.places[now]) $('place').querySelector('img')?.remove(); };
+      return img;
+    });
 
-    let now = 0;
     const pins = w.places.map((p, i) => {
       const [x, y] = at(p);
       const n = el('button', { type: 'button', className: 'pin' + (p.visited ? ' visited' : '') + (x > 78 || p.label === 'left' ? ' left' : ''), onclick: () => show(i) }, el('span', { textContent: p.name }));
@@ -213,9 +249,36 @@
     const step = (d, id) => { show(now + d); $(id).focus({ preventScroll: true }); };
     if (pins.length) show(0);
 
-    $('chapters').append(...(w.story || []).map(s => el('article', {}, el('h3', { textContent: s.title }), el('p', { textContent: s.text }))));
+    $('chapters').append(...(w.story || []).map(s => el('article', {}, s.title && el('h3', { textContent: s.title }),
+      ...s.text.split(/\n\s*\n/).map(t => el('p', { textContent: t.trim() })))));
     $('pics').append(...(w.gallery || []).map(g => el('figure', { className: g.wide ? 'wide' : '' }, picture(g.image, g.still, g.caption), el('figcaption', { textContent: g.caption }))));
   };
 
-  fetch('data/world.json').then(r => r.ok ? r.json() : Promise.reject(r.status)).then(start).catch(e => { console.error(e); fail(); });
+  // The program's file may be missing, or wrong in places. Keep only what makes sense.
+  const merge = (w, p) => {
+    const list = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : [];
+    const text = v => typeof v === 'string' ? v.trim() : '';
+    const b = w.bounds;
+    const visited = Array.isArray(p?.visited) ? p.visited : [];
+    const places = w.places.map(q => visited.includes(q.id) ? { ...q, visited: true } : q);
+    for (const q of list(p?.places)) {
+      const inside = q.lat <= b.north && q.lat >= b.south && q.lon >= b.west && q.lon <= b.east;
+      if (text(q.id) && text(q.name) && inside && !places.some(o => o.id === q.id)) {
+        const place = { id: q.id, name: text(q.name), about: text(q.about), lat: q.lat, lon: q.lon, visited: true };
+        // A picture named after the place shows up by itself, above the pin or below it near the top edge.
+        if (/^[a-z0-9-]+$/.test(q.id)) {
+          const gap = (b.north - b.south) * .1;
+          place.art = `art/map/${q.id}.webp`;
+          place.artAt = { lat: q.lat + (q.lat + 2 * gap > b.north ? -gap : gap), lon: q.lon };
+        }
+        places.push(place);
+      }
+    }
+    const story = list(p?.story).map(c => ({ title: text(c.title), text: text(c.text) })).filter(c => c.text);
+    return { ...w, places, story: [...(w.story || []), ...story] };
+  };
+
+  const load = file => fetch(file, { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject(r.status));
+  Promise.all([load('data/world.json'), load('data/progress.json').catch(() => null)])
+    .then(([w, p]) => start(merge(w, p))).catch(e => { console.error(e); fail(); });
 }
