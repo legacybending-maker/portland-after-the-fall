@@ -25,6 +25,8 @@ Everything lives in [`public/data/world.json`](public/data/world.json). No other
 
 The page asks search engines not to list it (`noindex` in `index.html`).
 
+For an animated WebP, also save one frame and name it in `portraitStill` (character) or `still` (gallery). People who prefer less motion see that instead.
+
 ## Preview and artwork
 
 - Preview: `python3 -m http.server -d website/public`, then open `http://localhost:8000`.
