@@ -1,0 +1,8 @@
+{
+  // Cloudflare reads this file. The page is plain files, so there is nothing to build.
+  "name": "portland-after-the-fall",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  // A subdomain of its own, so the main ironwoodtribe.com site is never touched.
+  "routes": [{ "pattern": "portland.ironwoodtribe.com", "custom_domain": true }]
+}
