@@ -18,6 +18,7 @@ TICK = "\N{GAME DIE}"
 ORDINARY_MESSAGE_TYPES = (0, 19)  # a new message, or a reply
 MISSES_BEFORE_NOT_WAITING = 2
 RECENT_SCENES = 6
+WEBSITE = "web:"  # starts the player key of someone who has only used the website
 RETRY_MINUTES = (5, 15, 30, 60)
 SAVES_KEPT = 30
 
@@ -43,7 +44,7 @@ def new_state():
         "cursor": None,  # last message looked at for commands
         "round_start": None,  # messages after this one belong to the open round
         "deadline": 0,
-        "players": {},  # Discord user id -> character, mode, away, missed
+        "players": {},  # Discord user id, or "web:" and a name -> character, mode, away, missed
         "skips": [],
         "ticked": [],
         "greeted": [],
@@ -146,6 +147,13 @@ class Game:
         for part in split_text(text):
             self.discord.post(self.channel, part)
 
+    def messages_after(self, message_id):
+        """Messages from people, whether typed on Discord or sent from the website."""
+        return [
+            m for m in self.discord.messages_after(self.channel, message_id)
+            if self.sender(m) and m.get("type", 0) in ORDINARY_MESSAGE_TYPES
+        ]
+
     def queue(self, text):
         self.state["outbox"] += [
             {"text": part, "nonce": secrets.token_hex(8)} for part in split_text(text)
@@ -167,6 +175,21 @@ class Game:
             return None
         found = [name for name in self.characters if name.casefold().startswith(text)]
         return found[0] if len(found) == 1 else None
+
+    def sender(self, message):
+        """Who a message is from, as a key into the players, or None for other bots.
+
+        The website posts through a Discord webhook named after the character. Only
+        someone with Manage Webhooks on the server can make one.
+        """
+        author = message["author"]
+        if not message.get("webhook_id"):
+            return None if author.get("bot") else author["id"]
+        for name in self.characters:
+            if name.split()[0] == author.get("username"):
+                holder = (u for u, p in self.state["players"].items() if p["character"] == name)
+                return next(holder, WEBSITE + name)
+        return None
 
     def played(self):
         return {player["character"]: player for player in self.state["players"].values()}
@@ -194,10 +217,7 @@ class Game:
             state["cursor"] = self.discord.latest_message_id(self.channel)
             self.save()
         since = state["round_start"] if state["started"] else state["cursor"]
-        messages = [
-            m for m in self.discord.messages_after(self.channel, since)
-            if not m["author"].get("bot") and m.get("type", 0) in ORDINARY_MESSAGE_TYPES
-        ]
+        messages = self.messages_after(since)
         go = False
         for message in messages:
             if int(message["id"]) <= int(state["cursor"]):
@@ -218,7 +238,7 @@ class Game:
     def is_action(self, message):
         text = message["content"].strip()
         return (
-            message["author"]["id"] in self.state["players"]
+            self.sender(message) in self.state["players"]
             and bool(text)
             and not text.startswith(("!", "?", "("))
         )
@@ -227,7 +247,7 @@ class Game:
         actions = {}
         for message in messages:
             if self.is_action(message):
-                name = self.state["players"][message["author"]["id"]]["character"]
+                name = self.state["players"][self.sender(message)]["character"]
                 actions.setdefault(name, []).append(message["content"].strip())
         return actions
 
@@ -244,7 +264,12 @@ class Game:
     def notice(self, message):
         """Deal with a message once. Returns True if it asks to move on now."""
         text = message["content"].strip()
-        user = message["author"]["id"]
+        user = self.sender(message)
+        if message.get("webhook_id"):
+            if not text or text.startswith(("!", "(")):
+                return False
+            if user not in self.state["players"]:
+                self.seat(user, user[len(WEBSITE):])
         player = self.state["players"].get(user)
         if text.startswith("!"):
             word, _, rest = text[1:].partition(" ")
@@ -329,16 +354,24 @@ class Game:
             self.say(self.free_characters())
             return
         owner = next((u for u, p in self.state["players"].items() if p["character"] == name), user)
-        if owner != user:
+        if owner.startswith(WEBSITE):
+            # They have been playing from the website, and now they're here too.
+            self.state["players"][user] = self.state["players"].pop(owner)
+        elif owner != user:
             self.say(f"{name} already has a player. {self.free_characters()}")
             return
+        else:
+            self.seat(user, name)
+        around = self.state["players"][user]["mode"] == "around"
+        extra = " Rounds never wait for you, so drop in whenever you like." if around else ""
+        begin = "" if self.state["started"] else " Once everyone is here, anyone can type `!start`."
+        self.say(f"You are **{name}**.{extra}{begin}")
+
+    def seat(self, user, name):
         around = name.split()[0].casefold() in [n.casefold() for n in self.config["play_around"]]
         self.state["players"][user] = {
             "character": name, "mode": "around" if around else "wait", "away": False, "missed": 0,
         }
-        extra = " Rounds never wait for you, so drop in whenever you like." if around else ""
-        begin = "" if self.state["started"] else " Once everyone is here, anyone can type `!start`."
-        self.say(f"You are **{name}**.{extra}{begin}")
 
     def recap_for(self, name):
         if not self.state["started"]:
@@ -353,8 +386,7 @@ class Game:
         if not self.state["started"]:
             joined = ", ".join(self.played()) or "nobody yet"
             return f"The story hasn't started. Joined: {joined}. {self.free_characters()}"
-        messages = self.discord.messages_after(self.channel, self.state["round_start"])
-        actions = self.actions_in([m for m in messages if not m["author"].get("bot")])
+        actions = self.actions_in(self.messages_after(self.state["round_start"]))
         waiting = self.waiting_on(actions)
         closes = datetime.fromtimestamp(self.state["deadline"])
         hour = closes.strftime("%I:%M %p").lstrip("0")
