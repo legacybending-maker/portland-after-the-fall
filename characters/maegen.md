@@ -61,9 +61,17 @@ Her hair appears both loose and tied up in the reference photographs. Both style
 
 **Reference photographs:** the three photographs are in the campaign Drive folder. They match the characteristics above.
 
-**Poster:** still missing. The "Maegen — Domestic Engineer" poster is not in the Drive folder yet, and she does not appear in any other artwork.
+**Poster:** *Maegen poster* is now in the Drive folder. It shows both hairstyles, a green hood, a tool apron, a large pack with a pot and lavender, a house-and-laurel arm patch, and a black and white cat asleep at her worktable. The cat is not named, so it is not recorded as a companion.
 
 See the [visual reference list](README.md#visual-references) for the files. They are kept in the private campaign Drive folder, not in this repository.
+
+### From the poster (Proposed)
+
+The poster is generated artwork, so its text is not canon until Maegen confirms it.
+
+- **Role:** base of operations; logistics and supply; food, health, and wellbeing; repair, craft, and improvisation; turning salvage into home.
+- **Skills and talents:** crafting and fabrication; cooking and preservation; textile and gear repair; space planning and shelter; resourcefulness; community care.
+- **Why she's here:** to make a livable, thriving home in a changed world, for her found family and for the people of Portland.
 
 ## 4. Personality and history
 
@@ -147,12 +155,14 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | --- | --- | --- |
 | 2026-12-26 | Initial record created from the character bible supplied by Jeff. No in-game developments yet. | Awaiting player review |
 | 2026-12-26 | Visual references in the campaign Drive folder reviewed and recorded in section 3. No change to established facts. | Awaiting player review |
+| 2026-12-26 | Character poster added to Drive and recorded in section 3. No change to established facts. | Awaiting player review |
 
 ## 11. Open questions and unconfirmed information
 
 All optional. Players can answer whenever they like, or discover the answers through play.
 
 - What is her species and background?
+- Does Maegen like the poster's reason for being here?
 - What are her personal goals?
 - What is her history before joining the party?
 - What are her relationships with the other characters?

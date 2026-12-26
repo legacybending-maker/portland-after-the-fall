@@ -53,9 +53,9 @@ The story never has to stop because someone is busy. Any player can miss any num
 | Siosha | [Quinlan](quinlan.md#7-companions) | Cat |
 | Kylie | [William](william.md#7-companions) | Opossum; William's real-life companion |
 | Guivnŭ | TBD | Dog |
-| Deirdre | TBD | Black cat with three legs |
+| Deirdre | [Erika](erika.md#7-companions) | Black cat with three legs; rides in Erika's pack and makes excursions of her own; magical |
 
-Do not assign Guivnŭ or Deirdre to a specific character without confirmation.
+Do not assign Guivnŭ to a specific character without confirmation.
 
 ## Party design philosophy
 
@@ -128,13 +128,18 @@ The images live in the private campaign Drive folder. **Photographs of real peop
 | Erika poster | `file_00000000fd6081fdb2a23d0e648ec28e.png` | Figure, description, role, and gear. |
 | Erika's travel pack | `file_0000000088f881fd9a3c09731b5c8796.png` | Her pack, with the black cat riding on top. |
 | Quinlan portrait | `file_000000009f6481fda9cec9bfeb42b833.png` | Quinlan on ruined steps with a black cat. |
-| Quinlan poster | `file_00000000388c81fd9c2f7571a1d3c319.png` | Figure, description, role, and gear. |
+| Quinlan poster, witch look | `file_00000000388c81fd9c2f7571a1d3c319.png` | Figure, description, role, and gear. |
+| Quinlan poster, horned look | `file_00000000c3b482a7a20eef0198032254.png` | Horns, tail, traits, and gear. |
+| Quinlan grows horns | `file_00000000935081fdb869b8c77fe21e1a.gif` | Animated loop: human look to horned look. |
+| Quinlan casts magic | `file_00000000279c81fda4424d6f1008d3e7.gif` | Animated loop: horned look, purple magic. |
+| Quinlan beast shift | `file_00000000a9f482a7bdb172ef388b3e01.gif` | Animated loop: horned look to furred beast and back. |
+| Maegen poster | `file_00000000f93491fd8164119e53381628.png` | "Maegen, Domestic Engineer": figure, role, skills, and purpose. |
 | William poster | `file_000000000a0881fd86034b09b04433f9.png` | Current look, without a beard. |
 | William poster, earlier version | `file_00000000748081fdaabac5173a8f206a.png` | Superseded: shows a beard. |
 
 These are generated illustrations. Jeff approved using them on the campaign website on 2026-12-26.
 
-The black cat is named only in *Erika's travel pack*, which points to Deirdre. The other pictures often show a black cat with four legs, so those may be Siosha. The dog is a German shepherd in most pictures and a husky in the cavern scenes. Whether it is Guivnŭ is not confirmed.
+The black cat is named only in *Erika's travel pack*, which shows Deirdre. The other pictures often show a black cat with four legs, so those may be Siosha. The dog is a German shepherd in most pictures and a husky in the cavern scenes. Whether it is Guivnŭ is not confirmed.
 
 **Inspiration only:** `file_000000009d7081fd9a1e4f797fcfb8d0.webp` shows a boy walking above a sleeping dragon. It carries an artist's signature, so it must not be published.
 
@@ -151,6 +156,4 @@ The black cat is named only in *Erika's travel pack*, which points to Deirdre. T
 ### Missing images
 
 - Quinlan's original drawings (primary reference).
-- The "Maegen — Domestic Engineer" poster, or any artwork of Maegen.
-- Artwork showing Quinlan's horns and tail.
 - Artwork with all five party members.

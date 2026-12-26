@@ -49,11 +49,16 @@ Her horns and tail are recurring elements of the established visual concept. Her
 
 - **Consistent look:** long dark hair turning pink-red at the ends, a crooked purple witch's hat hung with charms, patterned purple layers, striped arm warmers, and laced boots.
 - *Quinlan portrait*: she sits on ruined steps with a black cat, headphones, a sketchbook of creatures, and a backpack with a jester badge.
-- *Quinlan poster*: labelled with her name. She carries a vine-wrapped staff with grapes, masks, and bells.
+- *Quinlan poster, witch look*: labelled with her name. She carries a vine-wrapped staff with grapes, masks, and bells.
 
 Matches in unlabelled pictures are inferred from the look and props.
 
-**Difference to resolve:** none of the artwork shows her horns or tail. They remain established. The witch look may simply be another form, but that has not been confirmed.
+**Horned look:** curling horns, pointed ears, small fangs, and a long arrow-tipped tail, with the same long pink-red hair, a dark purple hooded jacket, layered purple skirts, and heavy laced boots.
+
+- *Quinlan poster, horned look*: labelled with her name. It includes a second picture with a witch's hat and tail.
+- *Quinlan grows horns*, *Quinlan casts magic*, and *Quinlan beast shift*: short animated loops. The last one changes her into a snarling, furred beast and back.
+
+**Forms:** the witch look is one of Quinlan's looks (Established). The horns and tail remain established. The beast in the animation, and the cat shown on the horned poster, are Proposed until Quinlan confirms them.
 
 **Original drawings:** still missing. They remain the primary reference once added.
 
@@ -61,15 +66,18 @@ Matches in unlabelled pictures are inferred from the look and props.
 
 See the [visual reference list](README.md#visual-references) for the files. They are kept in the private campaign Drive folder, not in this repository.
 
-### From the poster (Proposed)
+### From the posters
 
-The poster is generated artwork, so its text is not canon until Quinlan confirms it.
+**Title and signature gear (Established):** accepted on 2026-12-26 as a starting point. They can change as the campaign progresses.
+
+**Everything else on the posters (Proposed):** generated text, not canon until Quinlan confirms it.
 
 - **Title:** The Thorn in the Revel.
 - **Description:** a curious and irrepressible spirit who seeks wonder in the ruins, beauty in decay, and the many faces a person can grow to wear.
 - **Gifts of the patron:** transformation and revelation; charm, persuasion, and performance; ecstatic magic and inspiration; the wild, untamed spirit; masks, illusion, and altered perception.
 - **Role:** arcane power and unexpected solutions; scout of the strange and marvelous; interpreter of ritual, symbol, and performance; levity, creativity, and necessary unpredictability.
-- **Signature gear:** vine-wrapped staff, spellbook of theatre, poetry, and forbidden notes, masks and performance kit, token of Dionysus, eclectic curios.
+- **Signature gear:** vine-wrapped staff, spellbook of theatre, poetry, and forbidden notes, masks and performance kit, token of Dionysus, eclectic curios. The horned poster adds charms and ritual jewelry, a component satchel, and a mask collection.
+- **Key traits (horned poster):** variable forms; horns and tail often present; charismatic and theatrical; curious, bold, and imaginative; drawn to transformation, identity, and the wild.
 
 ## 4. Personality and history
 
@@ -83,7 +91,9 @@ The poster is generated artwork, so its text is not canon until Quinlan confirms
 
 ## 6. Equipment and inventory
 
-**TBD.** No specific items have been confirmed. Items seen in artwork are visual direction, not inventory.
+**Signature gear (Established, may change):** vine-wrapped grapevine staff, spellbook of theatre, poetry, and forbidden notes, mask collection and performance kit, token of Dionysus, charms and ritual jewelry, component satchel, and eclectic curios.
+
+Other items seen in artwork are visual direction, not inventory.
 
 ## 7. Companions
 
@@ -128,13 +138,14 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | 2026-12-26 | Initial record created from the character bible supplied by Jeff. No in-game developments yet. | Awaiting player review |
 | 2026-12-26 | Visual references in the campaign Drive folder reviewed and recorded in section 3. No change to established facts. | Awaiting player review |
 | 2026-12-26 | More artwork and photographs added to Drive and recorded in section 3. No change to established facts. | Awaiting player review |
+| 2026-12-26 | Witch look confirmed as one of her looks. Horned artwork added. Poster title and gear accepted, open to change. | Reported by Jeff |
 
 ## 11. Open questions and unconfirmed information
 
 All optional. Players can answer whenever they like, or discover the answers through play.
 
 - What are the precise terms of her relationship with Dionysus?
-- Is the witch look in the artwork one of her forms?
+- Are the beast and the cat in the artwork among her forms?
 - Where does her shapeshifting come from, and what can it not do?
 - Does she have a defined number of forms?
 - What is her personal history?

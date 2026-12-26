@@ -60,20 +60,22 @@ Matches in unlabelled pictures are inferred from the look and props.
 
 See the [visual reference list](README.md#visual-references) for the files. They are kept in the private campaign Drive folder, not in this repository.
 
-### From the posters (Proposed)
+### From the posters
 
-The posters are generated artwork, so their text is not canon until Erika confirms it.
+**Title and signature gear (Established):** accepted on 2026-12-26 as a starting point. They can change as the campaign progresses.
+
+**Everything else on the posters (Proposed):** generated text, not canon until Erika confirms it.
 
 - **Title:** The Wildroot Witch.
 - **Description:** a keeper of plant wisdom, wild medicines, and the hidden language of the living world.
 - **Role:** healer and herbalist; knows plants, fungi, and natural remedies; studies the arcane properties of flora; senses imbalances in land, people, and place.
 - **Signature gear:** field journal and plant press, herbal satchel, mortar and pestle, foraging tools, charms and talismans, seeds from near and far.
-- **Travel pack:** a wicker perch on top where the three-legged black cat rides, with an apothecary hold below for tinctures, tools, smoke bombs, and curios.
+- **Travel pack:** a wicker perch on top where [Deirdre](erika.md#7-companions) rides, with an apothecary hold below for tinctures, tools, smoke bombs, and curios.
 
-**Differences to resolve**
+**Differences from the record**
 
 - The poster also calls her "Arcane Botanist" and "Druid". Herbalist witch is the established identity, so neither has been adopted.
-- The travel pack suggests that Deirdre travels with Erika. It spells the name "Dierdra". Both points need confirming.
+- The travel pack picture spells the name "Dierdra". The record uses **Deirdre**.
 
 ## 4. Personality and history
 
@@ -85,11 +87,15 @@ The areas in section 1 describe what Erika is good at. Any signature magic is TB
 
 ## 6. Equipment and inventory
 
-**TBD.** No specific items have been confirmed. Items seen in artwork are visual direction, not inventory.
+**Signature gear (Established, may change):** field journal and plant press, herbal satchel, mortar and pestle, foraging tools, charms and talismans, seeds from near and far, and the travel pack where Deirdre rides.
+
+Other items seen in artwork are visual direction, not inventory.
 
 ## 7. Companions
 
-**TBD.** No companion is recorded for this character. See [unassigned companions](README.md#known-companions).
+**Deirdre (Established).** Black cat with three legs; travels with Erika.
+
+Deirdre rides in Erika's pack most of the time and makes little excursions of her own throughout the campaign. She is a magical little creature. What her magic is, and where she goes, is TBD.
 
 ## 8. Relationships
 
@@ -138,13 +144,14 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | 2026-12-26 | Initial record created from the character bible supplied by Jeff. No in-game developments yet. | Awaiting player review |
 | 2026-12-26 | Visual references in the campaign Drive folder reviewed and recorded in section 3. No change to established facts. | Awaiting player review |
 | 2026-12-26 | More artwork and photographs added to Drive and recorded in section 3. No change to established facts. | Awaiting player review |
+| 2026-12-26 | Deirdre confirmed as Erika's companion. Poster title and gear accepted, open to change. | Reported by Jeff |
 
 ## 11. Open questions and unconfirmed information
 
 All optional. Players can answer whenever they like, or discover the answers through play.
 
 - Does she have any signature magic?
-- Does Deirdre travel with Erika, as the travel pack suggests?
+- What is Deirdre's magic?
 - What is her species and background?
 - What is her personal history?
 - What are her individual goals?
