@@ -4,7 +4,6 @@
     python dm.py          run the game (Start.bat does this)
 """
 
-import getpass
 import json
 import os
 import re
@@ -21,6 +20,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 import claude_dm
+import paste
 from discord_api import PERMISSIONS, Discord, DiscordError
 from game import Game, NotesError, load_characters, load_notes, write_json
 from github import GitHubError, Repository
@@ -34,6 +34,8 @@ DATA = Path(
 )
 CONFIG_FILE = DATA / "config.json"
 LOCK_PORT = 47653
+BOT_TOKEN = re.compile(r"[\w-]{20,}\.[\w-]{5,}\.[\w-]{25,}")
+GITHUB_KEY = re.compile(r"(?:github_pat|ghp)_\w+")
 DEFAULTS = {
     "cutoff": "20:00",
     "campaign": "portland-after-the-fall",
@@ -140,16 +142,26 @@ def setup_claude():
 
 def setup_discord(config, names):
     print("\n2 of 5: Discord")
-    discord = Discord(config.get("token", ""))
-    if not config.get("token") or not yes("Keep the bot token saved earlier?"):
-        print("Paste the bot token. It stays hidden as you paste. Then press Enter.")
-        discord = Discord(getpass.getpass("Token: ").strip())
-    try:
-        bot = discord.call("GET", "/users/@me")
-    except DiscordError as error:
-        sys.exit("Discord didn't accept that token. Reset it on the Bot page, then run Setup.bat again."
-                 if error.status == 401 else str(error))
-    config["token"] = discord.token
+    token = config.get("token", "")
+    if token and not yes("Keep the bot token saved earlier?"):
+        token = ""
+    while True:
+        token = token or ask_for_token()
+        discord = Discord(token)
+        try:
+            bot = discord.call("GET", "/users/@me")
+            break
+        except DiscordError as error:
+            if error.status == 401:
+                print("Discord didn't accept that token. On the bot's page, choose Bot, then Reset Token, "
+                      "and copy the new one.")
+                token = ""
+            else:
+                print(f"{error}.")
+                input("Press Enter to try again. ")
+    print(f"Discord knows this bot as {bot.get('username', 'your bot')}.")
+    config["token"] = token
+    write_json(CONFIG_FILE, config)  # so closing the window from here on doesn't lose it
     while not discord.can_read_messages():
         print("The bot can't read messages yet. On its Bot page, turn on 'Message Content Intent' and save.")
         input("Press Enter when that's done. ")
@@ -176,6 +188,22 @@ def setup_discord(config, names):
     if config.get("channel_id") not in (None, channel["id"]):
         archive_story()  # a saved game belongs to the channel it was played in
     config["channel_id"] = channel["id"]
+
+
+def ask_for_token():
+    """A pasted bot token. Only Discord can say whether it still works."""
+    print("Paste the bot token, then press Enter. You'll see a star for each character.")
+    while True:
+        pasted = paste.ask("Token: ")
+        found = BOT_TOKEN.search(pasted)
+        if found:
+            print("Got it. Checking with Discord...")
+            return found[0]
+        if pasted:
+            print(f"That isn't a bot token. It had {len(pasted)} characters, and a token has about 70, with two dots in it.")
+        else:
+            print("Nothing was pasted. Right-clicking in this window usually pastes.")
+        print("Copy the token from the Bot page. It isn't the Application ID, Public Key or Client Secret.")
 
 
 def game_channel(discord, guild, name, topic):
@@ -237,8 +265,13 @@ def setup_github(config, campaign):
                 print("  " + name.split("/")[1])
             print("Then choose 'Generate token' and copy it. It stays on this computer.")
             webbrowser.open(link)
-            config["github_key"] = getpass.getpass("Paste the key (hidden), or press Enter to skip: ").strip()
-            if not config["github_key"]:
+            pasted = paste.ask("Paste the key, or press Enter to skip: ")
+            found = GITHUB_KEY.search(pasted)
+            config["github_key"] = found[0] if found else ""
+            if pasted and not found:
+                print("That isn't a GitHub key. It should start with github_pat_.")
+                continue
+            if not pasted:
                 print("Skipped. The game works without it, and Setup.bat can add it later.")
                 return
         site = repository(config, campaign, "website_repository")
