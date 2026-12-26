@@ -1,4 +1,4 @@
-// Run: node --experimental-default-type=module --test website/src/worker.test.js
+// Run: npm test (inside the website folder)
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker, { d20, toMessage } from "./worker.js";

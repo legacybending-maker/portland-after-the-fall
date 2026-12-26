@@ -1,0 +1,7 @@
+{
+  "name": "portland-after-the-fall",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" },
+  "devDependencies": { "wrangler": "^4.45.0" }
+}

@@ -183,6 +183,116 @@
     });
   };
 
+  // A character's page: what the dungeon master sees in them, and the player's own words.
+  // Everything typed by a player or written by the program goes in as plain text.
+  const paragraphs = t => t.split(/\n\s*\n/).map(x => el('p', { textContent: x.trim() }));
+
+  const pages = w => {
+    const page = $('page'), title = document.title, made = {};
+    let sheets = {}, open = false, dirty = false;
+    const loaded = fetch('api/sheets').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(r => { sheets = r.sheets || {}; open = !!r.open; });
+
+    const words = (c, box) => {
+      const said = sheets[c.id]?.words || {};
+      const answered = w.questions.filter(q => said[q.id]);
+      box.replaceChildren(...(answered.length
+        ? answered.map(q => el('section', {}, el('h3', { textContent: q.ask }), ...paragraphs(said[q.id])))
+        : [el('p', { textContent: `${c.name}’s player hasn’t written anything here yet.` })]));
+    };
+
+    const editor = (c, box) => {
+      const id = n => `${c.id}-${n}`;
+      const note = el('p', { className: 'note', role: 'status' });
+      const say = (t, bad) => { note.textContent = t; note.classList.toggle('bad', !!bad); };
+      const field = (n, label, hint, props) => [el('label', { htmlFor: id(n), textContent: label }), hint && el('small', { textContent: hint }),
+        el(props.type ? 'input' : 'textarea', { id: id(n), ...props })].filter(Boolean);
+      const send = async body => {
+        try {
+          const r = await fetch('api/sheet', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ character: c.id, password: $(id('family')).value, word: $(id('word')).value, ...body }) });
+          const reply = await r.json();
+          if (r.ok) keep.set('password', $(id('family')).value);
+          return r.ok ? reply : { error: reply.error };
+        } catch { return { error: 'No connection. Nothing is lost, so try again in a moment.' }; }
+      };
+      const unlock = el('form', {},
+        ...field('family', 'Family password', '', { type: 'password', autocomplete: 'off', required: true, value: keep.get('password') }),
+        ...field('word', 'Your own secret word', 'At least 6 characters. The first time, make one up. It keeps this page yours, so don’t share it.', { type: 'password', autocomplete: 'off', required: true, minLength: 6 }),
+        el('button', { className: 'big', textContent: 'Open my page' }));
+      const write = el('form', { hidden: true },
+        el('p', { className: 'warn', textContent: 'Anyone can read this page. Write about your character, not your real life.' }),
+        ...w.questions.flatMap(q => field(q.id, q.ask, q.hint, { rows: 3, maxLength: 1200 })),
+        ...field('secret', 'Only the dungeon master sees this', 'A secret, a wish for the story, or something to avoid. It never appears on this page or in Discord.', { rows: 3, maxLength: 2000 }),
+        el('button', { className: 'big', textContent: 'Save my page' }));
+      const busy = (form, on) => { form.querySelector('button').disabled = on; };
+      unlock.onsubmit = async e => {
+        e.preventDefault();
+        busy(unlock, true);
+        const r = await send({ action: 'open' });
+        busy(unlock, false);
+        if (r.error) return say(r.error, true);
+        for (const q of w.questions) $(id(q.id)).value = r.words[q.id] || '';
+        $(id('secret')).value = r.secret;
+        if (!r.notes) for (const x of [$(id('secret')), $(id('secret')).previousSibling, $(id('secret')).previousSibling.previousSibling]) x.hidden = true;
+        unlock.hidden = true;
+        write.hidden = false;
+        say(r.claimed ? '' : `You’re the first to open this page. When you save, it locks to the secret word you just made up: “${$(id('word')).value.trim()}”. Write it down.`);
+      };
+      write.oninput = () => { dirty = true; };
+      write.onsubmit = async e => {
+        e.preventDefault();
+        busy(write, true);
+        say('Saving…');
+        const r = await send({ action: 'save', words: Object.fromEntries(w.questions.map(q => [q.id, $(id(q.id)).value])), secret: $(id('secret')).value });
+        busy(write, false);
+        if (r.error) return say(r.error, true);
+        dirty = false;
+        sheets[c.id] = { words: r.words };
+        words(c, box);
+        say('Saved. The dungeon master will read it before the next scene.');
+      };
+      return el('div', { className: 'editor' }, unlock, note, write);
+    };
+
+    const build = c => {
+      const art = el('div', { className: 'art' });
+      art.style.setProperty('--c', c.colour);
+      if (c.portrait) art.append(picture(c.portrait, c.portraitStill, `Portrait of ${c.name}`));
+      const you = w.portraits[c.id], box = el('div', { className: 'words' });
+      const change = el('button', { type: 'button', className: 'big', textContent: `I play ${c.name}: write or change this` });
+      change.onclick = async () => {
+        change.disabled = true;
+        await loaded;
+        if (!open) change.replaceWith(el('p', { className: 'note', textContent: 'Players can write here once the website is live.' }));
+        else { const form = editor(c, box); change.replaceWith(form); form.querySelector('input').focus(); }
+      };
+      loaded.then(() => words(c, box));
+      return [
+        el('div', { className: 'band sheettop' }, art, el('div', {},
+          el('a', { href: '#party', textContent: 'Back to the party' }), el('h1', { textContent: c.name }), el('b', { textContent: c.role }),
+          el('h2', { textContent: 'Who you are in this world' }),
+          ...(you ? paragraphs(you) : [el('p', { textContent: c.about }), el('p', { textContent: 'The dungeon master will write more here as the story gets to know you.' })]),
+          c.companion && el('p', { className: 'pal', textContent: c.companion }))),
+        el('div', { className: 'band inwords' }, el('h2', { textContent: 'In your words' }), box, change)
+      ];
+    };
+
+    const route = () => {
+      const c = w.characters.find(x => '#' + x.id === location.hash);
+      const was = !page.hidden;
+      page.hidden = !c;
+      $('home').hidden = $('top').hidden = !!c;
+      document.title = c ? `${c.name} · ${title}` : title;
+      if (c) {
+        page.replaceChildren(...(made[c.id] ||= build(c))); // kept, so going back never loses typing
+        scrollTo(0, 0);
+      } else if (was) $(location.hash.slice(1))?.scrollIntoView();
+    };
+    addEventListener('hashchange', route);
+    addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
+    route();
+  };
+
   const start = w => {
     turn(w.characters);
     for (const n of document.querySelectorAll('[data-needs]')) n.hidden = !(w[n.dataset.needs] || []).length;
@@ -195,7 +305,7 @@
         art.innerHTML = `<svg viewBox="0 0 300 400" aria-hidden="true">${EMBLEMS[c.id] || ''}</svg>`;
         art.append(el('em', { textContent: c.portraitNote || 'Portrait to come' }));
       }
-      return el('article', { className: 'who' }, art, el('h3', { textContent: c.name }), el('b', { textContent: c.role }),
+      return el('a', { className: 'who', href: '#' + c.id }, art, el('h3', { textContent: c.name }), el('b', { textContent: c.role }),
         el('p', { textContent: c.about }), c.companion && el('p', { className: 'pal', textContent: c.companion }));
     }));
 
@@ -248,6 +358,7 @@
     };
     const step = (d, id) => { show(now + d); $(id).focus({ preventScroll: true }); };
     if (pins.length) show(0);
+    pages(w);
 
     $('chapters').append(...(w.story || []).map(s => el('article', {}, s.title && el('h3', { textContent: s.title }),
       ...s.text.split(/\n\s*\n/).map(t => el('p', { textContent: t.trim() })))));
@@ -275,7 +386,8 @@
       }
     }
     const story = list(p?.story).map(c => ({ title: text(c.title), text: text(c.text) })).filter(c => c.text);
-    return { ...w, places, story: [...(w.story || []), ...story] };
+    const portraits = Object.fromEntries(Object.entries(p?.portraits || {}).map(([id, v]) => [id, text(v)]));
+    return { ...w, places, portraits, story: [...(w.story || []), ...story] };
   };
 
   const load = file => fetch(file, { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject(r.status));

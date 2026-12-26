@@ -6,7 +6,9 @@
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   // Slows down anyone guessing the family password.
   "ratelimits": [{ "name": "LIMIT", "namespace_id": "4207", "simple": { "limit": 12, "period": 60 } }],
+  // What players write on their character pages. Cloudflare makes this database on the first deploy.
+  "d1_databases": [{ "binding": "SHEETS", "database_name": "portland-sheets" }],
   // A subdomain of its own, so the main ironwoodtribe.com site is never touched.
   "routes": [{ "pattern": "portland.ironwoodtribe.com", "custom_domain": true }]
-  // FAMILY_PASSWORD and DISCORD_WEBHOOK are secrets, set in Cloudflare. Never write them here.
+  // FAMILY_PASSWORD, DISCORD_WEBHOOK and SHEETS_KEY are secrets, set in Cloudflare. Never write them here.
 }

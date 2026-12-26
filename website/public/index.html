@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="hero">
+<header class="hero" id="top">
   <img src="art/hero.svg" alt="A green suspension bridge with pointed spires, covered in gardens and vines, above a river with a small sailing raft. Roses and ferns grow in the foreground.">
   <nav aria-label="Sections">
     <a href="#world">World</a><a href="#map">Map</a><a href="#party">Party</a><a href="#turn">Your turn</a><a href="#story" data-needs="story">Story</a><a href="#gallery" data-needs="gallery">Gallery</a>
@@ -24,7 +24,7 @@
     <p>The city fell. The forest moved in. Five people are about to find out what happens next.</p>
   </div>
 </header>
-<main>
+<main id="home">
   <section id="world" class="band world">
     <h2>Nobody agrees on how it ended</h2>
     <div class="cols">
@@ -63,6 +63,7 @@
       <img src="art/party.webp" width="1536" height="1024" alt="William, Quinlan, Erika and Jeff walking through an overgrown Portland street with a dog and a black cat. A green suspension bridge stands in the mist behind them.">
       <figcaption>William, Quinlan, Erika and Jeff on the road. A group picture with Maegen is still to come.</figcaption>
     </figure>
+    <p>Choose someone to read their page.</p>
     <div class="heroes" id="heroes"></div>
     <p class="others">Also underfoot: <b>Guivnŭ</b> the dog.</p>
   </section>
@@ -122,6 +123,7 @@
     </ul>
   </section>
 </main>
+<article id="page" hidden></article>
 <footer class="band">
   <p>Portland After the Fall</p>
   <a href="#map">Back to the map</a>

@@ -35,7 +35,7 @@ For an animated WebP, also save one frame and name it in `portraitStill` (charac
 
 ## Preview and artwork
 
-- Preview: `python3 -m http.server -d website/public`, then open `http://localhost:8000`. The box stays closed there.
+- Preview: `python3 -m http.server -d website/public`, then open `http://localhost:8000`. The box and the character pages can't be written in there. For those, run `npx wrangler dev` in this folder.
 - The bridge and both maps are drawn by `python3 website/tools/make_art.py`. The map is plotted from approximate real coordinates and simplified.
 
 ## Hosting
@@ -56,7 +56,26 @@ For an animated WebP, also save one frame and name it in `portraitStill` (charac
 - Everyone shares one password and chooses their own character, so the box relies on the family being honest about who is who.
 - Posts arrive under the character's first name, which is how the program in `dungeon-master` knows whose turn it is.
 - **The die:** the Worker makes the number, posts `🎲 rolled **17** on a d20` as the character, and only then shows it to the player. The program in `dungeon-master` relies on that exact wording and decides which rolls count.
-- Tests: `node --experimental-default-type=module --test website/src/worker.test.js`
+- Tests: run `npm test` in this folder.
+
+## Character pages
+
+Each character has a page at `#` plus their id, such as `portland.ironwoodtribe.com/#erika`. It has two parts:
+
+- **Who you are in this world** is written by the program in `dungeon-master`, which puts it under `portraits` in `progress.json`. Until then the page shows `about` from `world.json`.
+- **In your words** is written by the player on the page itself. The program reads it but never changes it. The questions are `questions` in `world.json`; the program also relies on their ids.
+
+Players' words are kept in a Cloudflare D1 database called `portland-sheets`, not in this repository. Cloudflare makes the database on the first deploy. To save, a player types the family password and a secret word of their own. The first save locks the page to that word.
+
+Players can also leave a private note for the dungeon master. That needs one more secret in Cloudflare, `SHEETS_KEY`: a long random key that the program's setup makes. The note is encrypted with it, and only that player and the program can read it back. Without the key, the page leaves the private note out. After a change of key, players have to write their notes again.
+
+**If a player forgets their secret word,** open the `portland-sheets` database in Cloudflare, choose **Console**, and run this with their id:
+
+```sql
+UPDATE sheets SET hash = NULL WHERE id = 'erika';
+```
+
+The next save sets a new word. Their public words stay, but the private note has to be written again.
 
 ## Using this for another campaign
 
@@ -64,11 +83,11 @@ Copy the `website` folder and change only these. The code in `app.js`, `worker.j
 
 | What | Where |
 | --- | --- |
-| Characters, places, map edges, scenery, gallery | `public/data/world.json` |
+| Characters, places, map edges, scenery, gallery, character page questions | `public/data/world.json` |
 | Pictures | `public/art`. The two map backgrounds are `map-old.svg` and `map-found.svg`, and the top picture is `hero.svg` |
 | Title, introduction, "How we play" and other wording | `public/index.html` |
 | Colors | The first lines of `public/style.css` |
-| Web address and Worker name | `wrangler.jsonc` |
+| Web address, Worker name and database name | `wrangler.jsonc` |
 | Story so far | Delete `public/data/progress.json` in the copy. The program starts a new one. |
 
 Give each campaign its own webhook, password and Worker name, so players in one can't post in another.
