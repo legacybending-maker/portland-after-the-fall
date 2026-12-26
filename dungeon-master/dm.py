@@ -1,0 +1,271 @@
+"""Portland After the Fall: runs the Discord dungeon master from this computer.
+
+    python dm.py setup    connect Discord and Claude (Setup.bat does this)
+    python dm.py          run the game (Start.bat does this)
+"""
+
+import getpass
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import traceback
+import webbrowser
+from datetime import datetime
+from pathlib import Path
+
+import claude_dm
+from discord_api import PERMISSIONS, Discord, DiscordError
+from game import Game, load_characters, write_json
+
+HERE = Path(__file__).resolve().parent
+# Outside the program's folder, so a new download never touches the saved game.
+DATA = Path(
+    os.environ.get("PORTLAND_DM_DATA")
+    or Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share") / "PortlandDM"
+)
+CONFIG_FILE = DATA / "config.json"
+LOCK_PORT = 47653
+DEFAULTS = {
+    "cutoff": "20:00",
+    "play_around": ["Maegen"],
+    "check_every_seconds": 20,
+    "settle_seconds": 120,
+    "min_open_hours": 4,
+    "max_calls_per_day": 24,
+    "model": "",
+    "secrets_folder": "",
+}
+
+
+def log(message):
+    """Status only. Story text and players' messages never go in here."""
+    line = f"{datetime.now():%Y-%m-%d %H:%M}  {message}"
+    print(line, flush=True)
+    path = DATA / "log.txt"
+    if path.exists() and path.stat().st_size > 500_000:
+        os.replace(path, DATA / "log.old.txt")
+    with path.open("a", encoding="utf-8") as file:
+        file.write(line + "\n")
+
+
+def load_config():
+    config = dict(DEFAULTS)
+    if CONFIG_FILE.exists():
+        config.update(json.loads(CONFIG_FILE.read_text(encoding="utf-8-sig")))
+    return config
+
+
+def characters():
+    return load_characters(HERE.parent / "characters")
+
+
+# Setup
+
+
+def choose(question, options, label):
+    if len(options) == 1:
+        print(f"{question} {label(options[0])}")
+        return options[0]
+    print(question)
+    for number, option in enumerate(options, 1):
+        print(f"  {number}. {label(option)}")
+    while True:
+        answer = input("Number: ").strip()
+        if answer.isdigit() and 1 <= int(answer) <= len(options):
+            return options[int(answer) - 1]
+
+
+def yes(question, default=True):
+    answer = input(f"{question} [{'Y/n' if default else 'y/N'}] ").strip().lower()
+    return default if not answer else answer.startswith("y")
+
+
+def setup_claude():
+    print("\n1 of 3: Claude")
+    if not claude_dm.find_claude():
+        sys.exit("Claude Code isn't installed. Run Setup.bat, which installs it.")
+    status = claude_dm.sign_in_status()
+    if not status.get("loggedIn"):
+        print("A browser window will open. Sign in with the Claude account that has your plan.")
+        claude_dm.run_claude(["auth", "login", "--claudeai"], creationflags=0)
+        status = claude_dm.sign_in_status()
+    if not status.get("loggedIn"):
+        sys.exit("Claude isn't signed in yet. Run Setup.bat again when you're ready.")
+    if status.get("authMethod") in ("api_key", "api_key_helper", "console"):
+        sys.exit("Claude Code is using a paid API account instead of your plan. "
+                 "Open a terminal, run 'claude auth logout', then run Setup.bat again.")
+    print("Asking Claude for one line, to be sure it works...")
+    folder = DATA / "empty"
+    folder.mkdir(exist_ok=True)
+    try:
+        claude_dm.ask("# Quick questions to answer\n\nIs the dungeon master awake?",
+                      claude_dm.ANSWER_SCHEMA, folder, load_config()["model"])
+    except claude_dm.ClaudeError as error:
+        sys.exit(f"Claude didn't answer. {error}")
+    print("Claude is ready.")
+
+
+def setup_discord(config):
+    print("\n2 of 3: Discord")
+    discord = Discord(config.get("token", ""))
+    if not config.get("token") or not yes("Keep the bot token saved earlier?"):
+        print("Paste the bot token. It stays hidden as you paste. Then press Enter.")
+        discord = Discord(getpass.getpass("Token: ").strip())
+    try:
+        bot = discord.call("GET", "/users/@me")
+    except DiscordError as error:
+        sys.exit("Discord didn't accept that token. Reset it on the Bot page, then run Setup.bat again."
+                 if error.status == 401 else str(error))
+    config["token"] = discord.token
+    while not discord.can_read_messages():
+        print("The bot can't read messages yet. On its Bot page, turn on 'Message Content Intent' and save.")
+        input("Press Enter when that's done. ")
+    guilds = discord.call("GET", "/users/@me/guilds")
+    while not guilds:
+        link = f"https://discord.com/oauth2/authorize?client_id={bot['id']}&scope=bot&permissions={PERMISSIONS}"
+        print(f"Add the bot to your server in the page that opens. If none opens, go to:\n{link}")
+        webbrowser.open(link)
+        input("Press Enter when it has joined. ")
+        guilds = discord.call("GET", "/users/@me/guilds")
+    guild = choose("Server:", guilds, lambda g: g["name"])
+    try:
+        channel = game_channel(discord, guild, "story", "The adventure. Say what your character does.")
+        game_channel(discord, guild, "table-talk", "Planning and jokes. The dungeon master doesn't read this one.")
+        if channel["id"] != config.get("channel_id"):
+            discord.post(channel["id"], "The dungeon master has arrived. Type `!help` to see how to play.")
+    except DiscordError as error:
+        if error.status != 403:
+            raise
+        sys.exit("The bot isn't allowed to make or use the #story channel. In Discord's server settings, "
+                 "give its role 'View Channels', 'Send Messages' and 'Manage Channels', then run this again.")
+    if config.get("channel_id") not in (None, channel["id"]):
+        archive_story()  # a saved game belongs to the channel it was played in
+    config["channel_id"] = channel["id"]
+
+
+def game_channel(discord, guild, name, topic):
+    """The server's channel with this name, made now if there isn't one."""
+    for channel in discord.call("GET", f"/guilds/{guild['id']}/channels"):
+        if channel["type"] == 0 and channel["name"] == name:
+            print(f"Using #{name}.")
+            return channel
+    print(f"Making #{name}.")
+    return discord.call("POST", f"/guilds/{guild['id']}/channels", {"name": name, "type": 0, "topic": topic})
+
+
+def setup_game(config):
+    print("\n3 of 3: The game")
+    while True:
+        answer = input(f"When should an unfinished round close each day? [{config['cutoff']}] ").strip()
+        if not answer:
+            break
+        if re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", answer):
+            config["cutoff"] = answer
+            break
+        print("Use 24-hour time, such as 20:00 for 8 PM.")
+    state = DATA / "state.json"
+    if state.exists() and json.loads(state.read_text(encoding="utf-8")).get("started"):
+        if yes("There is a story in progress. Put it away and begin a new one?", default=False):
+            archive_story()
+    if os.name == "nt":
+        shortcut(yes("Start the dungeon master by itself whenever you sign in to Windows?"))
+
+
+def archive_story():
+    state = DATA / "state.json"
+    if state.exists():
+        folder = DATA / f"story-{datetime.now():%Y%m%d-%H%M%S}"
+        folder.mkdir()
+        os.replace(state, folder / "state.json")
+        if (DATA / "saves").exists():
+            shutil.move(str(DATA / "saves"), str(folder / "saves"))
+        print(f"The earlier story is kept in {folder}")
+
+
+def shortcut(wanted):
+    """Add or remove a minimized Start.bat shortcut in the Windows Startup folder."""
+    script = (
+        "$p = Join-Path ([Environment]::GetFolderPath('Startup')) 'Portland Dungeon Master.lnk';"
+        "if ($env:DM_WANTED -eq '1') {"
+        " $s = (New-Object -ComObject WScript.Shell).CreateShortcut($p);"
+        " $s.TargetPath = $env:DM_TARGET; $s.WorkingDirectory = $env:DM_FOLDER;"
+        " $s.WindowStyle = 7; $s.Save()"
+        "} elseif (Test-Path $p) { Remove-Item $p }"
+    )
+    environment = dict(os.environ, DM_WANTED="1" if wanted else "0",
+                       DM_TARGET=str(HERE / "Start.bat"), DM_FOLDER=str(HERE))
+    done = subprocess.run(["powershell", "-NoProfile", "-Command", script], env=environment)
+    if done.returncode:
+        print("Windows didn't allow that. You can still open Start.bat yourself.")
+
+
+def setup():
+    config = load_config()
+    if not characters():
+        sys.exit("The characters folder is missing. Download the whole repository, not just this folder.")
+    setup_claude()
+    setup_discord(config)
+    setup_game(config)
+    write_json(CONFIG_FILE, config)
+    print("\nAll set. Open Start.bat to begin, and keep its window open or minimized.")
+
+
+# Running
+
+
+def run():
+    config = load_config()
+    if not config.get("token") or not config.get("channel_id"):
+        sys.exit("Run Setup.bat first.")
+    party = characters()
+    if not party:
+        sys.exit("The characters folder is missing. Download the whole repository, not just this folder.")
+    game = Game(Discord(config["token"]), config, DATA, party,
+                (HERE / "world.md").read_text(encoding="utf-8"), log=log)
+    log("The dungeon master is watching Discord. Close this window to stop.")
+    trouble = None
+    while True:
+        pause = config["check_every_seconds"]
+        try:
+            game.tick()
+            if trouble:
+                log("Discord is back.")
+                trouble = None
+        except DiscordError as error:
+            if error.status == 401:
+                sys.exit("Discord no longer accepts the bot token. Run Setup.bat again.")
+            if str(error) != trouble:
+                trouble = str(error)
+                log(f"{trouble}. Still trying.")
+            pause = max(pause, 60)
+        except Exception as error:  # keep going unattended; name the place, not the story
+            place = traceback.extract_tb(error.__traceback__)[-1]
+            log(f"Unexpected {type(error).__name__} at {Path(place.filename).name}:{place.lineno}. Still running.")
+            pause = max(pause, 300)
+        time.sleep(pause)
+
+
+def main():
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(errors="replace")
+    DATA.mkdir(parents=True, exist_ok=True)
+    lock = socket.socket()
+    try:
+        lock.bind(("127.0.0.1", LOCK_PORT))  # two copies would answer everything twice
+    except OSError:
+        sys.exit("The dungeon master is already running. Close its window first.")
+    try:
+        setup() if sys.argv[1:] == ["setup"] else run()
+    except DiscordError as error:
+        sys.exit(str(error))
+    except (KeyboardInterrupt, EOFError):
+        sys.exit("Stopped.")
+
+
+if __name__ == "__main__":
+    main()

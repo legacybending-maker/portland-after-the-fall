@@ -1,0 +1,353 @@
+"""Run with: python -m unittest   (needs no Discord, Claude or internet)"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from unittest import mock
+
+import claude_dm
+import dm
+from claude_dm import ClaudeError
+from discord_api import Discord, DiscordError, split_text
+from game import Game, load_characters, next_cutoff
+
+NOON = datetime(2026, 12, 26, 12, 0).timestamp()
+PARTY = {name: f"# {name}" for name in ("Jeff Ironwood-Hunt", "Erika", "William", "Quinlan", "Maegen")}
+JEFF, MAEGEN = "Jeff Ironwood-Hunt", "Maegen"
+
+
+def scene(**changes):
+    result = {
+        "scene": "The river hums.", "recap": "It began.", "background": [], "party": [],
+        "facts_add": [], "facts_retire": [], "secret_notes": "TWIST", "big_moment": False,
+        "picture_request": "",
+    }
+    result.update(changes)
+    return result
+
+
+class FakeDiscord:
+    def __init__(self, table):
+        self.table, self.messages, self.posts, self.ticks, self.fail = table, [], [], [], False
+
+    def latest_message_id(self, channel):
+        return self.messages[-1]["id"] if self.messages else "0"
+
+    def messages_after(self, channel, message_id):
+        return [dict(m) for m in self.messages if int(m["id"]) > int(message_id)]
+
+    def post(self, channel, text, nonce=None):
+        if self.fail:
+            raise DiscordError("down", 503)
+        self.posts.append(text)
+        self.table.add("bot", text, bot=True)
+
+    def react(self, channel, message_id, emoji):
+        self.ticks.append(message_id)
+
+
+class Table(unittest.TestCase):
+    """A pretend family at a pretend Discord, with a clock the test moves."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.data = Path(folder.name)
+        self.clock, self.count = NOON, 0
+        self.discord = FakeDiscord(self)
+        self.prompts, self.replies, self.logs = [], [], []
+        self.config = dict(dm.DEFAULTS, channel_id="1")
+        self.game = self.new_game()
+
+    def new_game(self):
+        return Game(self.discord, self.config, self.data, PARTY, "Portland", ask=self.ask,
+                    now=lambda: self.clock, log=self.logs.append)
+
+    def ask(self, prompt, schema, folder, model):
+        self.prompts.append(prompt)
+        reply = self.replies.pop(0) if self.replies else scene()
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    def add(self, user, text, bot=False):
+        self.count += 1
+        number = ((int(self.clock * 1000) - 1420070400000) << 22) + self.count
+        self.discord.messages.append(
+            {"id": str(number), "type": 0, "content": text, "author": {"id": user, "bot": bot}})
+        return self.discord.messages[-1]
+
+    def says(self, user, text):
+        message = self.add(user, text)
+        self.game.tick()
+        return message
+
+    def later(self, minutes):
+        self.clock += minutes * 60
+        self.game.tick()
+
+    def begin(self, *names):
+        self.game.tick()
+        for name in names or ("jeff", "erika", "william", "quinlan", "maegen"):
+            self.says(name, f"!play {name}")
+        self.says("jeff", "!start")
+        self.assertTrue(self.game.state["started"])
+        self.prompts.clear()
+        self.discord.posts.clear()
+
+
+class Rounds(Table):
+    def test_closes_without_waiting_for_maegen(self):
+        self.begin()
+        for user in ("jeff", "erika", "william"):
+            self.says(user, "I look around")
+        self.later(10)
+        self.assertEqual(self.prompts, [])
+        self.says("quinlan", "I become a heron")
+        self.assertEqual(self.prompts, [], "leaves a moment for afterthoughts")
+        self.replies = [scene(background=[
+            {"character": MAEGEN, "event": "Fixed the stove."},
+            {"character": JEFF, "event": "Must be ignored: Jeff acted."}])]
+        self.later(3)
+        self.assertEqual(len(self.prompts), 1)
+        self.assertIn("I become a heron", self.prompts[0])
+        self.assertIn("Absent characters, who each need a background event: Maegen.", self.prompts[0])
+        self.assertEqual(self.game.state["background"], {MAEGEN: ["Fixed the stove."]})
+        self.assertEqual(self.discord.posts, ["The river hums."])
+        self.later(3)
+        self.assertEqual(len(self.prompts), 1, "one scene per round")
+        self.says("maegen", "I pack lunch")
+        self.assertIn("Fixed the stove.", self.discord.posts[-1])
+        self.says("maegen", "and tea")
+        self.assertEqual(len([p for p in self.discord.posts if "Welcome back" in p]), 1)
+
+    def test_maegen_counts_when_in_time(self):
+        self.begin()
+        for user in ("maegen", "jeff", "erika", "william", "quinlan"):
+            self.says(user, f"{user} acts")
+        self.later(3)
+        self.assertIn("maegen acts", self.prompts[0])
+        self.assertIn("background event: none", self.prompts[0])
+
+    def test_cutoff_and_missed_rounds(self):
+        self.begin()
+        self.says("jeff", "I knock")
+        self.later(7 * 60)
+        self.assertEqual(self.prompts, [])
+        self.later(61)
+        self.assertEqual(len(self.prompts), 1)
+        self.says("jeff", "I knock again")
+        self.later(24 * 60)
+        self.assertEqual(len(self.prompts), 2)
+        self.says("jeff", "And again")
+        self.later(3)
+        self.assertEqual(len(self.prompts), 3, "after two missed rounds nobody is waited for")
+        self.says("erika", "Hello!")
+        self.assertEqual(self.game.waiting_on({}), [JEFF, "Erika"])
+
+    def test_quiet_day_holds(self):
+        self.begin()
+        self.later(3 * 24 * 60)
+        self.assertEqual(self.prompts, [])
+        self.says("jeff", "I knock")
+        self.later(3)
+        self.assertEqual(self.prompts, [], "a fresh cutoff, not an instant close")
+
+    def test_moving_on(self):
+        self.begin()
+        self.says("jeff", "!go")
+        self.assertEqual(self.prompts, [])
+        self.says("jeff", "I knock")
+        self.says("erika", "!skip william")
+        self.says("quinlan", "!away")
+        self.says("erika", "!skip")
+        self.later(3)
+        self.assertEqual(len(self.prompts), 1)
+        self.assertEqual(sorted(self.game.waiting_on({})), ["Erika", JEFF, "William"])
+        self.says("jeff", "I wave")
+        self.says("jeff", "!go")
+        self.assertEqual(len(self.prompts), 2)
+
+    def test_edits_deletions_and_table_talk(self):
+        self.begin()
+        message = self.says("jeff", "I attack")
+        gone = self.says("jeff", "I regret this")
+        self.says("jeff", "(brb)")
+        self.says("stranger", "I steal the boat")
+        message["content"] = "I bow"
+        self.discord.messages.remove(gone)
+        self.says("jeff", "!go")
+        self.assertIn("I bow", self.prompts[0])
+        for text in ("I attack", "I regret this", "brb", "steal the boat"):
+            self.assertNotIn(text, self.prompts[0])
+        self.assertIn(message["id"], self.discord.ticks)
+
+    def test_message_during_writing_counts_next_round(self):
+        self.begin("jeff")
+        def slow(*args):
+            self.add("jeff", "Wait, I also grab the lantern")
+            return scene()
+        self.says("jeff", "I leave")
+        self.game.ask = slow
+        self.clock += 200
+        self.game.tick()
+        self.game.ask = self.ask
+        self.later(3)
+        self.assertIn("grab the lantern", self.prompts[0])
+
+    def test_big_moment_stays_open_longer(self):
+        self.begin()
+        self.replies = [scene(big_moment=True)]
+        self.says("jeff", "I open it")
+        self.says("jeff", "!go")
+        self.assertEqual(datetime.fromtimestamp(self.game.state["deadline"]), datetime(2026, 12, 27, 20, 0))
+
+    def test_question_does_not_use_a_turn(self):
+        self.begin()
+        self.replies = [{"answer": "Moss."}]
+        self.says("erika", "?what grows here")
+        self.assertEqual(self.discord.posts, ["Moss."])
+        self.assertEqual(self.game.actions_in(self.discord.messages), {})
+
+    def test_character_can_only_be_taken_once(self):
+        self.game.tick()
+        self.says("jeff", "!play jeff")
+        self.says("erika", "!play Jeff")
+        self.assertIn("already has a player", self.discord.posts[-1])
+        self.assertEqual(list(self.game.state["players"]), ["jeff"])
+
+
+class Trouble(Table):
+    def test_claude_failure_keeps_actions_and_retries(self):
+        self.begin()
+        self.replies = [ClaudeError("limit reached"), ClaudeError("limit reached")]
+        self.says("jeff", "I knock")
+        self.says("jeff", "!go")
+        self.later(1)
+        self.assertEqual(len(self.prompts), 1)
+        self.later(5)
+        self.later(16)
+        self.assertEqual(len(self.prompts), 3)
+        self.assertIn("I knock", self.prompts[2])
+        self.assertEqual(len([p for p in self.discord.posts if "breather" in p]), 1)
+        self.assertEqual(self.discord.posts[-1], "The river hums.")
+
+    def test_start_is_retried(self):
+        self.game.tick()
+        self.says("jeff", "!play jeff")
+        self.replies = [ClaudeError("busy")]
+        self.says("jeff", "!start")
+        self.assertFalse(self.game.state["started"])
+        self.later(6)
+        self.assertTrue(self.game.state["started"])
+
+    def test_restart_posts_a_saved_scene_once(self):
+        self.begin()
+        self.says("jeff", "I knock")
+        def write_then_drop(*args):
+            self.discord.fail = True
+            return scene(scene="Knock knock.")
+        self.game.ask = write_then_drop
+        with self.assertRaises(DiscordError):
+            self.says("jeff", "!go")
+        self.discord.fail = False
+        self.game = self.new_game()
+        self.later(1)
+        self.later(1)
+        self.assertEqual(self.discord.posts, ["Knock knock."])
+        self.assertEqual(self.prompts, [])
+
+    def test_daily_limit(self):
+        self.config["max_calls_per_day"] = 2
+        self.begin()
+        for _ in range(3):
+            self.says("jeff", "I knock")
+            self.says("jeff", "!go")
+        self.assertEqual(len(self.prompts), 1)
+        self.later(25 * 60)
+        self.assertEqual(len(self.prompts), 2)
+
+    def test_secrets_stay_out_of_sight(self):
+        self.replies = [scene(secret_notes="The ferryman did it")]
+        self.begin()
+        for text in ("I knock", "!recap", "!status", "!go"):
+            self.says("jeff", text)
+        self.assertIn("The ferryman did it", self.prompts[0])
+        saved = "".join(p.read_text(encoding="utf-8") for p in self.data.rglob("*.json"))
+        for place in (saved, "".join(self.logs), "".join(self.discord.posts)):
+            self.assertNotIn("ferryman", place)
+        self.assertNotIn("knock", "".join(self.logs))
+
+
+class Pieces(unittest.TestCase):
+    def test_cutoff(self):
+        self.assertEqual(datetime.fromtimestamp(next_cutoff(NOON, "20:00")), datetime(2026, 12, 26, 20))
+        self.assertEqual(datetime.fromtimestamp(next_cutoff(NOON, "12:00")), datetime(2026, 12, 27, 12))
+
+    def test_split_text(self):
+        text = "\n\n".join("word " * 60 for _ in range(20))
+        parts = split_text(text)
+        self.assertTrue(all(len(p) <= 1900 for p in parts))
+        self.assertEqual(" ".join(parts).split(), text.split())
+        self.assertEqual("".join(split_text("x" * 4000)), "x" * 4000)
+
+    def test_real_profiles_load(self):
+        folder = Path(__file__).resolve().parent.parent / "characters"
+        if not folder.exists():
+            self.skipTest("the character bible isn't merged yet")
+        self.assertEqual(set(load_characters(folder)), set(PARTY))
+
+    def test_discord_over_http(self):
+        seen = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append(self.path)
+                limited = len(seen) == 1
+                after = int(self.path.split("after=")[1].split("&")[0])
+                page = [{"id": str(n)} for n in range(min(after + 100, 150), after, -1)]
+                body = json.dumps({"retry_after": 0} if limited else page).encode()
+                self.send_response(429 if limited else 200)
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        discord = Discord("t", api=f"http://127.0.0.1:{server.server_port}")
+        found = discord.messages_after("1", "0")
+        self.assertEqual([int(m["id"]) for m in found], list(range(1, 151)))
+
+    def test_claude_is_called_safely(self):
+        stand_in = Path(__file__).resolve().parent / "stand_in_claude.py"
+        real_run = subprocess.run
+
+        def run(command, **options):
+            return real_run([sys.executable, str(stand_in), *command[1:]], **options)
+
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(claude_dm, "find_claude", return_value="claude"), \
+                mock.patch.object(claude_dm.subprocess, "run", run), \
+                mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "paid"}):
+            heard = json.loads(claude_dm.ask("Guivnŭ “barks”", claude_dm.ANSWER_SCHEMA, folder)["answer"])
+            self.assertEqual(heard["prompt"], "Guivnŭ “barks”")
+            self.assertFalse(heard["paid_key"])
+            self.assertEqual(heard["tools"], "")
+            self.assertEqual(heard["schema"], claude_dm.ANSWER_SCHEMA)
+            with self.assertRaisesRegex(ClaudeError, "hit your limit"):
+                claude_dm.ask("LIMIT", claude_dm.ANSWER_SCHEMA, folder)
+
+
+if __name__ == "__main__":
+    unittest.main()

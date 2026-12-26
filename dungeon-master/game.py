@@ -1,0 +1,538 @@
+"""The round: who has acted, when it closes, and what the game remembers."""
+
+import base64
+import json
+import os
+import random
+import secrets
+import time
+import zlib
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import claude_dm
+from claude_dm import ClaudeError
+from discord_api import DiscordError, sent_at, split_text
+
+TICK = "\N{GAME DIE}"
+ORDINARY_MESSAGE_TYPES = (0, 19)  # a new message, or a reply
+MISSES_BEFORE_NOT_WAITING = 2
+RECENT_SCENES = 6
+RETRY_MINUTES = (5, 15, 30, 60)
+SAVES_KEPT = 30
+
+HELP = """**How to play**
+Say what your character does, in plain words. That's it. You can add to it or edit it until the round closes.
+Start a message with `?` for a quick question that doesn't use your turn, or with `(` for table talk the dungeon master ignores.
+
+**Joining and skipping**
+`!play Name` takes a character
+`!skip` sits this round out, and `!skip Name` moves on without someone this round
+`!away` stops rounds waiting for you until you next post
+`!around` always plays around you, and `!wait` makes rounds wait for you again
+Your character is safe whenever you're not here, and does something fitting in the background.
+
+**Anytime**
+`!recap` the story so far, `!status` who has acted, `!go` move on now, `!start` begin the story"""
+
+
+def new_state():
+    return {
+        "started": False,
+        "round": 0,
+        "cursor": None,  # last message looked at for commands
+        "round_start": None,  # messages after this one belong to the open round
+        "deadline": 0,
+        "players": {},  # Discord user id -> character, mode, away, missed
+        "skips": [],
+        "ticked": [],
+        "greeted": [],
+        "questions": [],
+        "outbox": [],
+        "recap": "",
+        "background": {},  # character -> what they did while their player was away
+        "party": {},
+        "facts": [],
+        "next_fact": 1,
+        "scenes": [],
+        "secret": "",
+        "failures": 0,
+        "retry_at": 0,
+        "told_about_failure": False,
+        "calls": [],
+        "go": False,  # someone asked to move on now
+        "start_wanted": False,  # someone asked to start, and Claude hasn't managed it yet
+    }
+
+
+def scramble(text):
+    """Not encryption. It keeps the owner, who also plays, from reading a twist by accident."""
+    return base64.b64encode(zlib.compress(text.encode("utf-8"))).decode("ascii")
+
+
+def unscramble(text):
+    return zlib.decompress(base64.b64decode(text)).decode("utf-8") if text else ""
+
+
+def write_json(path, value):
+    """Replace a file in one step, so a crash can't leave half a save."""
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(value, indent=1, ensure_ascii=False), encoding="utf-8")
+    for attempt in range(5):
+        try:
+            os.replace(temporary, path)
+            return
+        except PermissionError:  # Windows antivirus can hold a file for a moment
+            if attempt == 4:
+                raise
+            time.sleep(0.2)
+
+
+def next_cutoff(after, clock):
+    """The first time the clock shows the cutoff (such as "20:00") after a moment."""
+    hour, minute = map(int, clock.split(":"))
+    start = datetime.fromtimestamp(after)
+    cutoff = start.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if cutoff <= start:
+        cutoff += timedelta(days=1)
+    return cutoff.timestamp()
+
+
+def load_characters(folder):
+    """Character name -> profile text, from the character bible."""
+    characters = {}
+    for path in sorted(Path(folder).glob("*.md")):
+        if path.name.lower() == "readme.md":
+            continue
+        text = path.read_text(encoding="utf-8-sig")
+        title = text.lstrip().splitlines()[0] if text.strip() else ""
+        if title.startswith("# "):
+            characters[title[2:].strip()] = text
+    return characters
+
+
+class Game:
+    def __init__(self, discord, config, data, characters, world,
+                 ask=claude_dm.ask, now=time.time, log=print):
+        self.discord = discord
+        self.config = config
+        self.data = Path(data)
+        self.characters = characters
+        self.world = world
+        self.ask = ask
+        self.now = now
+        self.log = log
+        self.channel = config["channel_id"]
+        self.state = new_state()
+        self.state_file = self.data / "state.json"
+        if self.state_file.exists():
+            self.state.update(json.loads(self.state_file.read_text(encoding="utf-8")))
+
+    # Saving
+
+    def save(self):
+        write_json(self.state_file, self.state)
+
+    def keep_copy(self):
+        folder = self.data / "saves"
+        folder.mkdir(exist_ok=True)
+        write_json(folder / f"round-{self.state['round']:05}.json", self.state)
+        for old in sorted(folder.glob("round-*.json"))[:-SAVES_KEPT]:
+            old.unlink()
+
+    # Discord
+
+    def say(self, text):
+        for part in split_text(text):
+            self.discord.post(self.channel, part)
+
+    def queue(self, text):
+        self.state["outbox"] += [
+            {"text": part, "nonce": secrets.token_hex(8)} for part in split_text(text)
+        ]
+
+    def flush(self):
+        while self.state["outbox"]:
+            item = self.state["outbox"][0]
+            self.discord.post(self.channel, item["text"], item["nonce"])
+            self.state["outbox"].pop(0)
+            self.save()
+
+    # Players
+
+    def match(self, text):
+        """The character a player means by a typed name, or None."""
+        text = text.strip().strip("<>").casefold()
+        if not text:
+            return None
+        found = [name for name in self.characters if name.casefold().startswith(text)]
+        return found[0] if len(found) == 1 else None
+
+    def played(self):
+        return {player["character"]: player for player in self.state["players"].values()}
+
+    def waits_for(self, player):
+        return (
+            player["mode"] == "wait"
+            and not player["away"]
+            and player["missed"] < MISSES_BEFORE_NOT_WAITING
+            and player["character"] not in self.state["skips"]
+        )
+
+    def waiting_on(self, actions):
+        return [
+            name for name, player in self.played().items()
+            if name not in actions and self.waits_for(player)
+        ]
+
+    # One look at Discord
+
+    def tick(self):
+        state = self.state
+        self.flush()
+        if state["cursor"] is None:
+            state["cursor"] = self.discord.latest_message_id(self.channel)
+            self.save()
+        since = state["round_start"] if state["started"] else state["cursor"]
+        messages = [
+            m for m in self.discord.messages_after(self.channel, since)
+            if not m["author"].get("bot") and m.get("type", 0) in ORDINARY_MESSAGE_TYPES
+        ]
+        go = False
+        for message in messages:
+            if int(message["id"]) <= int(state["cursor"]):
+                continue
+            state["cursor"] = message["id"]
+            go = self.notice(message) or go
+            self.save()
+        if state["questions"] and self.may_call():
+            self.answer_questions()
+        if state["started"]:
+            # Read from Discord each time, so edits and deletions count until the close.
+            actions = self.actions_in(messages)
+            self.tick_off(messages)
+            self.maybe_close(actions, messages, go)
+        elif state["start_wanted"] and self.may_call():
+            self.play({}, state["cursor"])
+
+    def is_action(self, message):
+        text = message["content"].strip()
+        return (
+            message["author"]["id"] in self.state["players"]
+            and bool(text)
+            and not text.startswith(("!", "?", "("))
+        )
+
+    def actions_in(self, messages):
+        actions = {}
+        for message in messages:
+            if self.is_action(message):
+                name = self.state["players"][message["author"]["id"]]["character"]
+                actions.setdefault(name, []).append(message["content"].strip())
+        return actions
+
+    def tick_off(self, messages):
+        for message in messages:
+            if self.is_action(message) and message["id"] not in self.state["ticked"]:
+                self.state["ticked"].append(message["id"])
+                self.save()
+                try:
+                    self.discord.react(self.channel, message["id"], TICK)
+                except DiscordError:
+                    pass  # the tick is only a nicety
+
+    def notice(self, message):
+        """Deal with a message once. Returns True if it asks to move on now."""
+        text = message["content"].strip()
+        user = message["author"]["id"]
+        player = self.state["players"].get(user)
+        if text.startswith("!"):
+            word, _, rest = text[1:].partition(" ")
+            return self.command(word.lower(), rest, user, player)
+        if not player:
+            if text and not text.startswith("(") and user not in self.state["greeted"]:
+                self.state["greeted"].append(user)
+                self.say(f"Welcome! {self.free_characters()} Type `!help` to see how to play.")
+        elif text.startswith("?"):
+            if self.state["started"] and text.strip("? "):
+                self.state["questions"].append({"character": player["character"], "text": text[1:].strip()})
+        elif self.state["started"] and self.is_action(message):
+            self.welcome_back(player)
+        return False
+
+    def welcome_back(self, player):
+        player["away"] = False
+        name = player["character"]
+        if name in self.state["skips"]:
+            self.state["skips"].remove(name)
+        events = self.state["background"].get(name)
+        if player["missed"] and events:
+            self.say(
+                f"Welcome back, {name}! Here's what you were up to:\n"
+                + "\n".join(f"- {event}" for event in events)
+                + "\nIf you'd rather it went differently, just say so. `!recap` has the rest."
+            )
+        player["missed"] = 0
+
+    def free_characters(self):
+        free = [name for name in self.characters if name not in self.played()]
+        if not free:
+            return "Every character has a player already."
+        return "To join, type " + " or ".join(f"`!play {name.split()[0]}`" for name in free) + "."
+
+    def command(self, word, rest, user, player):
+        state = self.state
+        name = player["character"] if player else None
+        if word == "help":
+            self.say(HELP)
+        elif word == "play":
+            self.join(rest, user)
+        elif word == "recap":
+            self.say(self.recap_for(name))
+        elif word == "status":
+            self.say(self.status())
+        elif not player:
+            if word in ("start", "go", "skip", "away", "around", "wait"):
+                self.say(self.free_characters())
+        elif word == "start":
+            if state["started"]:
+                self.say("The story is already under way. `!recap` catches you up.")
+            elif not state["start_wanted"]:
+                state["start_wanted"] = True
+                self.say("The dungeon master is setting the scene. Give it a minute or two.")
+        elif word == "go":
+            return True
+        elif word == "skip":
+            target = self.match(rest) if rest.strip() else name
+            if target not in self.played():
+                self.say(f"I don't know who that is. Try `!skip {name.split()[0]}`.")
+            else:
+                if target not in state["skips"]:
+                    state["skips"].append(target)
+                self.say(f"This round will play around {target}, who will be busy in the background.")
+        elif word == "away":
+            player["away"] = True
+            self.say(f"{name} will keep busy in the background. Just post when you're back.")
+        elif word in ("around", "wait"):
+            player["mode"] = word
+            player["away"] = False
+            player["missed"] = 0
+            self.say(
+                f"Rounds will wait for {name}, up to the daily cutoff." if word == "wait"
+                else f"Rounds won't wait for {name}, but you're in whenever you post in time."
+            )
+        return False
+
+    def join(self, wanted, user):
+        name = self.match(wanted)
+        if not name:
+            self.say(self.free_characters())
+            return
+        owner = next((u for u, p in self.state["players"].items() if p["character"] == name), user)
+        if owner != user:
+            self.say(f"{name} already has a player. {self.free_characters()}")
+            return
+        around = name.split()[0].casefold() in [n.casefold() for n in self.config["play_around"]]
+        self.state["players"][user] = {
+            "character": name, "mode": "around" if around else "wait", "away": False, "missed": 0,
+        }
+        extra = " Rounds never wait for you, so drop in whenever you like." if around else ""
+        begin = "" if self.state["started"] else " Once everyone is here, anyone can type `!start`."
+        self.say(f"You are **{name}**.{extra}{begin}")
+
+    def recap_for(self, name):
+        if not self.state["started"]:
+            return "The story hasn't started yet."
+        text = "**The story so far**\n" + self.state["recap"]
+        events = self.state["background"].get(name)
+        if events:
+            text += f"\n\n**What {name} was doing**\n" + "\n".join(f"- {event}" for event in events)
+        return text
+
+    def status(self):
+        if not self.state["started"]:
+            joined = ", ".join(self.played()) or "nobody yet"
+            return f"The story hasn't started. Joined: {joined}. {self.free_characters()}"
+        messages = self.discord.messages_after(self.channel, self.state["round_start"])
+        actions = self.actions_in([m for m in messages if not m["author"].get("bot")])
+        waiting = self.waiting_on(actions)
+        closes = datetime.fromtimestamp(self.state["deadline"])
+        hour = closes.strftime("%I:%M %p").lstrip("0")
+        return (
+            f"**Acted:** {', '.join(actions) or 'nobody yet'}\n"
+            f"**Still open for:** {', '.join(waiting) or 'anyone who wants to add something'}\n"
+            f"The round closes by {closes.strftime('%A')} at {hour}."
+        )
+
+    # Closing a round
+
+    def maybe_close(self, actions, messages, go):
+        state, now = self.state, self.now()
+        if not actions:
+            if go:
+                self.say("Nobody has acted yet, so the story is holding for the first move.")
+            if now >= state["deadline"]:
+                state["deadline"] = next_cutoff(now, self.config["cutoff"])
+                self.save()
+            return
+        if go:
+            state["go"] = True
+            self.save()
+        last = max(sent_at(m["id"]) for m in messages if self.is_action(m))
+        settled = now - last >= self.config["settle_seconds"]
+        everyone = settled and not self.waiting_on(actions)
+        if (everyone or state["go"] or now >= state["deadline"]) and self.may_call():
+            self.play(actions, messages[-1]["id"])
+
+    def may_call(self):
+        """Whether Claude may be asked now: not during a retry pause or over the daily limit."""
+        now = self.now()
+        self.state["calls"] = [t for t in self.state["calls"] if now - t < 86400]
+        return now >= self.state["retry_at"] and len(self.state["calls"]) < self.config["max_calls_per_day"]
+
+    def call(self, prompt, schema):
+        """Ask Claude, and return None if it could not answer."""
+        state = self.state
+        state["calls"].append(self.now())
+        self.save()
+        folder = self.data / "empty"
+        folder.mkdir(exist_ok=True)
+        try:
+            answer = self.ask(prompt, schema, folder, self.config["model"])
+        except ClaudeError as error:
+            wait = RETRY_MINUTES[min(state["failures"], len(RETRY_MINUTES) - 1)]
+            state["failures"] += 1
+            state["retry_at"] = self.now() + wait * 60
+            self.save()
+            self.log(f"{error}. Trying again in {wait} minutes.")
+            if not state["told_about_failure"]:
+                state["told_about_failure"] = True
+                self.save()
+                self.say("The dungeon master needs a breather. Everything you've written is safe, "
+                         "and the story will carry on by itself.")
+            return None
+        state.update(failures=0, retry_at=0, told_about_failure=False)
+        return answer
+
+    def play(self, actions, last_message):
+        """Get the next scene from Claude, save what changed, and post it."""
+        state = self.state
+        opening = not state["started"]
+        absent = [name for name in self.characters if name not in actions]
+        if opening:
+            absent = [name for name in self.characters if name not in self.played()]
+        self.log("Writing the opening." if opening else f"Round {state['round']} closed. Writing the next scene.")
+        result = self.call(self.scene_prompt(actions, absent, opening), claude_dm.SCENE_SCHEMA)
+        if result is None:
+            return
+        if not str(result["scene"]).strip():
+            state["retry_at"] = self.now() + RETRY_MINUTES[0] * 60
+            self.save()
+            return
+
+        for name, player in self.played().items():
+            if name in actions:
+                player["missed"] = 0
+                state["background"].pop(name, None)
+            elif not opening:
+                player["missed"] += 1
+        for item in result["background"]:
+            if item["character"] in absent and item["event"].strip():
+                events = state["background"].setdefault(item["character"], [])
+                events.append(item["event"].strip())
+                del events[:-5]
+        for item in result["party"]:
+            if item["character"] in self.characters:
+                state["party"][item["character"]] = item["status"]
+        state["facts"] = [f for f in state["facts"] if f["number"] not in result["facts_retire"]]
+        for fact in result["facts_add"]:
+            state["facts"].append({"number": state["next_fact"], **fact})
+            state["next_fact"] += 1
+        state["recap"] = result["recap"]
+        state["secret"] = scramble(result["secret_notes"])
+        written = "\n".join(f"{name}: {' / '.join(texts)}" for name, texts in actions.items())
+        state["scenes"] = (state["scenes"] + [{"actions": written, "scene": result["scene"]}])[-RECENT_SCENES:]
+
+        now = self.now()
+        # A scene posted just before the cutoff stays open until the next day's.
+        deadline = next_cutoff(now + self.config["min_open_hours"] * 3600, self.config["cutoff"])
+        if result["big_moment"]:
+            deadline = next_cutoff(deadline, self.config["cutoff"])
+        state.update(
+            started=True, round=state["round"] + 1, round_start=last_message,
+            deadline=deadline, skips=[], ticked=[], go=False, start_wanted=False,
+        )
+        self.queue(result["scene"])
+        if result["picture_request"].strip():
+            self.queue("**Picture request** for whoever is free to paste it into ChatGPT:\n>>> "
+                       + result["picture_request"].strip())
+        self.save()
+        self.keep_copy()
+        self.flush()
+        self.log(f"Round {state['round']} is open.")
+
+    def answer_questions(self):
+        asked = self.state["questions"]
+        prompt = self.context() + "\n\n# Quick questions to answer\n\n" + json.dumps(asked, ensure_ascii=False, indent=1)
+        result = self.call(prompt, claude_dm.ANSWER_SCHEMA)
+        if result is None:
+            return
+        self.state["questions"] = []
+        self.queue(result["answer"])
+        self.save()
+        self.flush()
+
+    # What Claude is told
+
+    def secret_files(self):
+        folder = Path(self.config["secrets_folder"] or self.data / "secrets")
+        if not folder.is_dir():
+            return ""
+        files = [p for p in sorted(folder.rglob("*.md")) if ".git" not in p.parts]
+        return "\n\n".join(p.read_text(encoding="utf-8-sig", errors="replace") for p in files)
+
+    def context(self):
+        state = self.state
+        facts = "\n".join(f"{f['number']}. [{f['label']}] {f['text']}" for f in state["facts"])
+        party = "\n".join(f"- {name}: {status}" for name, status in state["party"].items())
+        background = "\n".join(
+            f"- {name}: {' '.join(events)}" for name, events in state["background"].items()
+        )
+        scenes = "\n\n".join(
+            f"Players did:\n{s['actions'] or '(the story opened)'}\n\nYou wrote:\n{s['scene']}"
+            for s in state["scenes"]
+        )
+        sections = [
+            ("The world", self.world),
+            ("Character profiles", "\n\n".join(self.characters.values())),
+            ("Your private campaign notes. Never reveal them", self.secret_files()),
+            ("Your secret_notes from last time", unscramble(state["secret"])),
+            ("Saved facts", facts),
+            ("The party now", party),
+            ("What absent characters have been doing", background),
+            ("The story so far", state["recap"]),
+            ("Recent scenes, oldest first", scenes),
+        ]
+        return "\n\n".join(f"# {title}\n\n{body}" for title, body in sections if body.strip())
+
+    def scene_prompt(self, actions, absent, opening):
+        away = f"Absent characters, who each need a background event: {', '.join(absent) or 'none'}."
+        if opening:
+            playing = ", ".join(self.played())
+            task = (
+                "# Open the story\n\n"
+                "First settle the hidden truth of a short chapter of about seven rounds in secret_notes: what is "
+                "really going on, two or three ways it could end, and a surprise. Then write an opening scene "
+                "that brings the party together, gives each player something to respond to, and hints at a mystery.\n\n"
+                f"Characters with players: {playing}.\n{away}"
+            )
+        else:
+            acted = [
+                {"character": name, "roll": random.randint(1, 20), "player_typed": texts}
+                for name, texts in actions.items()
+            ]
+            task = (
+                "# Write the next scene\n\nWhat the players did this round:\n"
+                f"{json.dumps(acted, ensure_ascii=False, indent=1)}\n\n{away}"
+            )
+        return self.context() + "\n\n" + task
