@@ -17,6 +17,8 @@ goto end
 where claude.exe >nul 2>nul && goto have_claude
 if exist "%USERPROFILE%\.local\bin\claude.exe" goto have_claude
 echo Installing Claude Code from claude.ai...
+rem A newer PowerShell can leave a setting behind that breaks the built-in one.
+set "PSModulePath="
 powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex"
 
 :have_claude
