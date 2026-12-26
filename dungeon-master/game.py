@@ -13,6 +13,7 @@ from pathlib import Path
 import claude_dm
 from claude_dm import ClaudeError
 from discord_api import DiscordError, sent_at, split_text
+from website import WebsiteError
 
 TICK = "\N{GAME DIE}"
 ORDINARY_MESSAGE_TYPES = (0, 19)  # a new message, or a reply
@@ -59,6 +60,9 @@ def new_state():
         "facts": [],
         "next_fact": 1,
         "scenes": [],
+        "story": [],  # for the website: one entry per chapter
+        "places": [],  # for the website: where the party has been
+        "site_shows": "",  # what the website was last given
         "secret": "",
         "failures": 0,
         "retry_at": 0,
@@ -144,7 +148,7 @@ def load_notes(folder="", scrambled=None):
 
 
 class Game:
-    def __init__(self, discord, config, data, characters, world, notes=None,
+    def __init__(self, discord, config, data, characters, world, notes=None, website=None,
                  ask=claude_dm.ask, now=time.time, log=print):
         self.discord = discord
         self.config = config
@@ -152,6 +156,8 @@ class Game:
         self.characters = characters
         self.world = world
         self.notes = notes or {}
+        self.website = website
+        self.website_retry_at = 0
         self.ask = ask
         self.now = now
         self.log = log
@@ -269,6 +275,7 @@ class Game:
             self.maybe_close(actions, messages, go)
         elif state["start_wanted"] and self.may_call():
             self.play({}, state["cursor"])
+        self.update_website()
 
     def is_action(self, message):
         text = message["content"].strip()
@@ -517,6 +524,7 @@ class Game:
             state["next_fact"] += 1
         state["recap"] = result["recap"]
         state["secret"] = scramble(result["secret_notes"])
+        self.note_for_website(result)
         state["chapter_rounds"] += not opening
         if opening:
             state["from_notes"] = bool(self.notes)
@@ -544,6 +552,51 @@ class Game:
         self.keep_copy()
         self.flush()
         self.log(f"Round {state['round']} is open.")
+
+    # The website
+
+    def first_names(self, text):
+        """The website is public, so characters go by first name there."""
+        for name in self.characters:
+            first, _, surname = name.partition(" ")
+            if surname:
+                text = text.replace(name, first).replace(surname, first)
+        return text.strip()
+
+    def note_for_website(self, result):
+        """Keep what a scene adds to the public story. Called before the chapter moves on."""
+        state = self.state
+        text = self.first_names(result["chapter_story"])[:3000]
+        if text:
+            entry = {"chapter": state["chapter"], "title": self.first_names(result["chapter_title"])[:80], "text": text}
+            state["story"] = [e for e in state["story"] if e["chapter"] != state["chapter"]] + [entry]
+        been = {place["name"].casefold() for place in state["places"]}
+        for place in result["places_found"]:
+            name = self.first_names(place["name"])[:60]
+            if name and name.casefold() not in been:
+                been.add(name.casefold())
+                about = self.first_names(place["about"])[:400]
+                state["places"].append({"name": name, "about": about, "lat": place["lat"], "lon": place["lon"]})
+
+    def update_website(self):
+        """Publish anything new. A problem here never holds up the game."""
+        state = self.state
+        shown = json.dumps([state["story"], state["places"]])
+        if not self.website or not state["story"] or shown == state["site_shows"]:
+            return
+        if self.now() < self.website_retry_at:
+            return
+        try:
+            self.website.publish(state["story"], state["places"])
+        except WebsiteError as error:
+            refused = error.status in (401, 403, 404)
+            self.website_retry_at = self.now() + (6 * 3600 if refused else 1800)
+            advice = " Its key may have expired. Run Setup.bat to make a new one." if refused else ""
+            self.log(f"The website wasn't updated: {error}.{advice} The game carries on.")
+            return
+        state["site_shows"] = shown
+        self.save()
+        self.log("The website is up to date.")
 
     def answer_questions(self):
         asked = self.state["questions"]

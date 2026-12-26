@@ -1,5 +1,6 @@
 """Run with: python -m unittest   (needs no Discord, Claude or internet)"""
 
+import base64
 import json
 import os
 import subprocess
@@ -16,6 +17,7 @@ import claude_dm
 import dm
 from claude_dm import ClaudeError
 from discord_api import Discord, DiscordError, split_text
+from website import PROGRESS, WORLD, Website, WebsiteError
 from game import Game, NotesError, load_characters, load_notes, next_cutoff, scramble
 
 NOON = datetime(2026, 12, 26, 12, 0).timestamp()
@@ -27,7 +29,7 @@ def scene(**changes):
     result = {
         "scene": "The river hums.", "recap": "It began.", "background": [], "party": [],
         "facts_add": [], "facts_retire": [], "secret_notes": "TWIST", "big_moment": False, "chapter": 0,
-        "picture_request": "",
+        "picture_request": "", "chapter_title": "", "chapter_story": "", "places_found": [],
     }
     result.update(changes)
     return result
@@ -64,11 +66,11 @@ class Table(unittest.TestCase):
         self.discord = FakeDiscord(self)
         self.prompts, self.replies, self.logs = [], [], []
         self.config = dict(dm.DEFAULTS, channel_id="1")
-        self.notes = {}
+        self.notes, self.site = {}, None
         self.game = self.new_game()
 
     def new_game(self):
-        return Game(self.discord, self.config, self.data, PARTY, "Portland", self.notes, ask=self.ask,
+        return Game(self.discord, self.config, self.data, PARTY, "Portland", self.notes, self.site, ask=self.ask,
                     now=lambda: self.clock, log=self.logs.append)
 
     def ask(self, prompt, schema, folder, model):
@@ -232,7 +234,7 @@ class Rounds(Table):
         self.assertEqual(list(self.game.state["players"]), ["jeff"])
 
 
-class Website(Table):
+class WebsiteTurns(Table):
     def test_counts_as_the_players_turn(self):
         self.begin()
         self.game.played()["Erika"].update(missed=2, away=True)
@@ -374,6 +376,116 @@ class Campaign(Table):
             self.assertEqual(dm.campaign_notes(self.config), self.notes)
             (here / "campaign.dat").unlink()
             self.assertEqual(dm.campaign_notes(self.config), self.notes)
+
+
+class FakeSite:
+    def __init__(self):
+        self.shown, self.error, self.tries = [], None, 0
+
+    def publish(self, story, places):
+        self.tries += 1
+        if self.error:
+            raise self.error
+        self.shown.append(json.loads(json.dumps([story, places])))
+
+
+class Site(Table):
+    def setUp(self):
+        super().setUp()
+        self.site = FakeSite()
+        self.notes = {"always.md": "ALWAYS", "chapter-0.md": "PLOT0", "chapter-1.md": "PLOT1"}
+        self.game = self.new_game()
+
+    def play_round(self, **changes):
+        self.replies = [scene(**changes)]
+        self.says("jeff", "I knock")
+        self.says("jeff", "!go")
+
+    def test_follows_the_story(self):
+        self.begin()
+        self.assertEqual(self.site.tries, 0)
+        albina = {"name": "Albina", "about": "Jeff Ironwood-Hunt mended it.", "lat": 45.5, "lon": -122.6}
+        self.play_round(chapter_title="The bell", chapter_story="Jeff Ironwood-Hunt knocked.", places_found=[albina])
+        self.play_round(chapter_title="The bell", chapter_story="They got in.", chapter=1,
+                        places_found=[dict(albina, name="albina")])
+        self.later(1)
+        self.play_round(chapter_title="Upriver", chapter_story="They sailed.")
+        self.assertEqual(len(self.site.shown), 3, "only when something changed")
+        self.assertEqual(self.site.shown[0][0][0]["text"], "Jeff knocked.")
+        story, places = self.site.shown[-1]
+        self.assertEqual([(e["title"], e["text"]) for e in story], [("The bell", "They got in."), ("Upriver", "They sailed.")])
+        self.assertEqual([(p["name"], p["about"]) for p in places], [("Albina", "Jeff mended it.")])
+
+    def test_trouble_never_holds_up_the_game(self):
+        self.begin()
+        self.site.error = WebsiteError("GitHub answered 401", 401)
+        self.play_round(scene="Onward.", chapter_story="They got in.")
+        self.assertEqual(self.discord.posts[-1], "Onward.")
+        self.later(5)
+        self.assertEqual(self.site.tries, 1)
+        self.site.error = None
+        self.game = self.new_game()
+        self.later(1)
+        self.assertEqual(len(self.site.shown), 1, "caught up after a restart")
+
+    def test_setup_step(self):
+        config = dict(self.config)
+        failures = [WebsiteError("GitHub answered 403", 403), None]
+        with mock.patch.object(dm, "DATA", self.data), mock.patch.object(dm.webbrowser, "open") as page, \
+                mock.patch("builtins.input", return_value=""), mock.patch("builtins.print"), \
+                mock.patch.object(dm.getpass, "getpass", side_effect=["wrong", "right"]), \
+                mock.patch.object(Website, "publish", side_effect=failures):
+            dm.setup_website(config)
+        self.assertEqual(config["website_key"], "right")
+        self.assertIn("contents=write", page.call_args[0][0])
+        with mock.patch("builtins.input", return_value="n"), mock.patch("builtins.print"):
+            dm.setup_website(config)
+        self.assertEqual(config["website_key"], "")
+
+    def test_writes_one_file(self):
+        world = {"bounds": {"north": 46, "south": 45, "west": -123, "east": -122},
+                 "places": [{"id": "st-johns", "name": "St. Johns"}]}
+        files, writes = {WORLD: json.dumps(world)}, []
+
+        class Handler(BaseHTTPRequestHandler):
+            def reply(self, status, body):
+                self.send_response(status)
+                self.end_headers()
+                self.wfile.write(json.dumps(body).encode())
+
+            def do_GET(self):
+                path = self.path.split("/contents/")[1].split("?")[0]
+                if path not in files:
+                    return self.reply(404, {})
+                content = base64.encodebytes(files[path].encode()).decode()
+                self.reply(200, {"sha": f"v{len(writes)}", "content": content})
+
+            def do_PUT(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                writes.append((self.path, body.get("sha")))
+                files[PROGRESS] = base64.b64decode(body["content"]).decode()
+                self.reply(200, {})
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        site = Website("key", "o/r", api=f"http://127.0.0.1:{server.server_port}")
+        places = [{"name": n, "about": "Guivnŭ", "lat": lat, "lon": -122.5}
+                  for n, lat in (("St Johns", 45.5), ("The Bell Tower", 45.5), ("The Moon", 90))]
+        story = [{"chapter": 0, "title": "One", "text": "Two"}]
+        site.publish(story, places)
+        site.publish(story, places)
+        site.publish([], [], always=True)
+        self.assertEqual(writes, [(f"/repos/o/r/contents/{PROGRESS}", None), (f"/repos/o/r/contents/{PROGRESS}", "v1")])
+        site.publish(story, places)
+        self.assertEqual(json.loads(files[PROGRESS]), {
+            "story": [{"title": "One", "text": "Two"}], "visited": ["st-johns"],
+            "places": [{"id": "the-bell-tower", "name": "The Bell Tower", "about": "Guivnŭ", "lat": 45.5, "lon": -122.5}]})
+        self.assertEqual(len(writes), 3)
 
 
 class Trouble(Table):

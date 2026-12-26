@@ -17,10 +17,12 @@ import traceback
 import webbrowser
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlencode
 
 import claude_dm
 from discord_api import PERMISSIONS, Discord, DiscordError
 from game import Game, NotesError, load_characters, load_notes, write_json
+from website import Website, WebsiteError
 
 HERE = Path(__file__).resolve().parent
 # Outside the program's folder, so a new download never touches the saved game.
@@ -39,6 +41,8 @@ DEFAULTS = {
     "max_calls_per_day": 24,
     "model": "",
     "secrets_folder": "",
+    "website_key": "",
+    "website_repository": "legacybending-maker/portland-after-the-fall",
 }
 
 
@@ -95,7 +99,7 @@ def yes(question, default=True):
 
 
 def setup_claude():
-    print("\n1 of 3: Claude")
+    print("\n1 of 4: Claude")
     if not claude_dm.find_claude():
         sys.exit("Claude Code isn't installed. Run Setup.bat, which installs it.")
     status = claude_dm.sign_in_status()
@@ -120,7 +124,7 @@ def setup_claude():
 
 
 def setup_discord(config):
-    print("\n2 of 3: Discord")
+    print("\n2 of 4: Discord")
     discord = Discord(config.get("token", ""))
     if not config.get("token") or not yes("Keep the bot token saved earlier?"):
         print("Paste the bot token. It stays hidden as you paste. Then press Enter.")
@@ -168,7 +172,7 @@ def game_channel(discord, guild, name, topic):
 
 
 def setup_game(config):
-    print("\n3 of 3: The game")
+    print("\n3 of 4: The game")
     while True:
         answer = input(f"When should an unfinished round close each day? [{config['cutoff']}] ").strip()
         if not answer:
@@ -183,6 +187,40 @@ def setup_game(config):
             archive_story()
     if os.name == "nt":
         shortcut(yes("Start the dungeon master by itself whenever you sign in to Windows?"))
+
+
+def setup_website(config):
+    print("\n4 of 4: The website (optional)")
+    if not yes("Should the website follow the story by itself?"):
+        config["website_key"] = ""
+        return
+    owner, name = config["website_repository"].split("/")
+    link = "https://github.com/settings/personal-access-tokens/new?" + urlencode({
+        "name": "Portland website", "target_name": owner, "expires_in": 366, "contents": "write",
+        "description": "Lets the dungeon master update the story on the website",
+    })
+    state_file = DATA / "state.json"
+    state = json.loads(state_file.read_text(encoding="utf-8")) if state_file.exists() else {}
+    while True:
+        if not config["website_key"] or not yes("Keep the website key saved earlier?"):
+            print("A GitHub page will open to make a key for this one job. If none opens, go to:")
+            print(link)
+            print(f"Under 'Repository access', choose 'Only select repositories' and pick {name}.")
+            print("Then choose 'Generate token' and copy it. It stays on this computer.")
+            webbrowser.open(link)
+            config["website_key"] = getpass.getpass("Paste the key (hidden), or press Enter to skip: ").strip()
+            if not config["website_key"]:
+                print("Skipped. The game works without it, and Setup.bat can add it later.")
+                return
+        try:
+            website = Website(config["website_key"], config["website_repository"])
+            website.publish(state.get("story", []), state.get("places", []), always=True)
+            print("The website will follow the story.")
+            return
+        except WebsiteError as error:
+            config["website_key"] = ""
+            print(f"That didn't work. {error}.")
+            print(f"Check that the key is for {name} and that 'Contents' says 'Read and write'.")
 
 
 def archive_story():
@@ -224,6 +262,8 @@ def setup():
     setup_claude()
     setup_discord(config)
     setup_game(config)
+    write_json(CONFIG_FILE, config)  # so a problem in the last, optional step loses nothing
+    setup_website(config)
     write_json(CONFIG_FILE, config)
     print("\nAll set. Open Start.bat to begin, and keep its window open or minimized.")
 
@@ -238,8 +278,9 @@ def run():
     party = characters()
     if not party:
         sys.exit("The characters folder is missing. Download the whole repository, not just this folder.")
+    website = Website(config["website_key"], config["website_repository"]) if config["website_key"] else None
     game = Game(Discord(config["token"]), config, DATA, party,
-                (HERE / "world.md").read_text(encoding="utf-8"), campaign_notes(config), log=log)
+                (HERE / "world.md").read_text(encoding="utf-8"), campaign_notes(config), website, log=log)
     if game.notes and game.state["started"] and not game.state["from_notes"]:
         log("This story began before the campaign notes. To play the campaign, run Setup.bat and begin a new story.")
     log("The dungeon master is watching Discord. Close this window to stop.")

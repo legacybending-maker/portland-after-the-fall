@@ -17,7 +17,8 @@ You need a paid Claude plan and a Discord server you own.
 1. Get `portland-dungeon-master.zip` from the project's Library, where Claude shares files. GitHub's own **Download ZIP** also runs, but it doesn't have the campaign, only a made-up practice story. Right-click the file and choose **Extract All**.
 2. Open the `dungeon-master` folder and double-click **Setup.bat**. Windows may warn you about a downloaded file. Choose **More info**, then **Run anyway**.
 3. Follow the questions. Setup installs Python and Claude Code if they're missing, signs you in to Claude, invites the bot, and makes the `#story` and `#table-talk` channels.
-4. Double-click **Start.bat**. Keep its window open or minimized.
+4. The last question is optional: should the website follow the story by itself? If you say yes, a GitHub page opens to make a key that can change only this repository. Choose **Only select repositories**, pick this one, then **Generate token**, and paste the key into the setup window. It lasts a year.
+5. Double-click **Start.bat**. Keep its window open or minimized.
 
 ### 3. Protect your plan and your secrets
 
@@ -52,12 +53,13 @@ A round closes two minutes after the last awaited player acts, or at the daily c
 - **It shares your plan's limits** with everything else you do in Claude. If a limit is reached, the bot says the dungeon master needs a breather and carries on after the reset. It asks Claude at most 24 times a day.
 - **Secrets:** the dungeon master's private notes are stored scrambled on the computer. That stops accidents, not a determined reader.
 - **The campaign** comes as one scrambled file, `campaign.dat`, inside the project's ZIP. It never goes in this repository.
+- **The website** gets the story so far and newly found places after each round, first names only. It's public, so secrets never go there. If GitHub can't be reached, the game carries on and the program tries again later. Beginning a new story clears the old one from the website.
 - **Updating:** close the window, get the newest ZIP from the project and run Setup.bat. The saved game is kept elsewhere, so it isn't affected.
 - **A new story:** run Setup.bat again. It offers to put the current story away.
 
 ## Settings
 
-Everything personal lives in `%LOCALAPPDATA%\PortlandDM`, outside this repository: the bot token, the saved game, the last 30 rounds and a log without story text. Change these in `config.json` there, then restart:
+Everything personal lives in `%LOCALAPPDATA%\PortlandDM`, outside this repository: the bot token, the website key, the saved game, the last 30 rounds and a log without story text. Change these in `config.json` there, then restart:
 
 | Setting | Meaning | Starts as |
 | --- | --- | --- |

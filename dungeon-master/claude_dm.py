@@ -51,6 +51,9 @@ SCENE_SCHEMA = _object(
     big_moment={"type": "boolean"},
     chapter={"type": "integer"},
     picture_request=TEXT,
+    chapter_title=TEXT,
+    chapter_story=TEXT,
+    places_found=_list(name=TEXT, about=TEXT, lat={"type": "number"}, lon={"type": "number"}),
 )
 ANSWER_SCHEMA = _object(answer=TEXT)
 
