@@ -479,11 +479,11 @@ class Site(Table):
         failures = [GitHubError("GitHub answered 403", 403), None, None]
         with mock.patch.object(dm, "DATA", self.data), mock.patch.object(dm.webbrowser, "open") as page, \
                 mock.patch("builtins.input", return_value=""), mock.patch("builtins.print"), \
-                mock.patch.object(dm.getpass, "getpass", side_effect=["wrong", "right"]), \
+                mock.patch.object(dm.paste, "ask", side_effect=["wrong", "ghp_wrong", "key: github_pat_right"]), \
                 mock.patch.object(Repository, "save", side_effect=failures), \
                 mock.patch.object(Repository, "read", return_value=("v", FakeRepository().files[WORLD])):
             dm.setup_github(config, CAMPAIGN)
-        self.assertEqual(config["github_key"], "right")
+        self.assertEqual(config["github_key"], "github_pat_right")
         self.assertIn("contents=write", page.call_args[0][0])
         with mock.patch("builtins.input", return_value="n"), mock.patch("builtins.print"):
             dm.setup_github(config, CAMPAIGN)
@@ -685,6 +685,65 @@ class Words(Table):
         with self.assertRaises(SheetsError):
             sheets.read(address)
         self.assertEqual(seen[:2], [("/api/sheets", "Bearer k"), ("/api/sheets", None)])
+
+
+class DiscordSetup(unittest.TestCase):
+    def test_token_can_be_tried_again_and_is_saved_at_once(self):
+        good = "M" * 26 + ".Gabcde." + "x" * 38
+        old = good.replace("M", "N")
+        asked = []
+
+        def call(discord, method, path, body=None):
+            asked.append(discord.token)
+            if discord.token == old:
+                raise DiscordError("Discord answered 401", 401)
+            if len(asked) == 2:
+                raise DiscordError("Could not reach Discord (URLError)")
+            return {"id": "7", "username": "DM"}
+
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(dm, "CONFIG_FILE", Path(folder) / "config.json"), \
+                mock.patch.object(Discord, "call", call), \
+                mock.patch.object(Discord, "can_read_messages", side_effect=KeyboardInterrupt), \
+                mock.patch.object(dm.paste, "ask", side_effect=["", "123456", old, f"Token\n{good}\nCopy"]), \
+                mock.patch("builtins.input", return_value=""), mock.patch("builtins.print") as shown:
+            with self.assertRaises(KeyboardInterrupt):
+                dm.setup_discord({}, {})
+            self.assertEqual(json.loads(dm.CONFIG_FILE.read_text())["token"], good)
+        self.assertEqual(asked, [old, good, good])
+        self.assertNotIn(good, str(shown.call_args_list))
+
+
+@unittest.skipUnless(os.name == "nt", "needs a Windows console")
+class PasteOnWindows(unittest.TestCase):
+    def paste(self, typed, clipboard=""):
+        """What paste.ask gets, and what is left for the next question, in a real console window."""
+        here = Path(__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as folder:
+            heard = Path(folder) / "heard.json"
+            child = (
+                "import json, msvcrt, paste, sys, time\n"
+                "text = paste.ask('Token: ')\n"
+                "time.sleep(1)\n"
+                "json.dump([text, msvcrt.kbhit()], open(sys.argv[1], 'w'))\n"
+            )
+            if clipboard:
+                subprocess.run(["clip"], input=clipboard, text=True, check=True)
+            window = subprocess.Popen([sys.executable, "-c", child, str(heard)], cwd=here,
+                                      creationflags=subprocess.CREATE_NEW_CONSOLE)
+            try:
+                subprocess.run([sys.executable, str(here / "type_into_window.py"), str(window.pid), typed],
+                               check=True, creationflags=subprocess.DETACHED_PROCESS)
+                window.wait(30)
+            finally:
+                window.kill()
+            return json.loads(heard.read_text())
+
+    def test_several_lines(self):
+        self.assertEqual(self.paste("abc\r\ndef\r\n\r\n"), ["abc\n\ndef", False])
+
+    def test_ctrl_v(self):
+        self.assertEqual(self.paste("\x16\r", clipboard="from the clipboard"), ["from the clipboard", False])
 
 
 class Dice(Table):

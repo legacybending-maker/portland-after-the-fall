@@ -23,10 +23,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/in
 
 :have_claude
 %PY% dm.py setup
+if errorlevel 1 goto stopped
 
 :end
 echo.
 pause
+exit /b
+
+:stopped
+echo.
+echo Setup stopped early. The reason is just above. Run Setup.bat again to carry on.
+rem A key pressed too often would close a pause before anyone could read the reason.
+cmd /k
 exit /b
 
 :find_python
