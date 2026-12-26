@@ -26,25 +26,16 @@ Her herbalism should be treated as a meaningful body of knowledge, not merely a 
 - Understanding living ecosystems.
 - Practical knowledge of the relationship between humans and nature.
 
-## 2. Mechanical character sheet
+## 2. Play sheet
 
 | Field | Value |
 | --- | --- |
 | Name | Erika |
 | Class / identity | Herbalist witch |
-| Mechanical class implementation | TBD |
-| Level | TBD |
-| Subclass / tradition | TBD |
 | Species / ancestry | TBD |
 | Background | TBD |
-| Alignment | TBD |
-| Ability scores | TBD |
-| Skills | TBD |
-| Proficiencies | TBD |
-| Spells | TBD |
-| Class features | TBD |
-| Equipment | TBD |
-| Inventory | TBD |
+
+This is all the game needs. Levels, ability scores, and spell lists are [not used](README.md#how-characters-work-in-play).
 
 ## 3. Visual references
 
@@ -64,7 +55,7 @@ Her herbalism should be treated as a meaningful body of knowledge, not merely a 
 
 ## 5. Abilities and special features
 
-**TBD.** The areas in section 1 are established parts of her identity. Specific mechanical proficiencies and abilities remain to be determined.
+The areas in section 1 describe what Erika is good at. Any signature magic is TBD.
 
 ## 6. Equipment and inventory
 
@@ -122,8 +113,9 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 
 ## 11. Open questions and unconfirmed information
 
-- What is the mechanical class implementation of herbalist witch?
-- What are her levels and abilities?
+All optional. Players can answer whenever they like, or discover the answers through play.
+
+- Does she have any signature magic?
 - What is her species and background?
 - What is her personal history?
 - What are her individual goals?
@@ -131,5 +123,5 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 
 ## Continuity rules
 
-- Herbalist witch is the established identity. Its mechanical implementation remains open.
+- Herbalist witch is the established identity.
 - Do not automatically assign Erika a Druid, Cleric, or other conventional D&D class.

@@ -24,6 +24,16 @@ Maegen is always spelled **M-A-E-G-E-N**.
 | **Proposed** | A suggestion or possible direction. It is not biography and has not happened. |
 | **TBD** | Unknown. Leave it open until the player confirms it. Do not fill it in by guessing. |
 
+## How characters work in play
+
+This campaign is led by story and the rule of cool. Players say what their characters do, and nobody fills in or updates a sheet.
+
+- **Classes are identity, not mechanics.** They describe who a character is and what they are good at.
+- **The concept decides what is plausible.** If something fits the character, they can try it. The Dungeon Master rolls occasional dice when a surprise would be fun.
+- **Not used:** levels, experience, ability scores, alignment, subclasses, skill and proficiency lists, spell lists, and class feature lists.
+- **Items matter when the story makes them matter.** Notable items are recorded. Everyday gear is assumed.
+- **The Dungeon Master keeps the records.** Players only need to speak up when something about their character looks wrong.
+
 ## Known companions
 
 | Companion | Associated with | Established information |
@@ -72,21 +82,16 @@ Significant developments to record include:
 - Changes in character motivations.
 - Significant changes in the character's relationship with factions or supernatural powers.
 
-## Information still required
+## Details players can add
 
-Leave these marked TBD until the players confirm them.
+None of this is needed before play starts. Leave it marked TBD until the player confirms it.
 
-- D&D rules edition and mechanical framework.
-- Character levels and experience.
 - Species / ancestry.
-- Subclasses and specializations.
-- Ability scores.
-- Skills and proficiencies.
-- Spells and abilities.
-- Equipment and personal inventory.
 - Backgrounds and personal histories.
-- Character-specific motivations.
-- Individual relationships and personal story arcs.
+- Signature abilities.
+- Special belongings.
+- Personal motivations.
+- Relationships and personal story arcs.
 
 ### Missing images
 

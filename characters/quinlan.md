@@ -17,26 +17,19 @@
 
 Shapeshifting is a defining aspect of her identity and must not be treated as merely an occasional cosmetic ability. Her appearance can change, and her supernatural nature should be reflected in both artwork and narrative descriptions.
 
-## 2. Mechanical character sheet
+## 2. Play sheet
 
 | Field | Value |
 | --- | --- |
 | Name | Quinlan |
 | Class | Warlock |
-| Level | TBD |
-| Patron / subclass | Dionysus association; exact mechanics TBD |
+| Patron | Dionysus association; terms of the pact TBD |
 | Species / ancestry | TBD |
 | Background | TBD |
-| Alignment | TBD |
-| Ability scores | TBD |
-| Skills | TBD |
-| Proficiencies | TBD |
-| Spells | TBD |
-| Class features | TBD |
-| Shapeshifting mechanics | TBD |
-| Equipment | TBD |
-| Inventory | TBD |
+| Shapeshifting | Established; source and limits TBD |
 | Companion | Siosha |
+
+This is all the game needs. Levels, ability scores, and spell lists are [not used](README.md#how-characters-work-in-play).
 
 ## 3. Visual references
 
@@ -60,7 +53,7 @@ Her horns and tail are recurring elements of the established visual concept. Her
 
 ## 5. Abilities and special features
 
-- **Shapeshifting (Established):** a defining ability. Its source, mechanics, and limitations are TBD.
+- **Shapeshifting (Established):** a defining ability. Its source and limits are TBD.
 - **Association with Dionysus (Established):** the exact nature of the pact and the terms of the relationship are TBD.
 - **All other abilities:** TBD.
 
@@ -112,9 +105,10 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 
 ## 11. Open questions and unconfirmed information
 
-- What are her Warlock levels and subclass mechanics?
+All optional. Players can answer whenever they like, or discover the answers through play.
+
 - What are the precise terms of her relationship with Dionysus?
-- What are the mechanics and limitations of her shapeshifting?
+- Where does her shapeshifting come from, and what can it not do?
 - Does she have a defined number of forms?
 - What is her personal history?
 - What are her individual goals?

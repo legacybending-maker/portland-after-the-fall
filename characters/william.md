@@ -26,25 +26,17 @@ His expertise should be reflected in his understanding of:
 
 He is particularly suited to a setting where abandoned industrial infrastructure and forgotten machinery are important parts of the world.
 
-## 2. Mechanical character sheet
+## 2. Play sheet
 
 | Field | Value |
 | --- | --- |
 | Name | William |
 | Class | Bard |
-| Level | TBD |
-| Subclass | TBD |
 | Species / ancestry | TBD |
-| Background | Hermit concept; mechanical background TBD |
-| Alignment | TBD |
-| Ability scores | TBD |
-| Skills | TBD |
-| Proficiencies | TBD |
-| Spells | TBD |
-| Class features | TBD |
-| Equipment | TBD |
-| Inventory | TBD |
+| Background | Hermit concept; details TBD |
 | Companion | Kylie |
+
+This is all the game needs. Levels, ability scores, and spell lists are [not used](README.md#how-characters-work-in-play).
 
 ## 3. Visual references
 
@@ -63,7 +55,7 @@ He is particularly suited to a setting where abandoned industrial infrastructure
 
 ## 5. Abilities and special features
 
-**TBD.** The areas of expertise in section 1 are part of his established concept. Specific proficiencies, spells, and class features have not been confirmed.
+The areas in section 1 describe what William is good at. Any signature Bard magic or performance style is TBD.
 
 ## 6. Equipment and inventory
 
@@ -125,14 +117,15 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 
 ## 11. Open questions and unconfirmed information
 
-- What is William's Bard subclass?
-- What are his levels and abilities?
+All optional. Players can answer whenever they like, or discover the answers through play.
+
+- Does he have any signature Bard magic or performance style?
 - What is his species?
-- What is his mechanical background?
+- What is his background as a hermit?
 - What are his personal goals?
 - What is his personal history?
 
 ## Continuity rules
 
 - William's Bard class and hermit machinist concept are established.
-- Do not assume a specific Bard subclass or mechanical background.
+- Do not assume a specific Bard subclass or background.

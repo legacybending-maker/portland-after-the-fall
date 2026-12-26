@@ -20,26 +20,17 @@ In the context of Portland After the Fall, Domestic Engineer means an expert in 
 
 Maegen's concept is centered on turning difficult living conditions into a sustainable, safe, functional, and welcoming home. Her contribution is not simply maintaining a shelter. It is helping people move beyond survival and establish a life worth living.
 
-## 2. Mechanical character sheet
+## 2. Play sheet
 
 | Field | Value |
 | --- | --- |
 | Name | Maegen |
 | Established identity | Domestic Engineer |
-| D&D class | TBD |
-| Level | TBD |
-| Subclass / specialization | TBD |
 | Species / ancestry | TBD |
 | Background | TBD |
-| Alignment | TBD |
-| Ability scores | TBD |
-| Skills | TBD |
-| Proficiencies | TBD |
-| Spells | TBD |
-| Class features | TBD |
-| Equipment | TBD |
-| Inventory | TBD |
 | Companions | TBD |
+
+This is all the game needs. Levels, ability scores, and spell lists are [not used](README.md#how-characters-work-in-play).
 
 ## 3. Visual references
 
@@ -75,11 +66,11 @@ Her hair appears both loose and tied up in the reference photographs. Both style
 
 ## 5. Abilities and special features
 
-**TBD.** No formal abilities or proficiencies have been confirmed.
+Maegen is a Domestic Engineer, as described in section 1. Any signature abilities are TBD.
 
 ### Areas of competence (Proposed)
 
-These are proposed expressions of her Domestic Engineer identity. Do not convert them into formal mechanical proficiencies without player confirmation.
+These are proposed expressions of her Domestic Engineer identity. They stay proposals until her player confirms them.
 
 **Household systems**
 
@@ -153,9 +144,9 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 
 ## 11. Open questions and unconfirmed information
 
+All optional. Players can answer whenever they like, or discover the answers through play.
+
 - Who plays Maegen?
-- What D&D class or combination of classes will represent Maegen?
-- What are her levels and abilities?
 - What is her species and background?
 - What are her personal goals?
 - What is her history before joining the party?
@@ -164,6 +155,6 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 
 ## Continuity rules
 
-- Domestic Engineer is the established character identity. Its mechanical representation remains open for discussion with the player.
+- Domestic Engineer is the established character identity. It does not need a D&D class to go with it.
 - Do not automatically assign Maegen an Artificer, Bard, Rogue, or any other conventional D&D class.
 - Do not invent her relationship to the other characters, her personal history, or her reason for joining the party.

@@ -37,24 +37,16 @@
 
 The combination should give Jeff several ways to approach problems: mechanical, practical, environmental, and magical.
 
-## 2. Mechanical character sheet
+## 2. Play sheet
 
 | Field | Value |
 | --- | --- |
 | Name | Jeff Ironwood-Hunt |
 | Classes | Artificer / Ranger / Wizard |
-| Class levels | TBD |
-| Subclasses | TBD |
 | Species / ancestry | TBD |
 | Background | TBD |
-| Alignment | TBD |
-| Ability scores | TBD |
-| Skills | TBD |
-| Proficiencies | TBD |
-| Spells | TBD |
-| Class features | TBD |
-| Equipment | TBD |
-| Inventory | TBD |
+
+This is all the game needs. Levels, ability scores, and spell lists are [not used](README.md#how-characters-work-in-play).
 
 ## 3. Visual references
 
@@ -74,7 +66,7 @@ The combination should give Jeff several ways to approach problems: mechanical, 
 
 ## 5. Abilities and special features
 
-**TBD.** The three disciplines in section 1 describe his concept. They are not confirmed spells, proficiencies, or class features.
+The three disciplines in section 1 describe what Jeff is good at. Any signature spells or inventions are TBD.
 
 ## 6. Equipment and inventory
 
@@ -113,14 +105,14 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 
 ## 11. Open questions and unconfirmed information
 
-- What are the exact class levels?
-- Which subclasses are used?
+All optional. Players can answer whenever they like, or discover the answers through play.
+
 - What is Jeff's species and background?
-- What are his defining spells and abilities?
+- Does he have any signature spells or inventions?
 - What is his personal history before the campaign?
 - What are his individual goals?
 
 ## Continuity rules
 
 - The three-class identity is established.
-- Do not assume a particular class distribution or subclass.
+- Do not rank the three classes or assume that one matters most.
