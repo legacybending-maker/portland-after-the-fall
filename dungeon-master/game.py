@@ -1,30 +1,44 @@
 """The round: who has acted, when it closes, and what the game remembers."""
 
 import base64
+import hashlib
 import json
 import os
 import random
+import re
 import secrets
 import time
 import zlib
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import art
 import claude_dm
+import record
+import website
 from claude_dm import ClaudeError
 from discord_api import DiscordError, sent_at, split_text
+from github import GitHubError
+from website import slug
 
 TICK = "\N{GAME DIE}"
+# What the website's dice button posts. Trusted only from a webhook, since anyone can type it.
+WEBSITE_ROLL = re.compile(TICK + r" rolled \*\*(\d{1,2})\*\* on a d20")
 ORDINARY_MESSAGE_TYPES = (0, 19)  # a new message, or a reply
 MISSES_BEFORE_NOT_WAITING = 2
+ONLY_ROLLED_SECONDS = 600  # time to add words after a roll
 RECENT_SCENES = 6
 WEBSITE = "web:"  # starts the player key of someone who has only used the website
 RETRY_MINUTES = (5, 15, 30, 60)
 SAVES_KEPT = 30
+PICTURES_PER_ROUND = 2
 
 HELP = """**How to play**
 Say what your character does, in plain words. That's it. You can add to it or edit it until the round closes.
 Start a message with `?` for a quick question that doesn't use your turn, or with `(` for table talk the dungeon master ignores.
+
+**Dice**
+If the dungeon master asks you to roll, type `!roll` or use the button on the website. If you don't, it's rolled for you. You can add what your character does, but the roll alone counts as your turn.
 
 **Joining and skipping**
 `!play Name` takes a character
@@ -40,13 +54,22 @@ Your character is safe whenever you're not here, and does something fitting in t
 def new_state():
     return {
         "started": False,
+        "begun": "",
         "round": 0,
+        "from_notes": False,  # whether this story was opened from campaign notes
+        "chapter": 0,
+        "chapter_rounds": 0,  # rounds played since this chapter began
         "cursor": None,  # last message looked at for commands
         "round_start": None,  # messages after this one belong to the open round
         "deadline": 0,
         "players": {},  # Discord user id, or "web:" and a name -> character, mode, away, missed
         "skips": [],
         "ticked": [],
+        "rolls_wanted": {},  # character -> why the dungeon master asked them to roll
+        "rolls": {},  # character -> the one roll that counts this round
+        "asked_at": "",  # the message that asked; only later rolls count
+        "rolled_at": 0,
+        "rolled_for": {},  # character -> the program's roll, when they didn't make theirs
         "greeted": [],
         "questions": [],
         "outbox": [],
@@ -56,6 +79,11 @@ def new_state():
         "facts": [],
         "next_fact": 1,
         "scenes": [],
+        "story": [],  # for the website: one entry per chapter
+        "places": [],  # for the website: where the party has been
+        "pictured": [],  # names of what an art prompt has been posted for
+        "record": [],  # lasting things, kept for a later campaign
+        "published": {},  # fingerprints of what GitHub was last given
         "secret": "",
         "failures": 0,
         "retry_at": 0,
@@ -112,14 +140,46 @@ def load_characters(folder):
     return characters
 
 
+class NotesError(Exception):
+    """The campaign notes can't be used. The message gives nothing away."""
+
+
+def load_notes(folder="", scrambled=None):
+    """The dungeon master's private notes, as file name -> text. Empty if there are none.
+
+    They are always.md plus chapter-0.md, chapter-1.md and so on, either in a folder
+    or together in one scrambled file.
+    """
+    if folder:
+        if not Path(folder).is_dir():
+            raise NotesError("The secrets_folder in config.json doesn't exist.")
+        files = {p.name: p.read_text(encoding="utf-8-sig") for p in Path(folder).glob("*.md")}
+    elif scrambled and Path(scrambled).exists():
+        try:
+            files = json.loads(unscramble(Path(scrambled).read_text(encoding="utf-8").strip()))
+        except (ValueError, zlib.error):
+            files = None
+        if not isinstance(files, dict):
+            raise NotesError("The campaign notes file is damaged. Download the ZIP again.")
+    else:
+        return {}
+    if "always.md" not in files or "chapter-0.md" not in files:
+        raise NotesError("The campaign notes are incomplete. Download the ZIP again.")
+    return files
+
+
 class Game:
-    def __init__(self, discord, config, data, characters, world,
+    def __init__(self, discord, config, data, characters, campaign, notes=None, site=None, archive=None,
                  ask=claude_dm.ask, now=time.time, log=print):
         self.discord = discord
         self.config = config
         self.data = Path(data)
         self.characters = characters
-        self.world = world
+        self.campaign = campaign  # campaign.json, plus its guidance and world
+        self.notes = notes or {}
+        self.site = site  # the website's repository, if it follows the story
+        self.archive = archive  # the private repository for the record, if there is one
+        self.publish_after = {}
         self.ask = ask
         self.now = now
         self.log = log
@@ -128,6 +188,9 @@ class Game:
         self.state_file = self.data / "state.json"
         if self.state_file.exists():
             self.state.update(json.loads(self.state_file.read_text(encoding="utf-8")))
+
+        if self.state["from_notes"] and not self.notes:
+            raise NotesError("This story needs its campaign notes, and they're missing. Download the ZIP again.")
 
     # Saving
 
@@ -162,7 +225,15 @@ class Game:
     def flush(self):
         while self.state["outbox"]:
             item = self.state["outbox"][0]
-            self.discord.post(self.channel, item["text"], item["nonce"])
+            try:
+                posted = self.discord.post(item.get("channel", self.channel), item["text"], item["nonce"])
+                if item.get("asks"):
+                    self.state["asked_at"] = posted["id"]
+            except DiscordError as error:
+                # A missing art channel must not hold up the story.
+                if "channel" not in item or error.status not in (403, 404):
+                    raise
+                self.log("The art prompt channel can't be used. Run Setup.bat to make it again.")
             self.state["outbox"].pop(0)
             self.save()
 
@@ -229,11 +300,12 @@ class Game:
             self.answer_questions()
         if state["started"]:
             # Read from Discord each time, so edits and deletions count until the close.
-            actions = self.actions_in(messages)
+            actions = self.turns_in(messages)
             self.tick_off(messages)
             self.maybe_close(actions, messages, go)
         elif state["start_wanted"] and self.may_call():
             self.play({}, state["cursor"])
+        self.publish()
 
     def is_action(self, message):
         text = message["content"].strip()
@@ -241,7 +313,32 @@ class Game:
             self.sender(message) in self.state["players"]
             and bool(text)
             and not text.startswith(("!", "?", "("))
+            and not self.website_roll(message)
         )
+
+    def website_roll(self, message):
+        found = message.get("webhook_id") and WEBSITE_ROLL.fullmatch(message["content"].strip())
+        return int(found[1]) if found and 1 <= int(found[1]) <= 20 else None
+
+    def turns_in(self, messages):
+        """Actions, plus anyone whose turn so far is only the roll they were asked for."""
+        turns = self.actions_in(messages)
+        for name in self.state["rolls"]:
+            turns.setdefault(name, [])
+        return turns
+
+    def count_roll(self, player, number, message):
+        """Take the first roll from someone who was asked. Returns whether it counted."""
+        state, name = self.state, player["character"]
+        if (
+            name not in state["rolls_wanted"] or name in state["rolls"]
+            or not state["asked_at"] or int(message["id"]) <= int(state["asked_at"])
+        ):
+            return False
+        state["rolls"][name] = number
+        state["rolled_at"] = sent_at(message["id"])
+        self.welcome_back(player)
+        return True
 
     def actions_in(self, messages):
         actions = {}
@@ -256,10 +353,13 @@ class Game:
             if self.is_action(message) and message["id"] not in self.state["ticked"]:
                 self.state["ticked"].append(message["id"])
                 self.save()
-                try:
-                    self.discord.react(self.channel, message["id"], TICK)
-                except DiscordError:
-                    pass  # the tick is only a nicety
+                self.tick_message(message)
+
+    def tick_message(self, message):
+        try:
+            self.discord.react(self.channel, message["id"], TICK)
+        except DiscordError:
+            pass  # the tick is only a nicety
 
     def notice(self, message):
         """Deal with a message once. Returns True if it asks to move on now."""
@@ -273,7 +373,15 @@ class Game:
         player = self.state["players"].get(user)
         if text.startswith("!"):
             word, _, rest = text[1:].partition(" ")
+            if word.lower() == "roll" and player:
+                self.roll(player, message)
+                return False
             return self.command(word.lower(), rest, user, player)
+        number = self.website_roll(message)
+        if number:
+            if self.count_roll(player, number, message):
+                self.tick_message(message)
+            return False
         if not player:
             if text and not text.startswith("(") and user not in self.state["greeted"]:
                 self.state["greeted"].append(user)
@@ -284,6 +392,13 @@ class Game:
         elif self.state["started"] and self.is_action(message):
             self.welcome_back(player)
         return False
+
+    def roll(self, player, message):
+        number = random.randint(1, 20)
+        counted = self.count_roll(player, number, message)
+        cheer = {20: " Extraordinary!", 1: " Oh no."}.get(number, "")
+        fun = "" if counted else " Just for fun."
+        self.say(f"{TICK} {player['character'].split()[0]} rolled **{number}**.{cheer}{fun}")
 
     def welcome_back(self, player):
         player["away"] = False
@@ -317,7 +432,7 @@ class Game:
         elif word == "status":
             self.say(self.status())
         elif not player:
-            if word in ("start", "go", "skip", "away", "around", "wait"):
+            if word in ("start", "go", "roll", "skip", "away", "around", "wait"):
                 self.say(self.free_characters())
         elif word == "start":
             if state["started"]:
@@ -368,7 +483,7 @@ class Game:
         self.say(f"You are **{name}**.{extra}{begin}")
 
     def seat(self, user, name):
-        around = name.split()[0].casefold() in [n.casefold() for n in self.config["play_around"]]
+        around = name.split()[0].casefold() in [n.casefold() for n in self.campaign["play_around"]]
         self.state["players"][user] = {
             "character": name, "mode": "around" if around else "wait", "away": False, "missed": 0,
         }
@@ -386,13 +501,15 @@ class Game:
         if not self.state["started"]:
             joined = ", ".join(self.played()) or "nobody yet"
             return f"The story hasn't started. Joined: {joined}. {self.free_characters()}"
-        actions = self.actions_in(self.messages_after(self.state["round_start"]))
+        actions = self.turns_in(self.messages_after(self.state["round_start"]))
         waiting = self.waiting_on(actions)
         closes = datetime.fromtimestamp(self.state["deadline"])
         hour = closes.strftime("%I:%M %p").lstrip("0")
+        dice = [name for name in self.state["rolls_wanted"] if name not in self.state["rolls"]]
         return (
             f"**Acted:** {', '.join(actions) or 'nobody yet'}\n"
             f"**Still open for:** {', '.join(waiting) or 'anyone who wants to add something'}\n"
+            + (f"**Still to roll:** {', '.join(dice)}\n" if dice else "") +
             f"The round closes by {closes.strftime('%A')} at {hour}."
         )
 
@@ -410,11 +527,14 @@ class Game:
         if go:
             state["go"] = True
             self.save()
-        last = max(sent_at(m["id"]) for m in messages if self.is_action(m))
-        settled = now - last >= self.config["settle_seconds"]
+        last = max([sent_at(m["id"]) for m in messages if self.is_action(m)] + [state["rolled_at"]])
+        pause = self.config["settle_seconds"]
+        if not all(actions.values()):
+            pause = max(pause, ONLY_ROLLED_SECONDS)
+        settled = now - last >= pause
         everyone = settled and not self.waiting_on(actions)
         if (everyone or state["go"] or now >= state["deadline"]) and self.may_call():
-            self.play(actions, messages[-1]["id"])
+            self.play(actions, messages[-1]["id"] if messages else state["cursor"])
 
     def may_call(self):
         """Whether Claude may be asked now: not during a retry pause or over the daily limit."""
@@ -454,6 +574,10 @@ class Game:
         if opening:
             absent = [name for name in self.characters if name not in self.played()]
         self.log("Writing the opening." if opening else f"Round {state['round']} closed. Writing the next scene.")
+        # Anyone who was asked and hasn't rolled by now has it done for them.
+        for name in state["rolls_wanted"]:
+            if name not in state["rolls"] and name not in state["rolled_for"]:
+                state["rolled_for"][name] = random.randint(1, 20)
         result = self.call(self.scene_prompt(actions, absent, opening), claude_dm.SCENE_SCHEMA)
         if result is None:
             return
@@ -482,6 +606,21 @@ class Game:
             state["next_fact"] += 1
         state["recap"] = result["recap"]
         state["secret"] = scramble(result["secret_notes"])
+        if opening:
+            state["begun"] = datetime.fromtimestamp(self.now()).strftime("%Y-%m-%d-%H%M")
+        self.note_for_website(result)
+        today = datetime.fromtimestamp(self.now()).strftime("%Y-%m-%d")
+        state["record"] += [
+            {"kind": item["kind"], "text": item["text"].strip(), "chapter": state["chapter"], "date": today}
+            for item in result["record"] if item["kind"] in record.KINDS and item["text"].strip()
+        ]
+        state["chapter_rounds"] += not opening
+        if opening:
+            state["from_notes"] = bool(self.notes)
+        elif state["from_notes"] and result["chapter"] == state["chapter"] + 1:
+            # One step at a time, and never past the last chapter there is.
+            if f"chapter-{result['chapter']}.md" in self.notes:
+                state.update(chapter=result["chapter"], chapter_rounds=0)
         written = "\n".join(f"{name}: {' / '.join(texts)}" for name, texts in actions.items())
         state["scenes"] = (state["scenes"] + [{"actions": written, "scene": result["scene"]}])[-RECENT_SCENES:]
 
@@ -494,14 +633,97 @@ class Game:
             started=True, round=state["round"] + 1, round_start=last_message,
             deadline=deadline, skips=[], ticked=[], go=False, start_wanted=False,
         )
+        if state["rolled_for"]:
+            self.queue("\n".join(f"{TICK} The die rolled **{number}** for {name.split()[0]}."
+                                 for name, number in state["rolled_for"].items()))
         self.queue(result["scene"])
-        if result["picture_request"].strip():
-            self.queue("**Picture request** for whoever is free to paste it into ChatGPT:\n>>> "
-                       + result["picture_request"].strip())
+        self.ask_for_rolls(result["roll_for"])
+        self.queue_art(result["pictures"])
         self.save()
         self.keep_copy()
         self.flush()
         self.log(f"Round {state['round']} is open.")
+
+    def ask_for_rolls(self, wanted):
+        self.state.update(rolls_wanted={}, rolls={}, rolled_for={}, asked_at="", rolled_at=0)
+        for item in wanted[:2]:
+            name = self.match(item["character"])
+            if name in self.played():
+                self.state["rolls_wanted"][name] = " ".join(item["reason"].split())[:120]
+        if self.state["rolls_wanted"]:
+            lines = [f"{TICK} **{name.split()[0]}**, roll {reason}".rstrip(" .") + "."
+                     for name, reason in self.state["rolls_wanted"].items()]
+            self.queue("\n".join(lines) + "\nType `!roll`, or use the button on the website.")
+            self.state["outbox"][-1]["asks"] = True
+
+    def queue_art(self, pictures):
+        channel = self.config.get("art_channel_id")
+        if not channel:
+            return
+        ours = {slug(name) for name in self.characters} | {slug(name.split()[0]) for name in self.characters}
+        done = {slug(name) for name in self.state["pictured"] + self.campaign["art"]["already_drawn"]} | ours
+        new = []
+        for picture in pictures:
+            name = picture["name"].strip()[:40]
+            if picture["kind"] in art.KINDS and picture["looks"].strip() and slug(name) and slug(name) not in done:
+                done.add(slug(name))
+                new.append((picture["kind"], name, picture["looks"]))
+        for kind, name, looks in new[:PICTURES_PER_ROUND]:
+            self.state["pictured"].append(name)
+            self.state["outbox"].append(
+                {"text": art.prompt(kind, name, looks, self.campaign["art"]), "nonce": secrets.token_hex(8), "channel": channel})
+
+    # The website
+
+    def first_names(self, text):
+        """The website is public, so characters go by first name there."""
+        for name in self.characters:
+            first, _, surname = name.partition(" ")
+            if surname:
+                text = text.replace(name, first).replace(surname, first)
+        return text.strip()
+
+    def note_for_website(self, result):
+        """Keep what a scene adds to the public story. Called before the chapter moves on."""
+        state = self.state
+        text = self.first_names(result["chapter_story"])[:3000]
+        if text:
+            entry = {"chapter": state["chapter"], "title": self.first_names(result["chapter_title"])[:80], "text": text}
+            state["story"] = [e for e in state["story"] if e["chapter"] != state["chapter"]] + [entry]
+        been = {place["name"].casefold() for place in state["places"]}
+        for place in result["places_found"]:
+            name = self.first_names(place["name"])[:60]
+            if name and name.casefold() not in been:
+                been.add(name.casefold())
+                about = self.first_names(place["about"])[:400]
+                state["places"].append({"name": name, "about": about, "lat": place["lat"], "lon": place["lon"]})
+
+    def publish(self):
+        """Send anything new to GitHub. A problem here never holds up the game."""
+        state = self.state
+        if self.site and state["story"]:
+            self.publish_one("website", json.dumps([state["story"], state["places"]]),
+                             lambda _: website.publish(self.site, state["story"], state["places"]))
+        if self.archive and state["begun"]:
+            where = record.path(self.campaign["id"], state["begun"])
+            self.publish_one("record", record.render(self.campaign["name"], state, unscramble(state["secret"])),
+                             lambda text: self.archive.save(where, text, "Update the record"))
+
+    def publish_one(self, what, content, send):
+        mark = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        if mark == self.state["published"].get(what) or self.now() < self.publish_after.get(what, 0):
+            return
+        try:
+            send(content)
+        except GitHubError as error:
+            refused = error.status in (401, 403, 404)
+            self.publish_after[what] = self.now() + (6 * 3600 if refused else 1800)
+            advice = " The GitHub key may have expired. Run Setup.bat to make a new one." if refused else ""
+            self.log(f"The {what} wasn't updated: {error}.{advice} The game carries on.")
+            return
+        self.state["published"][what] = mark
+        self.save()
+        self.log(f"The {what} is up to date.")
 
     def answer_questions(self):
         asked = self.state["questions"]
@@ -516,12 +738,15 @@ class Game:
 
     # What Claude is told
 
-    def secret_files(self):
-        folder = Path(self.config["secrets_folder"] or self.data / "secrets")
-        if not folder.is_dir():
+    def uses_notes(self):
+        """A story that began without notes carries on without them."""
+        return bool(self.notes) and (self.state["from_notes"] or not self.state["started"])
+
+    def chapter_notes(self):
+        if not self.uses_notes():
             return ""
-        files = [p for p in sorted(folder.rglob("*.md")) if ".git" not in p.parts]
-        return "\n\n".join(p.read_text(encoding="utf-8-sig", errors="replace") for p in files)
+        chapter = self.state["chapter"]
+        return f"{self.notes['always.md']}\n\n# Current chapter: {chapter}\n\n{self.notes[f'chapter-{chapter}.md']}"
 
     def context(self):
         state = self.state
@@ -535,13 +760,15 @@ class Game:
             for s in state["scenes"]
         )
         sections = [
-            ("The world", self.world),
+            ("How to run this campaign", self.campaign["guidance"]),
+            ("The world everyone knows", self.campaign["world"]),
             ("Character profiles", "\n\n".join(self.characters.values())),
-            ("Your private campaign notes. Never reveal them", self.secret_files()),
+            ("Your private campaign notes. Never reveal them", self.chapter_notes()),
             ("Your secret_notes from last time", unscramble(state["secret"])),
             ("Saved facts", facts),
             ("The party now", party),
             ("What absent characters have been doing", background),
+            ("Pictures already asked for", ", ".join(state["pictured"])),
             ("The story so far", state["recap"]),
             ("Recent scenes, oldest first", scenes),
         ]
@@ -551,20 +778,34 @@ class Game:
         away = f"Absent characters, who each need a background event: {', '.join(absent) or 'none'}."
         if opening:
             playing = ", ".join(self.played())
-            task = (
-                "# Open the story\n\n"
+            plan = (
+                "Open the current chapter from your private campaign notes. Then"
+                if self.uses_notes() else
                 "First settle the hidden truth of a short chapter of about seven rounds in secret_notes: what is "
-                "really going on, two or three ways it could end, and a surprise. Then write an opening scene "
+                "really going on, two or three ways it could end, and a surprise. Then"
+            )
+            task = (
+                f"# Open the story\n\n{plan} write an opening scene "
                 "that brings the party together, gives each player something to respond to, and hints at a mystery.\n\n"
                 f"Characters with players: {playing}.\n{away}"
             )
         else:
+            rolls = {**self.state["rolled_for"], **self.state["rolls"]}
+            reasons = self.state["rolls_wanted"]
             acted = [
-                {"character": name, "roll": random.randint(1, 20), "player_typed": texts}
+                {"character": name, "roll": rolls.get(name) or random.randint(1, 20),
+                 "roll_was_asked_for": reasons.get(name, ""), "player_typed": texts}
                 for name, texts in actions.items()
             ]
+            missed = [
+                {"character": name, "roll": rolls[name], "roll_was_asked_for": reason}
+                for name, reason in reasons.items() if name not in actions
+            ]
+            if missed:
+                away += "\n\nRolls made for absent characters:\n" + json.dumps(missed, ensure_ascii=False, indent=1)
             task = (
-                "# Write the next scene\n\nWhat the players did this round:\n"
+                f"# Write the next scene\n\nThis is round {self.state['chapter_rounds'] + 1} of the chapter.\n\n"
+                "What the players did this round:\n"
                 f"{json.dumps(acted, ensure_ascii=False, indent=1)}\n\n{away}"
             )
         return self.context() + "\n\n" + task

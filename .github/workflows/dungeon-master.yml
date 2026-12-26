@@ -2,6 +2,7 @@ name: Dungeon master
 on:
   push:
     branches: [main]
+    paths: ["dungeon-master/**", "characters/**", ".github/workflows/dungeon-master.yml"]
   pull_request:
     paths: ["dungeon-master/**", "characters/**", ".github/workflows/dungeon-master.yml"]
 permissions:

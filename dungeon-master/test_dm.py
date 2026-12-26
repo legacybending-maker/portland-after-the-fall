@@ -1,9 +1,11 @@
 """Run with: python -m unittest   (needs no Discord, Claude or internet)"""
 
+import base64
 import json
 import os
 import subprocess
 import sys
+import random
 import tempfile
 import threading
 import unittest
@@ -12,22 +14,26 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
 
+import art
 import claude_dm
 import dm
 from claude_dm import ClaudeError
 from discord_api import Discord, DiscordError, split_text
-from game import Game, load_characters, next_cutoff
+from github import GitHubError, Repository
+from website import PROGRESS, WORLD, publish
+from game import Game, NotesError, load_characters, load_notes, next_cutoff, scramble
 
 NOON = datetime(2026, 12, 26, 12, 0).timestamp()
 PARTY = {name: f"# {name}" for name in ("Jeff Ironwood-Hunt", "Erika", "William", "Quinlan", "Maegen")}
+CAMPAIGN, _ = dm.load_campaign(dm.DEFAULTS)
 JEFF, MAEGEN = "Jeff Ironwood-Hunt", "Maegen"
 
 
 def scene(**changes):
     result = {
         "scene": "The river hums.", "recap": "It began.", "background": [], "party": [],
-        "facts_add": [], "facts_retire": [], "secret_notes": "TWIST", "big_moment": False,
-        "picture_request": "",
+        "facts_add": [], "facts_retire": [], "secret_notes": "TWIST", "big_moment": False, "chapter": 0,
+        "pictures": [], "record": [], "roll_for": [], "chapter_title": "", "chapter_story": "", "places_found": [],
     }
     result.update(changes)
     return result
@@ -36,6 +42,7 @@ def scene(**changes):
 class FakeDiscord:
     def __init__(self, table):
         self.table, self.messages, self.posts, self.ticks, self.fail = table, [], [], [], False
+        self.elsewhere, self.closed = [], []
 
     def latest_message_id(self, channel):
         return self.messages[-1]["id"] if self.messages else "0"
@@ -46,8 +53,13 @@ class FakeDiscord:
     def post(self, channel, text, nonce=None):
         if self.fail:
             raise DiscordError("down", 503)
+        if channel in self.closed:
+            raise DiscordError("gone", 404)
+        if channel != "1":
+            self.elsewhere.append((channel, text))
+            return
         self.posts.append(text)
-        self.table.add("bot", text, bot=True)
+        return self.table.add("bot", text, bot=True)
 
     def react(self, channel, message_id, emoji):
         self.ticks.append(message_id)
@@ -64,10 +76,11 @@ class Table(unittest.TestCase):
         self.discord = FakeDiscord(self)
         self.prompts, self.replies, self.logs = [], [], []
         self.config = dict(dm.DEFAULTS, channel_id="1")
+        self.notes, self.site, self.archive = {}, None, None
         self.game = self.new_game()
 
     def new_game(self):
-        return Game(self.discord, self.config, self.data, PARTY, "Portland", ask=self.ask,
+        return Game(self.discord, self.config, self.data, PARTY, CAMPAIGN, self.notes, self.site, self.archive, ask=self.ask,
                     now=lambda: self.clock, log=self.logs.append)
 
     def ask(self, prompt, schema, folder, model):
@@ -231,7 +244,7 @@ class Rounds(Table):
         self.assertEqual(list(self.game.state["players"]), ["jeff"])
 
 
-class Website(Table):
+class WebsiteTurns(Table):
     def test_counts_as_the_players_turn(self):
         self.begin()
         self.game.played()["Erika"].update(missed=2, away=True)
@@ -282,6 +295,351 @@ class Website(Table):
         self.assertEqual(list(self.game.state["players"]), ["jeff"])
         self.assertFalse(self.game.played()[JEFF]["away"])
         self.assertEqual((self.prompts, self.discord.posts), ([], []))
+
+
+class Campaign(Table):
+    def setUp(self):
+        super().setUp()
+        self.notes = {"always.md": "ALWAYS", "README.md": "RULES",
+                      **{f"chapter-{n}.md": f"PLOT{n}" for n in range(3)}}
+        self.game = self.new_game()
+
+    def play_round(self, chapter):
+        self.replies = [scene(chapter=chapter)]
+        self.says("jeff", "I knock")
+        self.says("jeff", "!go")
+        return self.game.state["chapter"]
+
+    def sent(self):
+        return [word for word in ("ALWAYS", "RULES", "PLOT0", "PLOT1", "PLOT2") if word in self.prompts[-1]]
+
+    def test_opens_from_the_notes(self):
+        self.game.tick()
+        self.says("jeff", "!play jeff")
+        self.replies = [scene(chapter=1)]
+        self.says("jeff", "!start")
+        self.assertEqual(self.sent(), ["ALWAYS", "PLOT0"])
+        self.assertIn("Open the current chapter", self.prompts[-1])
+        self.assertNotIn("First settle the hidden truth", self.prompts[-1])
+        self.assertEqual(self.game.state["chapter"], 0, "an opening can't end its own chapter")
+
+    def test_chapters_move_one_at_a_time(self):
+        self.begin()
+        self.assertEqual([self.play_round(n) for n in (0, 2, -1, 1)], [0, 0, 0, 1])
+        self.assertEqual(self.sent(), ["ALWAYS", "PLOT0"])
+        self.assertIn("This is round 4 of the chapter.", self.prompts[-1])
+        self.assertEqual([self.play_round(n) for n in (0, 1, 2)], [1, 1, 2])
+        self.assertIn("This is round 3 of the chapter.", self.prompts[-1])
+        self.assertEqual(self.sent(), ["ALWAYS", "PLOT1"])
+        self.game = self.new_game()
+        self.assertEqual([self.play_round(n) for n in (3, 2)], [2, 2])
+        self.assertEqual(self.sent(), ["ALWAYS", "PLOT2"])
+
+    def test_nothing_from_the_notes_is_saved_or_logged(self):
+        self.begin()
+        self.play_round(1)
+        saved = "".join(p.read_text(encoding="utf-8") for p in self.data.rglob("*.json"))
+        for place in (saved, "".join(self.logs), "".join(self.discord.posts)):
+            self.assertNotIn("PLOT", place)
+
+    def test_a_story_keeps_the_way_it_began(self):
+        notes, self.notes = self.notes, {}
+        self.game = self.new_game()
+        self.begin()
+        self.notes = notes
+        self.game = self.new_game()
+        self.play_round(1)
+        self.assertEqual(self.sent(), [])
+        self.assertEqual(self.game.state["chapter"], 0)
+
+    def test_a_campaign_does_not_run_without_its_notes(self):
+        self.begin()
+        self.notes = {}
+        with self.assertRaises(NotesError):
+            self.new_game()
+
+    def test_loading(self):
+        packed = self.data / "campaign.dat"
+        self.assertEqual(load_notes("", packed), {})
+        packed.write_text(scramble(json.dumps(self.notes)) + "\n", encoding="utf-8")
+        self.assertEqual(load_notes("", packed), self.notes)
+        folder = self.data / "notes"
+        folder.mkdir()
+        for name in ("always.md", "chapter-0.md"):
+            (folder / name).write_text("Guivnŭ", encoding="utf-8")
+        self.assertEqual(set(load_notes(str(folder), packed)), {"always.md", "chapter-0.md"})
+        (folder / "always.md").unlink()
+        for args in ((str(folder),), (str(self.data / "nowhere"),)):
+            with self.assertRaises(NotesError):
+                load_notes(*args)
+        for bad in ("not scrambled!", scramble("[]"), scramble("{}"), "QUJD"):
+            packed.write_text(bad, encoding="utf-8")
+            with self.assertRaises(NotesError):
+                load_notes("", packed)
+
+    def test_the_supplied_file_is_kept_for_later_downloads(self):
+        here, data = self.data / "program", self.data / "saved"
+        here.mkdir()
+        data.mkdir()
+        (here / "campaign.dat").write_text(scramble(json.dumps(self.notes)), encoding="utf-8")
+        with mock.patch.object(dm, "HERE", here), mock.patch.object(dm, "DATA", data):
+            self.assertEqual(dm.campaign_notes(self.config), self.notes)
+            (here / "campaign.dat").unlink()
+            self.assertEqual(dm.campaign_notes(self.config), self.notes)
+
+
+class FakeRepository:
+    """Holds files in memory. The website's world.json is always there."""
+
+    def __init__(self):
+        world = {"bounds": {"north": 46, "south": 45, "west": -123, "east": -122},
+                 "places": [{"id": "st-johns", "name": "St. Johns"}]}
+        self.files, self.saves, self.error, self.tries = {WORLD: json.dumps(world)}, [], None, 0
+
+    def read(self, path):
+        self.tries += 1
+        if self.error:
+            raise self.error
+        return "v1", self.files[path]
+
+    def save(self, path, text, message, always=False):
+        if self.error:
+            raise self.error
+        self.files[path] = text
+        self.saves.append((path, message))
+
+
+class Site(Table):
+    def setUp(self):
+        super().setUp()
+        self.site, self.archive = FakeRepository(), FakeRepository()
+        self.notes = {"always.md": "ALWAYS", "chapter-0.md": "PLOT0", "chapter-1.md": "PLOT1"}
+        self.game = self.new_game()
+
+    def play_round(self, **changes):
+        self.replies = [scene(**changes)]
+        self.says("jeff", "I knock")
+        self.says("jeff", "!go")
+
+    def test_follows_the_story(self):
+        self.begin()
+        self.assertEqual(self.site.tries, 0)
+        albina = {"name": "Albina", "about": "Jeff Ironwood-Hunt mended it.", "lat": 45.5, "lon": -122.6}
+        self.play_round(chapter_title="The bell", chapter_story="Jeff Ironwood-Hunt knocked.", places_found=[albina])
+        self.play_round(chapter_title="The bell", chapter_story="They got in.", chapter=1,
+                        places_found=[dict(albina, name="albina")])
+        self.later(1)
+        self.play_round(chapter_title="Upriver", chapter_story="They sailed.")
+        self.assertEqual(len(self.site.saves), 3, "only when something changed")
+        shown = json.loads(self.site.files[PROGRESS])
+        self.assertEqual(shown["story"], [{"title": "The bell", "text": "They got in."},
+                                          {"title": "Upriver", "text": "They sailed."}])
+        self.assertEqual([(p["name"], p["about"]) for p in shown["places"]], [("Albina", "Jeff mended it.")])
+
+    def test_record_is_private_and_lasting(self):
+        self.begin()
+        self.play_round(chapter_title="The bell", chapter_story="They got in.", secret_notes="The ferryman did it",
+                        record=[{"kind": "choice", "text": "Spared the ferryman."}], chapter=1)
+        self.play_round(chapter_title="Upriver", chapter_story="They sailed.", secret_notes="The ferryman did it",
+                        record=[{"kind": "thread", "text": "Who rang the bell?"}])
+        path = "records/portland-after-the-fall-2026-12-26-1200.md"
+        text = self.archive.files[path]
+        for part in ("They got in.", "They sailed.", "Spared the ferryman. (chapter 0, 2026-12-26)",
+                     "Who rang the bell? (chapter 1", "The ferryman did it"):
+            self.assertIn(part, text)
+        self.assertNotIn("I knock", text, "no Discord messages")
+        self.assertNotIn("ferryman", self.site.files[PROGRESS] + "".join(self.logs))
+        self.assertEqual({p for p, _ in self.archive.saves}, {path})
+
+    def test_trouble_never_holds_up_the_game(self):
+        self.begin()
+        self.site.error = GitHubError("GitHub answered 401", 401)
+        self.play_round(scene="Onward.", chapter_story="They got in.")
+        self.assertEqual(self.discord.posts[-1], "Onward.")
+        self.later(5)
+        self.assertEqual(self.site.tries, 1)
+        self.assertEqual(len(self.archive.saves), 2, "one failing doesn't stop the other")
+        self.site.error = None
+        self.game = self.new_game()
+        self.later(1)
+        self.assertEqual(len(self.site.saves), 1, "caught up after a restart")
+
+    def test_setup_step(self):
+        config = dict(self.config)
+        failures = [GitHubError("GitHub answered 403", 403), None, None]
+        with mock.patch.object(dm, "DATA", self.data), mock.patch.object(dm.webbrowser, "open") as page, \
+                mock.patch("builtins.input", return_value=""), mock.patch("builtins.print"), \
+                mock.patch.object(dm.getpass, "getpass", side_effect=["wrong", "right"]), \
+                mock.patch.object(Repository, "save", side_effect=failures), \
+                mock.patch.object(Repository, "read", return_value=("v", FakeRepository().files[WORLD])):
+            dm.setup_github(config, CAMPAIGN)
+        self.assertEqual(config["github_key"], "right")
+        self.assertIn("contents=write", page.call_args[0][0])
+        with mock.patch("builtins.input", return_value="n"), mock.patch("builtins.print"):
+            dm.setup_github(config, CAMPAIGN)
+        self.assertEqual(config["github_key"], "")
+
+    def test_writes_one_file(self):
+        world = {"bounds": {"north": 46, "south": 45, "west": -123, "east": -122},
+                 "places": [{"id": "st-johns", "name": "St. Johns"}]}
+        files, writes = {WORLD: json.dumps(world)}, []
+
+        class Handler(BaseHTTPRequestHandler):
+            def reply(self, status, body):
+                self.send_response(status)
+                self.end_headers()
+                self.wfile.write(json.dumps(body).encode())
+
+            def do_GET(self):
+                path = self.path.split("/contents/")[1].split("?")[0]
+                if path not in files:
+                    return self.reply(404, {})
+                content = base64.encodebytes(files[path].encode()).decode()
+                self.reply(200, {"sha": f"v{len(writes)}", "content": content})
+
+            def do_PUT(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                writes.append((self.path, body.get("sha")))
+                files[PROGRESS] = base64.b64decode(body["content"]).decode()
+                self.reply(200, {})
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        site = Repository("key", "o/r", api=f"http://127.0.0.1:{server.server_port}")
+        places = [{"name": n, "about": "Guivnŭ", "lat": lat, "lon": -122.5}
+                  for n, lat in (("St Johns", 45.5), ("The Bell Tower", 45.5), ("The Moon", 90))]
+        story = [{"chapter": 0, "title": "One", "text": "Two"}]
+        publish(site, story, places)
+        publish(site, story, places)
+        publish(site, [], [], always=True)
+        self.assertEqual(writes, [(f"/repos/o/r/contents/{PROGRESS}", None), (f"/repos/o/r/contents/{PROGRESS}", "v1")])
+        publish(site, story, places)
+        self.assertEqual(json.loads(files[PROGRESS]), {
+            "story": [{"title": "One", "text": "Two"}], "visited": ["st-johns"],
+            "places": [{"id": "the-bell-tower", "name": "The Bell Tower", "about": "Guivnŭ", "lat": 45.5, "lon": -122.5}]})
+        self.assertEqual(len(writes), 3)
+
+
+class Dice(Table):
+    def ask_erika(self):
+        self.begin()
+        self.replies = [scene(roll_for=[{"character": "Erika", "reason": "to keep the raft steady."},
+                                        {"character": "Nobody", "reason": "x"}])]
+        self.says("jeff", "I cast off")
+        self.says("jeff", "!go")
+
+    def turn(self, name):
+        text = self.prompts[-1].split("What the players did this round:\n")[1].split("\n\nAbsent")[0]
+        return next((t for t in json.loads(text) if t["character"] == name), None)
+
+    def test_first_roll_after_the_request_counts(self):
+        with mock.patch.object(random, "randint", side_effect=[3, 17, 5, 9, 11]):
+            self.begin()
+            self.says("erika", "!roll")
+            self.assertIn("rolled **3**. Just for fun", self.discord.posts[-1])
+            self.replies = [scene(roll_for=[{"character": "Erika", "reason": "to keep the raft steady"}])]
+            self.says("erika", "I push off")
+            self.game.state["rolls_wanted"] = {}
+            self.says("erika", "!go")  # uses 17 quietly
+            self.assertEqual(self.turn("Erika")["roll_was_asked_for"], "")
+            self.assertIn("**Erika**, roll to keep the raft steady.", self.discord.posts[-1])
+            self.says("erika", "!roll")
+            self.assertIn("rolled **5**.", self.discord.posts[-1])
+            self.website("Erika", "\N{GAME DIE} rolled **20** on a d20")
+            self.says("erika", "!roll")
+            self.assertIn("Just for fun", self.discord.posts[-1])
+            self.says("jeff", "!go")
+        self.assertEqual(self.turn("Erika"),
+                         {"character": "Erika", "roll": 5, "roll_was_asked_for": "to keep the raft steady", "player_typed": []})
+        self.assertEqual(self.game.state["rolls"], {})
+
+    def test_website_roll(self):
+        self.ask_erika()
+        self.says("jeff", "\N{GAME DIE} rolled **20** on a d20")
+        self.website("Erika", "\N{GAME DIE} rolled **99** on a d20")
+        self.assertEqual(self.game.state["rolls"], {})
+        message = self.website("Erika", "\N{GAME DIE} rolled **16** on a d20")
+        self.assertEqual(self.game.state["rolls"], {"Erika": 16})
+        self.assertIn(message["id"], self.discord.ticks)
+        self.website("William", "\N{GAME DIE} rolled **20** on a d20")
+        self.assertEqual(self.game.state["rolls"], {"Erika": 16})
+        self.assertNotIn("William", self.game.turns_in(self.discord.messages))
+
+    def test_nobody_waits_for_a_roll(self):
+        self.ask_erika()
+        self.says("jeff", "I hold the rope")
+        self.replies = [ClaudeError("busy"), scene()]
+        self.says("jeff", "!go")
+        first = self.game.state["rolled_for"]["Erika"]
+        self.later(6)
+        self.assertIn(f"rolled **{first}** for Erika", self.discord.posts[-2])
+        self.assertIn("Rolls made for absent characters", self.prompts[-1])
+        self.assertEqual(self.game.state["rolled_for"], {})
+
+    def test_a_roll_alone_leaves_time_for_words(self):
+        self.ask_erika()
+        rounds = len(self.prompts)
+        for user in ("jeff", "william", "quinlan"):
+            self.says(user, "I hold on")
+        self.says("erika", "!roll")
+        self.later(5)
+        self.assertEqual(len(self.prompts), rounds)
+        self.later(6)
+        self.assertEqual(len(self.prompts), rounds + 1)
+
+    def test_roll_sent_before_the_request_is_only_for_fun(self):
+        self.begin()
+        self.says("jeff", "I leave")
+        def slow(*args):
+            self.add("jeff", "!roll")
+            return scene(roll_for=[{"character": JEFF, "reason": "to land well"}])
+        self.game.ask = slow
+        self.says("jeff", "!go")
+        self.later(1)
+        self.assertEqual(self.game.state["rolls"], {})
+        self.says("jeff", "!roll")
+        self.assertIn(JEFF, self.game.state["rolls"])
+
+
+class Pictures(Table):
+    def play_round(self, *pictures):
+        self.replies = [scene(pictures=[dict(zip(("kind", "name", "looks"), p)) for p in pictures])]
+        self.says("jeff", "I knock")
+        self.says("jeff", "!go")
+
+    def test_prompts_go_to_their_own_channel_once(self):
+        self.config["art_channel_id"] = "2"
+        self.begin()
+        mara = ("character", "Mara Finch", "A tall ferrywoman in a ```patched``` coat.")
+        self.play_round(mara, ("character", "Quinlan", "Horns."), ("place", "St. Johns", "A bridge."),
+                        ("place", "The Bell Tower", "Ivy and brass."), ("scene", "Third", "Too many."))
+        self.assertEqual([c for c, _ in self.discord.elsewhere], ["2", "2"])
+        first, second = (text for _, text in self.discord.elsewhere)
+        self.assertIn("character-mara-finch.png", first)
+        self.assertEqual(first.count("```"), 2)
+        self.assertIn("place-the-bell-tower.png", second)
+        self.assertIn("transparent background", second)
+        self.assertEqual(self.discord.posts, ["The river hums."])
+        self.play_round(mara)
+        self.assertEqual(len(self.discord.elsewhere), 2)
+        self.assertIn("Mara Finch, The Bell Tower", self.prompts[-1])
+
+    def test_a_lost_channel_does_not_stop_the_story(self):
+        self.config["art_channel_id"] = "2"
+        self.begin()
+        self.discord.closed = ["2"]
+        self.play_round(("character", "Mara", "Tall."))
+        self.play_round()
+        self.assertEqual(self.discord.posts, ["The river hums."] * 2)
+
+    def test_prompts_fit_in_one_message(self):
+        for kind in art.KINDS:
+            self.assertLess(len(art.prompt(kind, "N" * 40, "long words " * 200, CAMPAIGN["art"])), 2000)
 
 
 class Trouble(Table):

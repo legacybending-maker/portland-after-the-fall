@@ -1,0 +1,15 @@
+{
+  "name": "Portland After the Fall",
+  "characters": "../../../characters",
+  "play_around": ["Maegen"],
+  "channels": { "story": "story", "table_talk": "table-talk", "art": "art-prompts" },
+  "website_repository": "legacybending-maker/portland-after-the-fall",
+  "record_repository": "legacybending-maker/portland-after-the-fall-secrets",
+  "art": {
+    "setting": "an overgrown, post-collapse Portland, Oregon",
+    "style": "detailed ink lines, warm painterly color, mossy greens, autumn leaves and glowing lanterns",
+    "party_picture": "the picture of the party walking by the bridge",
+    "map_picture": "the St. Johns map picture",
+    "already_drawn": ["St. Johns", "Kaiser shipyards", "Forest Park", "Swan Island", "Industrial waterfront", "Albina", "Willamette River"]
+  }
+}
