@@ -4,28 +4,37 @@ import base64
 import json
 import os
 import random
+import re
 import secrets
 import time
 import zlib
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import art
 import claude_dm
 from claude_dm import ClaudeError
 from discord_api import DiscordError, sent_at, split_text
-from website import WebsiteError
+from website import WebsiteError, slug
 
 TICK = "\N{GAME DIE}"
+# What the website's dice button posts. Trusted only from a webhook, since anyone can type it.
+WEBSITE_ROLL = re.compile(TICK + r" rolled \*\*(\d{1,2})\*\* on a d20")
 ORDINARY_MESSAGE_TYPES = (0, 19)  # a new message, or a reply
 MISSES_BEFORE_NOT_WAITING = 2
+ONLY_ROLLED_SECONDS = 600  # time to add words after a roll
 RECENT_SCENES = 6
 WEBSITE = "web:"  # starts the player key of someone who has only used the website
 RETRY_MINUTES = (5, 15, 30, 60)
 SAVES_KEPT = 30
+PICTURES_PER_ROUND = 2
 
 HELP = """**How to play**
 Say what your character does, in plain words. That's it. You can add to it or edit it until the round closes.
 Start a message with `?` for a quick question that doesn't use your turn, or with `(` for table talk the dungeon master ignores.
+
+**Dice**
+If the dungeon master asks you to roll, type `!roll` or use the button on the website. If you don't, it's rolled for you. You can add what your character does, but the roll alone counts as your turn.
 
 **Joining and skipping**
 `!play Name` takes a character
@@ -51,6 +60,11 @@ def new_state():
         "players": {},  # Discord user id, or "web:" and a name -> character, mode, away, missed
         "skips": [],
         "ticked": [],
+        "rolls_wanted": {},  # character -> why the dungeon master asked them to roll
+        "rolls": {},  # character -> the one roll that counts this round
+        "asked_at": "",  # the message that asked; only later rolls count
+        "rolled_at": 0,
+        "rolled_for": {},  # character -> the program's roll, when they didn't make theirs
         "greeted": [],
         "questions": [],
         "outbox": [],
@@ -62,6 +76,7 @@ def new_state():
         "scenes": [],
         "story": [],  # for the website: one entry per chapter
         "places": [],  # for the website: where the party has been
+        "pictured": [],  # names of what an art prompt has been posted for
         "site_shows": "",  # what the website was last given
         "secret": "",
         "failures": 0,
@@ -203,7 +218,15 @@ class Game:
     def flush(self):
         while self.state["outbox"]:
             item = self.state["outbox"][0]
-            self.discord.post(self.channel, item["text"], item["nonce"])
+            try:
+                posted = self.discord.post(item.get("channel", self.channel), item["text"], item["nonce"])
+                if item.get("asks"):
+                    self.state["asked_at"] = posted["id"]
+            except DiscordError as error:
+                # A missing art channel must not hold up the story.
+                if "channel" not in item or error.status not in (403, 404):
+                    raise
+                self.log("The art prompt channel can't be used. Run Setup.bat to make it again.")
             self.state["outbox"].pop(0)
             self.save()
 
@@ -270,7 +293,7 @@ class Game:
             self.answer_questions()
         if state["started"]:
             # Read from Discord each time, so edits and deletions count until the close.
-            actions = self.actions_in(messages)
+            actions = self.turns_in(messages)
             self.tick_off(messages)
             self.maybe_close(actions, messages, go)
         elif state["start_wanted"] and self.may_call():
@@ -283,7 +306,32 @@ class Game:
             self.sender(message) in self.state["players"]
             and bool(text)
             and not text.startswith(("!", "?", "("))
+            and not self.website_roll(message)
         )
+
+    def website_roll(self, message):
+        found = message.get("webhook_id") and WEBSITE_ROLL.fullmatch(message["content"].strip())
+        return int(found[1]) if found and 1 <= int(found[1]) <= 20 else None
+
+    def turns_in(self, messages):
+        """Actions, plus anyone whose turn so far is only the roll they were asked for."""
+        turns = self.actions_in(messages)
+        for name in self.state["rolls"]:
+            turns.setdefault(name, [])
+        return turns
+
+    def count_roll(self, player, number, message):
+        """Take the first roll from someone who was asked. Returns whether it counted."""
+        state, name = self.state, player["character"]
+        if (
+            name not in state["rolls_wanted"] or name in state["rolls"]
+            or not state["asked_at"] or int(message["id"]) <= int(state["asked_at"])
+        ):
+            return False
+        state["rolls"][name] = number
+        state["rolled_at"] = sent_at(message["id"])
+        self.welcome_back(player)
+        return True
 
     def actions_in(self, messages):
         actions = {}
@@ -298,10 +346,13 @@ class Game:
             if self.is_action(message) and message["id"] not in self.state["ticked"]:
                 self.state["ticked"].append(message["id"])
                 self.save()
-                try:
-                    self.discord.react(self.channel, message["id"], TICK)
-                except DiscordError:
-                    pass  # the tick is only a nicety
+                self.tick_message(message)
+
+    def tick_message(self, message):
+        try:
+            self.discord.react(self.channel, message["id"], TICK)
+        except DiscordError:
+            pass  # the tick is only a nicety
 
     def notice(self, message):
         """Deal with a message once. Returns True if it asks to move on now."""
@@ -315,7 +366,15 @@ class Game:
         player = self.state["players"].get(user)
         if text.startswith("!"):
             word, _, rest = text[1:].partition(" ")
+            if word.lower() == "roll" and player:
+                self.roll(player, message)
+                return False
             return self.command(word.lower(), rest, user, player)
+        number = self.website_roll(message)
+        if number:
+            if self.count_roll(player, number, message):
+                self.tick_message(message)
+            return False
         if not player:
             if text and not text.startswith("(") and user not in self.state["greeted"]:
                 self.state["greeted"].append(user)
@@ -326,6 +385,13 @@ class Game:
         elif self.state["started"] and self.is_action(message):
             self.welcome_back(player)
         return False
+
+    def roll(self, player, message):
+        number = random.randint(1, 20)
+        counted = self.count_roll(player, number, message)
+        cheer = {20: " Extraordinary!", 1: " Oh no."}.get(number, "")
+        fun = "" if counted else " Just for fun."
+        self.say(f"{TICK} {player['character'].split()[0]} rolled **{number}**.{cheer}{fun}")
 
     def welcome_back(self, player):
         player["away"] = False
@@ -359,7 +425,7 @@ class Game:
         elif word == "status":
             self.say(self.status())
         elif not player:
-            if word in ("start", "go", "skip", "away", "around", "wait"):
+            if word in ("start", "go", "roll", "skip", "away", "around", "wait"):
                 self.say(self.free_characters())
         elif word == "start":
             if state["started"]:
@@ -428,13 +494,15 @@ class Game:
         if not self.state["started"]:
             joined = ", ".join(self.played()) or "nobody yet"
             return f"The story hasn't started. Joined: {joined}. {self.free_characters()}"
-        actions = self.actions_in(self.messages_after(self.state["round_start"]))
+        actions = self.turns_in(self.messages_after(self.state["round_start"]))
         waiting = self.waiting_on(actions)
         closes = datetime.fromtimestamp(self.state["deadline"])
         hour = closes.strftime("%I:%M %p").lstrip("0")
+        dice = [name for name in self.state["rolls_wanted"] if name not in self.state["rolls"]]
         return (
             f"**Acted:** {', '.join(actions) or 'nobody yet'}\n"
             f"**Still open for:** {', '.join(waiting) or 'anyone who wants to add something'}\n"
+            + (f"**Still to roll:** {', '.join(dice)}\n" if dice else "") +
             f"The round closes by {closes.strftime('%A')} at {hour}."
         )
 
@@ -452,11 +520,14 @@ class Game:
         if go:
             state["go"] = True
             self.save()
-        last = max(sent_at(m["id"]) for m in messages if self.is_action(m))
-        settled = now - last >= self.config["settle_seconds"]
+        last = max([sent_at(m["id"]) for m in messages if self.is_action(m)] + [state["rolled_at"]])
+        pause = self.config["settle_seconds"]
+        if not all(actions.values()):
+            pause = max(pause, ONLY_ROLLED_SECONDS)
+        settled = now - last >= pause
         everyone = settled and not self.waiting_on(actions)
         if (everyone or state["go"] or now >= state["deadline"]) and self.may_call():
-            self.play(actions, messages[-1]["id"])
+            self.play(actions, messages[-1]["id"] if messages else state["cursor"])
 
     def may_call(self):
         """Whether Claude may be asked now: not during a retry pause or over the daily limit."""
@@ -496,6 +567,10 @@ class Game:
         if opening:
             absent = [name for name in self.characters if name not in self.played()]
         self.log("Writing the opening." if opening else f"Round {state['round']} closed. Writing the next scene.")
+        # Anyone who was asked and hasn't rolled by now has it done for them.
+        for name in state["rolls_wanted"]:
+            if name not in state["rolls"] and name not in state["rolled_for"]:
+                state["rolled_for"][name] = random.randint(1, 20)
         result = self.call(self.scene_prompt(actions, absent, opening), claude_dm.SCENE_SCHEMA)
         if result is None:
             return
@@ -544,14 +619,45 @@ class Game:
             started=True, round=state["round"] + 1, round_start=last_message,
             deadline=deadline, skips=[], ticked=[], go=False, start_wanted=False,
         )
+        if state["rolled_for"]:
+            self.queue("\n".join(f"{TICK} The die rolled **{number}** for {name.split()[0]}."
+                                 for name, number in state["rolled_for"].items()))
         self.queue(result["scene"])
-        if result["picture_request"].strip():
-            self.queue("**Picture request** for whoever is free to paste it into ChatGPT:\n>>> "
-                       + result["picture_request"].strip())
+        self.ask_for_rolls(result["roll_for"])
+        self.queue_art(result["pictures"])
         self.save()
         self.keep_copy()
         self.flush()
         self.log(f"Round {state['round']} is open.")
+
+    def ask_for_rolls(self, wanted):
+        self.state.update(rolls_wanted={}, rolls={}, rolled_for={}, asked_at="", rolled_at=0)
+        for item in wanted[:2]:
+            name = self.match(item["character"])
+            if name in self.played():
+                self.state["rolls_wanted"][name] = " ".join(item["reason"].split())[:120]
+        if self.state["rolls_wanted"]:
+            lines = [f"{TICK} **{name.split()[0]}**, roll {reason}".rstrip(" .") + "."
+                     for name, reason in self.state["rolls_wanted"].items()]
+            self.queue("\n".join(lines) + "\nType `!roll`, or use the button on the website.")
+            self.state["outbox"][-1]["asks"] = True
+
+    def queue_art(self, pictures):
+        channel = self.config.get("art_channel_id")
+        if not channel:
+            return
+        ours = {slug(name) for name in self.characters} | {slug(name.split()[0]) for name in self.characters}
+        done = {slug(name) for name in self.state["pictured"]} | art.DRAWN_PLACES | ours
+        new = []
+        for picture in pictures:
+            name = picture["name"].strip()[:40]
+            if picture["kind"] in art.KINDS and picture["looks"].strip() and slug(name) and slug(name) not in done:
+                done.add(slug(name))
+                new.append((picture["kind"], name, picture["looks"]))
+        for kind, name, looks in new[:PICTURES_PER_ROUND]:
+            self.state["pictured"].append(name)
+            self.state["outbox"].append(
+                {"text": art.prompt(kind, name, looks), "nonce": secrets.token_hex(8), "channel": channel})
 
     # The website
 
@@ -640,6 +746,7 @@ class Game:
             ("Saved facts", facts),
             ("The party now", party),
             ("What absent characters have been doing", background),
+            ("Pictures already asked for", ", ".join(state["pictured"])),
             ("The story so far", state["recap"]),
             ("Recent scenes, oldest first", scenes),
         ]
@@ -661,10 +768,19 @@ class Game:
                 f"Characters with players: {playing}.\n{away}"
             )
         else:
+            rolls = {**self.state["rolled_for"], **self.state["rolls"]}
+            reasons = self.state["rolls_wanted"]
             acted = [
-                {"character": name, "roll": random.randint(1, 20), "player_typed": texts}
+                {"character": name, "roll": rolls.get(name) or random.randint(1, 20),
+                 "roll_was_asked_for": reasons.get(name, ""), "player_typed": texts}
                 for name, texts in actions.items()
             ]
+            missed = [
+                {"character": name, "roll": rolls[name], "roll_was_asked_for": reason}
+                for name, reason in reasons.items() if name not in actions
+            ]
+            if missed:
+                away += "\n\nRolls made for absent characters:\n" + json.dumps(missed, ensure_ascii=False, indent=1)
             task = (
                 f"# Write the next scene\n\nThis is round {self.state['chapter_rounds'] + 1} of the chapter.\n\n"
                 "What the players did this round:\n"

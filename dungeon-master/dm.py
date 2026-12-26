@@ -149,6 +149,8 @@ def setup_discord(config):
     try:
         channel = game_channel(discord, guild, "story", "The adventure. Say what your character does.")
         game_channel(discord, guild, "table-talk", "Planning and jokes. The dungeon master doesn't read this one.")
+        prompts = game_channel(discord, guild, "art-prompts", "Ready-to-paste picture prompts for ChatGPT.")
+        config["art_channel_id"] = prompts["id"]
         if channel["id"] != config.get("channel_id"):
             discord.post(channel["id"], "The dungeon master has arrived. Type `!help` to see how to play.")
     except DiscordError as error:

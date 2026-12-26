@@ -16,7 +16,7 @@ You need a paid Claude plan and a Discord server you own.
 
 1. Get `portland-dungeon-master.zip` from the project's Library, where Claude shares files. GitHub's own **Download ZIP** also runs, but it doesn't have the campaign, only a made-up practice story. Right-click the file and choose **Extract All**.
 2. Open the `dungeon-master` folder and double-click **Setup.bat**. Windows may warn you about a downloaded file. Choose **More info**, then **Run anyway**.
-3. Follow the questions. Setup installs Python and Claude Code if they're missing, signs you in to Claude, invites the bot, and makes the `#story` and `#table-talk` channels.
+3. Follow the questions. Setup installs Python and Claude Code if they're missing, signs you in to Claude, invites the bot, and makes the `#story`, `#table-talk` and `#art-prompts` channels.
 4. The last question is optional: should the website follow the story by itself? If you say yes, a GitHub page opens to make a key that can change only this repository. Choose **Only select repositories**, pick this one, then **Generate token**, and paste the key into the setup window. It lasts a year.
 5. Double-click **Start.bat**. Keep its window open or minimized.
 
@@ -34,6 +34,7 @@ Type `!play` and a name in `#story` to take a character, such as `!play Erika`. 
 | Plain words | Your action. Add to it or edit it until the round closes. |
 | `?` and a question | A quick answer that doesn't use your turn |
 | `(` and anything | Table talk the dungeon master ignores |
+| `!roll` | Rolls the die when the dungeon master asks you to. The website has a button for it too. |
 | `!skip` | Sits this round out |
 | `!skip William` | Moves on without someone, for this round |
 | `!away` | Stops waiting for you until you next post |
@@ -45,7 +46,13 @@ Turns sent from the campaign website count too. They arrive in `#story` through 
 
 A round closes two minutes after the last awaited player acts, or at the daily cutoff. If nobody acts, the story holds.
 
+**Dice** come up now and then, when a surprise would be fun. The dungeon master asks someone by name, and their first roll after that counts. Bold or funny ideas improve the odds, and there are no sheets or modifiers. If someone doesn't roll before the round closes, it's rolled for them.
+
 **Nobody holds up the game.** Rounds never wait for Maegen, but her action counts whenever she posts in time. Anyone who misses two rounds in a row stops being waited for until they post. Characters whose players are away do something small and fitting in the background. When the player returns, the bot tells them what it was, and they can change it.
+
+## Pictures
+
+When the party meets someone who matters or finds a new place, a ready-made prompt appears in `#art-prompts`. Attach the picture it names, paste the prompt into ChatGPT, and save the result to the Drive folder under the file name it gives. Then tell Claude in the project, who can put it on the website. A prompt describes only what the party has already seen, and there are at most two per round. It's fine to skip any of them.
 
 ## Good to know
 

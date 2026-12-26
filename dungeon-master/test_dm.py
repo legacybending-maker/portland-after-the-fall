@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import random
 import tempfile
 import threading
 import unittest
@@ -13,6 +14,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
 
+import art
 import claude_dm
 import dm
 from claude_dm import ClaudeError
@@ -29,7 +31,7 @@ def scene(**changes):
     result = {
         "scene": "The river hums.", "recap": "It began.", "background": [], "party": [],
         "facts_add": [], "facts_retire": [], "secret_notes": "TWIST", "big_moment": False, "chapter": 0,
-        "picture_request": "", "chapter_title": "", "chapter_story": "", "places_found": [],
+        "pictures": [], "roll_for": [], "chapter_title": "", "chapter_story": "", "places_found": [],
     }
     result.update(changes)
     return result
@@ -38,6 +40,7 @@ def scene(**changes):
 class FakeDiscord:
     def __init__(self, table):
         self.table, self.messages, self.posts, self.ticks, self.fail = table, [], [], [], False
+        self.elsewhere, self.closed = [], []
 
     def latest_message_id(self, channel):
         return self.messages[-1]["id"] if self.messages else "0"
@@ -48,8 +51,13 @@ class FakeDiscord:
     def post(self, channel, text, nonce=None):
         if self.fail:
             raise DiscordError("down", 503)
+        if channel in self.closed:
+            raise DiscordError("gone", 404)
+        if channel != "1":
+            self.elsewhere.append((channel, text))
+            return
         self.posts.append(text)
-        self.table.add("bot", text, bot=True)
+        return self.table.add("bot", text, bot=True)
 
     def react(self, channel, message_id, emoji):
         self.ticks.append(message_id)
@@ -486,6 +494,123 @@ class Site(Table):
             "story": [{"title": "One", "text": "Two"}], "visited": ["st-johns"],
             "places": [{"id": "the-bell-tower", "name": "The Bell Tower", "about": "Guivnŭ", "lat": 45.5, "lon": -122.5}]})
         self.assertEqual(len(writes), 3)
+
+
+class Dice(Table):
+    def ask_erika(self):
+        self.begin()
+        self.replies = [scene(roll_for=[{"character": "Erika", "reason": "to keep the raft steady."},
+                                        {"character": "Nobody", "reason": "x"}])]
+        self.says("jeff", "I cast off")
+        self.says("jeff", "!go")
+
+    def turn(self, name):
+        text = self.prompts[-1].split("What the players did this round:\n")[1].split("\n\nAbsent")[0]
+        return next((t for t in json.loads(text) if t["character"] == name), None)
+
+    def test_first_roll_after_the_request_counts(self):
+        with mock.patch.object(random, "randint", side_effect=[3, 17, 5, 9, 11]):
+            self.begin()
+            self.says("erika", "!roll")
+            self.assertIn("rolled **3**. Just for fun", self.discord.posts[-1])
+            self.replies = [scene(roll_for=[{"character": "Erika", "reason": "to keep the raft steady"}])]
+            self.says("erika", "I push off")
+            self.game.state["rolls_wanted"] = {}
+            self.says("erika", "!go")  # uses 17 quietly
+            self.assertEqual(self.turn("Erika")["roll_was_asked_for"], "")
+            self.assertIn("**Erika**, roll to keep the raft steady.", self.discord.posts[-1])
+            self.says("erika", "!roll")
+            self.assertIn("rolled **5**.", self.discord.posts[-1])
+            self.website("Erika", "\N{GAME DIE} rolled **20** on a d20")
+            self.says("erika", "!roll")
+            self.assertIn("Just for fun", self.discord.posts[-1])
+            self.says("jeff", "!go")
+        self.assertEqual(self.turn("Erika"),
+                         {"character": "Erika", "roll": 5, "roll_was_asked_for": "to keep the raft steady", "player_typed": []})
+        self.assertEqual(self.game.state["rolls"], {})
+
+    def test_website_roll(self):
+        self.ask_erika()
+        self.says("jeff", "\N{GAME DIE} rolled **20** on a d20")
+        self.website("Erika", "\N{GAME DIE} rolled **99** on a d20")
+        self.assertEqual(self.game.state["rolls"], {})
+        message = self.website("Erika", "\N{GAME DIE} rolled **16** on a d20")
+        self.assertEqual(self.game.state["rolls"], {"Erika": 16})
+        self.assertIn(message["id"], self.discord.ticks)
+        self.website("William", "\N{GAME DIE} rolled **20** on a d20")
+        self.assertEqual(self.game.state["rolls"], {"Erika": 16})
+        self.assertNotIn("William", self.game.turns_in(self.discord.messages))
+
+    def test_nobody_waits_for_a_roll(self):
+        self.ask_erika()
+        self.says("jeff", "I hold the rope")
+        self.replies = [ClaudeError("busy"), scene()]
+        self.says("jeff", "!go")
+        first = self.game.state["rolled_for"]["Erika"]
+        self.later(6)
+        self.assertIn(f"rolled **{first}** for Erika", self.discord.posts[-2])
+        self.assertIn("Rolls made for absent characters", self.prompts[-1])
+        self.assertEqual(self.game.state["rolled_for"], {})
+
+    def test_a_roll_alone_leaves_time_for_words(self):
+        self.ask_erika()
+        rounds = len(self.prompts)
+        for user in ("jeff", "william", "quinlan"):
+            self.says(user, "I hold on")
+        self.says("erika", "!roll")
+        self.later(5)
+        self.assertEqual(len(self.prompts), rounds)
+        self.later(6)
+        self.assertEqual(len(self.prompts), rounds + 1)
+
+    def test_roll_sent_before_the_request_is_only_for_fun(self):
+        self.begin()
+        self.says("jeff", "I leave")
+        def slow(*args):
+            self.add("jeff", "!roll")
+            return scene(roll_for=[{"character": JEFF, "reason": "to land well"}])
+        self.game.ask = slow
+        self.says("jeff", "!go")
+        self.later(1)
+        self.assertEqual(self.game.state["rolls"], {})
+        self.says("jeff", "!roll")
+        self.assertIn(JEFF, self.game.state["rolls"])
+
+
+class Pictures(Table):
+    def play_round(self, *pictures):
+        self.replies = [scene(pictures=[dict(zip(("kind", "name", "looks"), p)) for p in pictures])]
+        self.says("jeff", "I knock")
+        self.says("jeff", "!go")
+
+    def test_prompts_go_to_their_own_channel_once(self):
+        self.config["art_channel_id"] = "2"
+        self.begin()
+        mara = ("character", "Mara Finch", "A tall ferrywoman in a ```patched``` coat.")
+        self.play_round(mara, ("character", "Quinlan", "Horns."), ("place", "St. Johns", "A bridge."),
+                        ("place", "The Bell Tower", "Ivy and brass."), ("scene", "Third", "Too many."))
+        self.assertEqual([c for c, _ in self.discord.elsewhere], ["2", "2"])
+        first, second = (text for _, text in self.discord.elsewhere)
+        self.assertIn("character-mara-finch.png", first)
+        self.assertEqual(first.count("```"), 2)
+        self.assertIn("place-the-bell-tower.png", second)
+        self.assertIn("transparent background", second)
+        self.assertEqual(self.discord.posts, ["The river hums."])
+        self.play_round(mara)
+        self.assertEqual(len(self.discord.elsewhere), 2)
+        self.assertIn("Mara Finch, The Bell Tower", self.prompts[-1])
+
+    def test_a_lost_channel_does_not_stop_the_story(self):
+        self.config["art_channel_id"] = "2"
+        self.begin()
+        self.discord.closed = ["2"]
+        self.play_round(("character", "Mara", "Tall."))
+        self.play_round()
+        self.assertEqual(self.discord.posts, ["The river hums."] * 2)
+
+    def test_prompts_fit_in_one_message(self):
+        for kind in art.KINDS:
+            self.assertLess(len(art.prompt(kind, "N" * 40, "long words " * 200)), 2000)
 
 
 class Trouble(Table):
