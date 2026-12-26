@@ -45,10 +45,12 @@ h1{font-size:clamp(50px,7vw,92px);line-height:.88;max-width:7.5em}
 .place button:hover{background:var(--fir2)}
 
 .party{background:#fff}
+figure{margin:0}figcaption{margin-top:8px;font-weight:500}figure img{width:100%;height:auto;display:block;border-radius:6px}
+.party figure{margin-top:28px}
 .heroes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px;margin:30px 0 26px}
 .who{display:flex;flex-direction:column}
 .art{aspect-ratio:3/4;background:var(--c);position:relative;overflow:hidden;border-radius:6px}
-.art>img{width:100%;height:100%;object-fit:cover;display:block}
+.art>img{width:100%;height:100%;object-fit:cover;object-position:50% 15%;display:block}
 .art svg{position:absolute;inset:0;width:100%;height:88%}
 .art em{position:absolute;inset:auto 0 0;padding:8px 10px;font:500 14px/1.2 "Alegreya Sans",sans-serif;color:var(--fir)}
 .who h3{font-size:34px;margin-top:12px}
@@ -60,8 +62,9 @@ h1{font-size:clamp(50px,7vw,92px);line-height:.88;max-width:7.5em}
 #chapters article{max-width:68ch;margin-top:30px}
 #chapters h3{font-size:30px}#chapters p{margin-top:8px}
 .gallery{background:var(--fir);color:#e8f3ea}
-.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px;margin-top:28px}
-.pics figure{margin:0}.pics img{width:100%;display:block;border-radius:6px}
+.pics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:26px 18px;margin-top:28px}
+.pics figure{grid-column:span 2}.pics .wide{grid-column:span 3}
+.pics img{aspect-ratio:11/12;object-fit:cover}.pics .wide img{aspect-ratio:4/3}
 .play{background:var(--rose);color:#2b0713}
 .play ul{list-style:none;padding:0;margin:28px 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 36px}
 .play strong{display:block;font-size:22px;line-height:1.15;margin-bottom:4px}
@@ -80,4 +83,6 @@ footer a{color:inherit;min-height:44px;display:flex;align-items:center}
   .who .art,.who:nth-child(n+4) .art{grid-row:1/6;aspect-ratio:3/4;align-self:start}
   .who h3{margin-top:0}
   .play ul{grid-template-columns:minmax(0,1fr)}
+  .pics figure,.pics .wide{grid-column:1/-1}.pics img,.pics .wide img{aspect-ratio:auto}
+  .party figure{margin-inline:calc(-1*max(5vw,18px))}.party figure img{border-radius:0}.party figcaption{padding-inline:max(5vw,18px)}
 }
