@@ -33,7 +33,7 @@
   // Zooming: buttons, pinch, double-click, or Ctrl and the wheel. One finger still
   // scrolls the page until the map is zoomed in.
   const zoom = (() => {
-    const chart = $('chart'), sheet = $('sheet'), MAX = 6;
+    const chart = $('chart'), sheet = $('sheet'), MAX = 4; // the painted map turns soft beyond this
     const v = { z: 1, x: 0, y: 0 };
     const fingers = new Map();
     let travelled = 0;
@@ -332,8 +332,8 @@
     const pins = w.places.map((p, i) => {
       const [x, y] = at(p);
       const n = el('button', { type: 'button', className: 'pin' + (p.visited ? ' visited' : '') + (x > 78 || p.label === 'left' ? ' left' : ''), onclick: () => show(i) }, el('span', { textContent: p.name }));
-      n.style.left = x + '%';
-      n.style.top = y + '%';
+      n.style.left = Math.min(95, Math.max(5, x)) + '%'; // clear of the painted frame
+      n.style.top = Math.min(95, Math.max(5, y)) + '%';
       return n;
     });
     $('pins').append(...pins);
