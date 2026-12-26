@@ -47,7 +47,15 @@ This is all the game needs. Levels, ability scores, and spell lists are [not use
 - Plants and herbalist details.
 - A visual identity combining naturalist, herbalist, and witch.
 
-**Image files:** none in this repository yet. Earlier campaign artwork exists; preserve the original images and link them here once they are added.
+**What the available artwork shows**
+
+- *Party walking* and *Party resting*: curly dark hair, a wide rust-red hat covered in autumn leaves and berries, and layered shawls in red, orange, and plum. She carries a basket of flowering herbs and small potion bottles when walking. An open book of plant drawings sits in front of the group when resting.
+
+The pictures are not labelled, so matching this figure to Erika is an inference from the established look and props.
+
+**Reference photographs:** none yet.
+
+See the [visual reference list](README.md#visual-references) for the files. They are kept in the private campaign Drive folder, not in this repository.
 
 ## 4. Personality and history
 
@@ -110,6 +118,7 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | Date | Development | Status |
 | --- | --- | --- |
 | 2026-12-26 | Initial record created from the character bible supplied by Jeff. No in-game developments yet. | Awaiting player review |
+| 2026-12-26 | Visual references in the campaign Drive folder reviewed and recorded in section 3. No change to established facts. | Awaiting player review |
 
 ## 11. Open questions and unconfirmed information
 

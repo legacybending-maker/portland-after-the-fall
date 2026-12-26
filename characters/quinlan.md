@@ -45,7 +45,19 @@ This is all the game needs. Levels, ability scores, and spell lists are [not use
 
 Her horns and tail are recurring elements of the established visual concept. Her appearance does not need to remain identical in every form.
 
-**Image files:** none in this repository yet, including Quinlan's drawings. Link the originals here once they are added.
+**What the available artwork shows**
+
+- *Party walking* and *Party resting*: long hair with pink-red ends, a crooked purple witch's hat hung with charms, a patterned purple cloak or shawl, striped arm warmers, and laced boots. A purple moon-and-stars backpack with a jester badge sits beside her when resting.
+
+The pictures are not labelled, so matching this figure to Quinlan is an inference from the established look and props.
+
+**Difference to resolve:** neither picture shows her horns or tail. They remain established. These pictures may simply show another form, but that has not been confirmed.
+
+**Original drawings:** still missing. No drawings by Quinlan are in the Drive folder yet. They remain the primary reference once added.
+
+**Reference photographs:** five.
+
+See the [visual reference list](README.md#visual-references) for the files. They are kept in the private campaign Drive folder, not in this repository.
 
 ## 4. Personality and history
 
@@ -102,12 +114,14 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | Date | Development | Status |
 | --- | --- | --- |
 | 2026-12-26 | Initial record created from the character bible supplied by Jeff. No in-game developments yet. | Awaiting player review |
+| 2026-12-26 | Visual references in the campaign Drive folder reviewed and recorded in section 3. No change to established facts. | Awaiting player review |
 
 ## 11. Open questions and unconfirmed information
 
 All optional. Players can answer whenever they like, or discover the answers through play.
 
 - What are the precise terms of her relationship with Dionysus?
+- Is the witch look in the party pictures one of her forms?
 - Where does her shapeshifting come from, and what can it not do?
 - Does she have a defined number of forms?
 - What is her personal history?

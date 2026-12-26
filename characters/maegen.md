@@ -59,7 +59,11 @@ Her hair appears both loose and tied up in the reference photographs. Both style
 - The generated poster is an illustrative interpretation, not evidence of additional personal biography.
 - Keep the photographs and the poster as separate visual-reference assets.
 
-**Image files:** none in this repository yet. Neither the three photographs nor the poster has been added.
+**Reference photographs:** the three photographs are in the campaign Drive folder. They match the characteristics above.
+
+**Poster:** still missing. The "Maegen — Domestic Engineer" poster is not in the Drive folder yet, and she does not appear in either party picture.
+
+See the [visual reference list](README.md#visual-references) for the files. They are kept in the private campaign Drive folder, not in this repository.
 
 ## 4. Personality and history
 
@@ -142,6 +146,7 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | Date | Development | Status |
 | --- | --- | --- |
 | 2026-12-26 | Initial record created from the character bible supplied by Jeff. No in-game developments yet. | Awaiting player review |
+| 2026-12-26 | Visual references in the campaign Drive folder reviewed and recorded in section 3. No change to established facts. | Awaiting player review |
 
 ## 11. Open questions and unconfirmed information
 
