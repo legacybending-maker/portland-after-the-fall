@@ -12,7 +12,7 @@ Everything lives in [`public/data/world.json`](public/data/world.json). No other
 | Add a place the party found | Add an entry to `places` with a `name`, `about`, `lat` and `lon`. The pin lands in the right spot by itself. Add `"label": "left"` if its name covers another pin. |
 | Add a chapter | Add `{ "title": "", "text": "" }` to `story`. The section and its menu link appear with the first one. |
 | Add a picture | Put the file in `public/art` and add `{ "image": "art/name.webp", "caption": "" }` to `gallery`. Add `"wide": true` for landscape pictures. |
-| Give a place a picture on the map | Put it in `public/art/map` and set the place's `art` to `art/map/name.webp`. It stays faint until the place is visited or chosen. `artAt` (a `lat` and `lon`) moves it, and `artWidth` sets its size as a percentage of the map. |
+| Give a place a picture on the map | Run `tools/prepare_map_art.py` on it, then set the place's `art` to `art/map/name.webp`. It stays faint until the place is visited or chosen. `artAt` (a `lat` and `lon`) moves it, and `artWidth` sets its size as a percentage of the map. |
 | Add scenery to the map | Add `{ "image": "", "lat": 0, "lon": 0, "artWidth": 9 }` to a `scenery` list |
 | Add a portrait | Put the file in `public/art` and set the character's `portrait` to `art/name.webp` |
 

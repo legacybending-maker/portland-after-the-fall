@@ -8,8 +8,8 @@
     { "id": "william", "name": "William", "role": "Bard and hermit machinist", "about": "Hears what old machinery is trying to say, and usually has the right tool to answer it.", "companion": "Travels with Kylie the opossum", "portrait": "art/william.webp", "colour": "#5db3b5" }
   ],
   "places": [
-    { "id": "st-johns", "name": "St. Johns", "lat": 45.5915, "lon": -122.7520, "visited": false, "about": "The northern neighborhood under the green towers. It was a city of its own until Portland annexed it in 1915. Its great bridge opened in 1931." },
-    { "id": "kaiser", "name": "Kaiser shipyards", "lat": 45.6100, "lon": -122.7760, "visited": false, "about": "Just downriver of St. Johns, the Oregon Shipbuilding yard launched hundreds of Liberty and Victory ships during the Second World War." },
+    { "id": "st-johns", "name": "St. Johns", "lat": 45.5915, "lon": -122.7520, "label": "left", "art": "art/map/st-johns.webp", "artAt": { "lat": 45.6010, "lon": -122.7290 }, "artWidth": 17, "visited": false, "about": "The northern neighborhood under the green towers. It was a city of its own until Portland annexed it in 1915. Its great bridge opened in 1931." },
+    { "id": "kaiser", "name": "Kaiser shipyards", "lat": 45.6100, "lon": -122.7760, "label": "left", "visited": false, "about": "Just downriver of St. Johns, the Oregon Shipbuilding yard launched hundreds of Liberty and Victory ships during the Second World War." },
     { "id": "forest-park", "name": "Forest Park", "lat": 45.5620, "lon": -122.7900, "visited": false, "about": "More than 5,000 acres of forest along the western hills, inside the city since 1948. Now it is hard to say where the park stops." },
     { "id": "swan-island", "name": "Swan Island", "lat": 45.5607, "lon": -122.7090, "visited": false, "about": "Once a real island, then the city’s airport, then a wartime yard that built tankers. A causeway tied it to the east bank." },
     { "id": "waterfront", "name": "Industrial waterfront", "lat": 45.5475, "lon": -122.7210, "label": "left", "visited": false, "about": "Rail yards and warehouses on filled ground. A lake lay here when the 1905 world’s fair came to town." },
