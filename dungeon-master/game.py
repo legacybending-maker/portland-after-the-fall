@@ -233,7 +233,7 @@ class Game:
         self.table_sent = None
         self.table_after = 0
         self.table_trouble = None
-        self.open_turns = []  # the open round's turns, as name, text and message id
+        self.open_turns = []  # the open round's turns: name, text, message id, from the website
         self.talk = talk.Talk(self, read_talk)
         self.now = now
         self.log = log
@@ -424,7 +424,7 @@ class Game:
             if self.is_action(message):
                 name, text = self.state["players"][self.sender(message)]["character"], message["content"].strip()
                 actions.setdefault(name, []).append(text)
-                self.open_turns.append([name, text, message["id"]])
+                self.open_turns.append([name, text, message["id"], bool(message.get("webhook_id"))])
         return actions
 
     def tick_off(self, messages):

@@ -45,8 +45,10 @@ def view(state, turns, waiting, writing=False):
 
 
 def _turns(pairs):
-    """Each is a name, the text and the Discord message id, which older saves don't have."""
-    return [{"who": character_id(name), "text": text, **({"id": rest[0]} if rest else {})} for name, text, *rest in pairs]
+    """Each is a name, the text, the Discord message id and whether it came from the website.
+
+    Older saves lack the last two, and questions lack the last. The website can only edit its own."""
+    return [{"who": character_id(name), "text": text, **dict(zip(("id", "web"), rest))} for name, text, *rest in pairs]
 
 
 def send(address, key, contents):

@@ -1115,7 +1115,8 @@ class Talking(Table):
         self.clock += 60
         self.game.tick()
         self.assertEqual(self.prompts, [], "a little longer, in case there's more to fix")
-        self.assertEqual(self.shown[-1]["rounds"][-1]["turns"][0]["text"], "I climb the crane")
+        shown = self.shown[-1]["rounds"][-1]["turns"][0]
+        self.assertEqual((shown["text"], shown["web"]), ("I climb the crane", False), "the website can't edit this one")
         self.later(1.1)
         self.assertIn("I climb the crane", self.prompts[0])
         self.assertNotIn("crate", self.prompts[0])
@@ -1353,7 +1354,7 @@ class WebsiteOnly(Table):
         turn = self.website("Quinlan", "I become a heron")
         now = self.shown[-1]
         self.assertEqual(now["rounds"][-1], {
-            "number": 1, "scene": "A bell rings.", "turns": [{"who": "quinlan", "text": "I become a heron", "id": turn["id"]}],
+            "number": 1, "scene": "A bell rings.", "turns": [{"who": "quinlan", "text": "I become a heron", "id": turn["id"], "web": True}],
             "rolls": {"quinlan": 17},
             "answers": [{"asked": [{"who": "quinlan", "text": "how old is it", "id": question["id"]}], "answer": "Very old."}]})
         self.assertEqual((now["waiting"], now["to_roll"]), (["jeff"], {}))
@@ -1361,7 +1362,7 @@ class WebsiteOnly(Table):
         self.website("Quinlan", "!go")
         now = self.shown[-1]
         self.assertEqual([r["scene"] for r in now["rounds"]], ["A bell rings.", "Up it flies."])
-        self.assertEqual(now["rounds"][0]["turns"], [{"who": "quinlan", "text": "I become a heron", "id": turn["id"]}])
+        self.assertEqual(now["rounds"][0]["turns"], [{"who": "quinlan", "text": "I become a heron", "id": turn["id"], "web": True}])
         self.assertEqual(now["background"], {"jeff": ["Held the rope."]})
         self.website("Quinlan", "!skip")
         self.assertTrue(self.shown[-1]["players"]["quinlan"]["skipping"])
