@@ -29,7 +29,7 @@ Shapeshifting is a defining aspect of her identity and must not be treated as me
 | Shapeshifting | Can turn into anything she wants; the story sets the limits |
 | Companion | None |
 
-This is all the game needs. Levels, ability scores, and spell lists are [not used](README.md#how-characters-work-in-play).
+The Dungeon Master keeps the Spirit, Sparks, and pack during play. Levels, ability scores, and spell lists are [not used](README.md#how-characters-work-in-play).
 
 ## 3. Visual references
 

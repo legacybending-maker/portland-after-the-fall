@@ -46,7 +46,7 @@ The combination should give Jeff several ways to approach problems: mechanical, 
 | Species / ancestry | TBD |
 | Background | TBD |
 
-This is all the game needs. Levels, ability scores, and spell lists are [not used](README.md#how-characters-work-in-play).
+The Dungeon Master keeps the Spirit, Sparks, and pack during play. Levels, ability scores, and spell lists are [not used](README.md#how-characters-work-in-play).
 
 ## 3. Visual references
 

@@ -35,7 +35,7 @@ Her herbalism should be treated as a meaningful body of knowledge, not merely a 
 | Species / ancestry | TBD |
 | Background | TBD |
 
-This is all the game needs. Levels, ability scores, and spell lists are [not used](README.md#how-characters-work-in-play).
+The Dungeon Master keeps the Spirit, Sparks, and pack during play. Levels, ability scores, and spell lists are [not used](README.md#how-characters-work-in-play).
 
 ## 3. Visual references
 
