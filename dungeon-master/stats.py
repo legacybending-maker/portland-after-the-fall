@@ -24,9 +24,9 @@ def sheet(state, campaign, name):
     held = {item["name"].casefold() for item in pack}
     starting = _starting_pack(campaign, name)
     given = saved.get("given")
-    if given is None:  # saved before this was kept, so judge by whether most of it is there
-        most = sum(i["name"].casefold() in held for i in starting) * 2 >= len(starting)
-        given = [i["name"] for i in starting] if most else []
+    if given is None:  # saved before this was kept, when new things had yet to be added at the end
+        there = [n for n, i in enumerate(starting, 1) if i["name"].casefold() in held]
+        given = [i["name"] for i in starting[:max(there, default=0)]]
     # What the campaign has added since then joins the pack. What the story took away stays gone.
     pack = [i for i in starting if i["name"] not in given and i["name"].casefold() not in held] + pack
     return {

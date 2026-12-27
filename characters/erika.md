@@ -89,6 +89,15 @@ The areas in section 1 describe what Erika is good at. Any signature magic is TB
 
 **Signature gear (Established, may change):** field journal and plant press, herbal satchel, mortar and pestle, foraging tools, charms and talismans, seeds from near and far, and the travel pack where Deirdre rides.
 
+**Also in the starting pack (may change):** added on 2026-12-26 because Jeff asked for good items for everyone. The player can change any of it.
+
+- **The Remembering Seed**: Magical. Held in soil for a while, it shows her a glimpse of what that ground remembers
+- **Mushroom knife with a brush**: older than the Fall
+- **Tin of all-purpose salve**: smells terrible, works well
+- **Rain-catch flask**: with a charcoal filter
+
+The seed helps without solving a problem outright. Where it came from is **TBD**, and the story sets its limits.
+
 Other items seen in artwork are visual direction, not inventory.
 
 ## 7. Companions
@@ -145,6 +154,7 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | 2026-12-26 | Visual references in the campaign Drive folder reviewed and recorded in section 3. No change to established facts. | Awaiting player review |
 | 2026-12-26 | More artwork and photographs added to Drive and recorded in section 3. No change to established facts. | Awaiting player review |
 | 2026-12-26 | Deirdre confirmed as Erika's companion. Poster title and gear accepted, open to change. | Reported by Jeff |
+| 2026-12-26 | More starting items added at Jeff's request, open to change by the player. | Requested by Jeff |
 
 ## 11. Open questions and unconfirmed information
 

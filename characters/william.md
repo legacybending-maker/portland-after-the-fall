@@ -86,6 +86,17 @@ The areas in section 1 describe what William is good at. Any signature Bard magi
 
 **Signature gear (Established, may change):** the Bottomless Pockets, traveling workshop and repair kit, camp cook kit and recipe journal, mandolin, rope, chain, fasteners, and "useful bits".
 
+**Also in the starting pack (may change):** added on 2026-12-26 because Jeff asked for good items for everyone. The player can change any of it.
+
+- **The Agreeable Wrench**: Magical. Fits any bolt, and hums when a machine is close to breaking
+- **Cast-iron pan**: has outlived three stoves
+- **Jar of secret spice mix**: the label just says "No"
+- **Folding camp stool**
+
+The Bottomless Pockets usually have something close to what he needs.
+
+The wrench helps without solving a problem outright. Where it came from is **TBD**, and the story sets its limits.
+
 Other items seen in artwork are visual direction, not inventory.
 
 ## 7. Companions
@@ -144,6 +155,7 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | 2026-12-26 | Visual references in the campaign Drive folder reviewed and recorded in section 3. No change to established facts. | Awaiting player review |
 | 2026-12-26 | More artwork and photographs added to Drive and recorded in section 3. No change to established facts. | Awaiting player review |
 | 2026-12-26 | Poster title and gear accepted, open to change. | Reported by Jeff |
+| 2026-12-26 | More starting items added at Jeff's request, open to change by the player. | Requested by Jeff |
 
 ## 11. Open questions and unconfirmed information
 

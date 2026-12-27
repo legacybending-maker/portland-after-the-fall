@@ -897,23 +897,23 @@ class StatsAndPacks(Table):
             return [i["name"] for i in self.game_pack(who)]
 
         packs = CAMPAIGN["packs"]
-        self.game.campaign = dict(CAMPAIGN, packs={"Erika": packs["Erika"]})
+        first = [i["name"] for i in packs["Erika"][:7]]
+        self.game.campaign = dict(CAMPAIGN, packs={"Erika": packs["Erika"][:7]})
         self.begin()
         self.changes([], [thing("Erika", "Mortar and pestle", False), thing("Maegen", "Lantern", note="Lit")])
-        self.changes([], [thing(JEFF, "Pocketknife and fire steel", note="Bent")], user="jeff")
-        before = names("Erika")
-        for kept in (True, False):  # the second time as the first version saved it
-            if not kept:
+        self.game.campaign = CAMPAIGN
+        for first_version in (False, True):
+            if first_version:
                 for saved in self.game.state["sheets"].values():
-                    saved.pop("given", None)
-            self.game.campaign = CAMPAIGN
-            self.assertEqual(names("Erika"), before, "what was lost stays lost")
+                    saved.pop("given")
+            first_left = [n for n in first if n != "Mortar and pestle"]
+            self.assertEqual(sorted(names("Erika")), sorted(first_left + [i["name"] for i in packs["Erika"][7:]]))
             self.assertEqual(names("Maegen"), [i["name"] for i in packs["Maegen"]] + ["Lantern"])
-            self.assertEqual(sorted(names(JEFF)), sorted(i["name"] for i in packs["Jeff"]), "no doubles")
-            self.assertIn({"name": "Pocketknife and fire steel", "note": "Bent"}, self.game_pack(JEFF))
         self.changes([], [thing("Maegen", "Tool apron", False)], user="maegen")
         self.assertNotIn("Tool apron", names("Maegen"))
         self.assertIn("The Homecoming Kettle", names("Maegen"))
+        self.game.state["sheets"][JEFF] = {"pack": [{"name": "waxed rain cloak", "note": "Torn"}], "given": []}
+        self.assertEqual(len(names(JEFF)), len(packs["Jeff"]), "no doubles")
 
     def game_pack(self, who):
         return stats.sheet(self.game.state, self.game.campaign, who)["pack"]

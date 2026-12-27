@@ -93,6 +93,15 @@ See the [visual reference list](README.md#visual-references) for the files. They
 
 **Signature gear (Established, may change):** vine-wrapped grapevine staff, spellbook of theatre, poetry, and forbidden notes, mask collection and performance kit, token of Dionysus, charms and ritual jewelry, component satchel, and eclectic curios.
 
+**Also in the starting pack (may change):** added on 2026-12-26 because Jeff asked for good items for everyone. The player can change any of it.
+
+- **The Understudy**: Magical. A plain mask that whispers one true thing about how someone wants to be seen
+- **Coat with too many buttons**: made to fit whatever shape she's in
+- **Solar string lights**: for making anywhere a stage
+- **Sketchbook and grease pencils**
+
+The mask helps without solving a problem outright. Where it came from is **TBD**, and the story sets its limits.
+
 Other items seen in artwork are visual direction, not inventory.
 
 ## 7. Companions
@@ -141,6 +150,7 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | 2026-12-26 | Witch look confirmed as one of her looks. Horned artwork added. Poster title and gear accepted, open to change. | Reported by Jeff |
 | 2026-12-26 | Shapeshifting clarified: she can turn into anything she wants, with limits set by the story. | Reported by Jeff |
 | 2026-12-26 | Quinlan does not want to travel with the cat Siosha or have it listed under her character. Companion removed. | Reported by Jeff |
+| 2026-12-26 | More starting items added at Jeff's request, open to change by the player. | Requested by Jeff |
 
 ## 11. Open questions and unconfirmed information
 
