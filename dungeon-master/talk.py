@@ -13,7 +13,8 @@ from sheets import SheetsError
 from website import character_id
 
 MARK = "💬"  # put on a Discord reply, so nobody thinks it was their turn
-OUR_MARKS = (MARK, "\N{GAME DIE}")
+LATE = "⌛"  # put on a turn that was edited after its scene was written
+OUR_MARKS = (MARK, LATE, "\N{GAME DIE}")
 LONGEST_REPLY = 500
 LONGEST_EMOJI = 16
 RETRY_SECONDS = 300
@@ -97,6 +98,7 @@ class Talk:
         since = int(state["chat_since"] or state["round_start"])
         found = {m["id"]: m for m in game.messages_after(str(since))}
         shown = self.shown()
+        self.mark_late_edits(found)
         talk = {}
         for target in shown:
             old = state["talk"].get(target, {"reactions": [], "replies": []})
@@ -114,6 +116,17 @@ class Talk:
         state["talk"] = talk
         state["site_reactions"] = {n: chosen for n, chosen in state["site_reactions"].items() if n in shown}
         state["chat"] = {n: about for n, about in state["chat"].items() if about in shown or int(n) > since}
+
+    def mark_late_edits(self, found):
+        """The scene keeps the words it was written from, so say so when they change afterwards."""
+        state = self.game.state
+        used = {turn[2]: turn[1] for r in state["rounds"][:-1] for turn in r["turns"] if len(turn) > 2}
+        state["late_edits"] = [n for n in state["late_edits"] if n in used]
+        for number, text in used.items():
+            if number in found and number not in state["late_edits"] and found[number]["content"].strip() != text:
+                state["late_edits"].append(number)
+                self.game.save()
+                self.game.tick_message(found[number], LATE)
 
     def reactions(self, message, old):
         known = {r["emoji"]: r["who"] for r in old}

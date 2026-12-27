@@ -32,7 +32,7 @@ Type `!play` and a name in `#story` to take a character, such as `!play Erika`. 
 
 | Type | What it does |
 | --- | --- |
-| Plain words | Your action. Add to it or edit it until the round closes. |
+| Plain words | Your action. Add to it or edit it until the round closes. An edit restarts the two-minute pause. If it came too late for the scene, it gets a ⌛. |
 | `?` and a question | A quick answer that doesn't use your turn |
 | `(` and anything | Table talk the dungeon master ignores |
 | `!roll` | Rolls the die when the dungeon master asks you to. The website has a button for it too. |

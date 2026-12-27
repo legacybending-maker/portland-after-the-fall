@@ -9,7 +9,7 @@ import random
 import tempfile
 import threading
 import unittest
-from datetime import datetime
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
@@ -1099,6 +1099,32 @@ class Talking(Table):
         self.reply("jeff", "Good one", self.discord.messages[-1])
         self.assertEqual(self.talk()[number]["replies"], [{"who": "jeff", "text": "Good one"}])
         self.assertEqual(self.shown[-1]["waiting"], ["jeff"])
+
+    def edit(self, message, text):
+        message["content"] = text
+        when = datetime.fromtimestamp(self.clock, timezone.utc)
+        message["edited_timestamp"] = when.isoformat(timespec="microseconds")
+        self.game.tick()
+
+    def test_fixing_a_turn(self):
+        self.begin("jeff", "erika")
+        turn = self.says("erika", "I climb the crate")
+        self.says("jeff", "I wait below")
+        self.clock += 110
+        self.edit(turn, "I climb the crane")
+        self.clock += 60
+        self.game.tick()
+        self.assertEqual(self.prompts, [], "a little longer, in case there's more to fix")
+        self.assertEqual(self.shown[-1]["rounds"][-1]["turns"][0]["text"], "I climb the crane")
+        self.later(1.1)
+        self.assertIn("I climb the crane", self.prompts[0])
+        self.assertNotIn("crate", self.prompts[0])
+        self.assertEqual(self.discord.added, [])
+        self.edit(turn, "I climb the cranes")
+        self.game = self.new_game()
+        self.game.tick()
+        self.assertEqual(self.discord.added, [(turn["id"], "⌛")], "too late, and said once")
+        self.assertEqual(self.shown[-1]["rounds"][0]["turns"][0]["text"], "I climb the crane")
 
     def test_problems_never_hold_up_the_game(self):
         self.begin("jeff", "erika")

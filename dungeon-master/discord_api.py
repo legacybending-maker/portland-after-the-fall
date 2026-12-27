@@ -6,6 +6,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime
 
 API = "https://discord.com/api/v10"
 MESSAGE_LIMIT = 1900  # Discord allows 2000 characters
@@ -99,6 +100,12 @@ class Discord:
 def sent_at(message_id):
     """When a message was sent, in seconds. Discord builds the time into the id."""
     return ((int(message_id) >> 22) + 1420070400000) / 1000
+
+
+def changed_at(message):
+    """When a message was last edited, or sent if it never was, in seconds."""
+    edited = message.get("edited_timestamp")
+    return max(sent_at(message["id"]), datetime.fromisoformat(edited).timestamp() if edited else 0)
 
 
 def split_text(text, limit=MESSAGE_LIMIT):

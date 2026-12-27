@@ -22,7 +22,7 @@ import table
 import talk
 import website
 from claude_dm import ClaudeError
-from discord_api import DiscordError, sent_at, split_text
+from discord_api import DiscordError, changed_at, sent_at, split_text
 from github import GitHubError
 from sheets import SheetsError
 from website import slug
@@ -51,7 +51,7 @@ TABLE_EVERY_SECONDS = 600  # tells the website that this computer is on
 TABLE_RETRY_SECONDS = 60
 
 HELP = """**How to play**
-Say what your character does, in plain words. That's it. You can add to it or edit it until the round closes.
+Say what your character does, in plain words. That's it. You can add to it or edit it until the round closes. A ⌛ means an edit came after the scene was written, so mention it in your next turn.
 Start a message with `?` for a quick question that doesn't use your turn, or with `(` for table talk the dungeon master ignores.
 
 **Dice**
@@ -113,6 +113,7 @@ def new_state():
         "chat": {},  # Discord message that is chat, not a turn -> the turn or question it's about
         "chat_since": "",  # where the round before this one began
         "talk": {},  # for the play page: turn or question -> Discord's reactions and replies
+        "late_edits": [],  # turns changed after the scene that used them was written
         "talk_seen": 0,  # the last reaction or reply taken from the website
         "site_reactions": {},  # message -> emoji -> who chose it on the website
         "story": [],  # for the website: one entry per chapter
@@ -635,7 +636,8 @@ class Game:
         if go:
             state["go"] = True
             self.save()
-        last = max([sent_at(m["id"]) for m in messages if self.is_action(m)] + [state["rolled_at"]])
+        # An edit counts as well, so nobody is caught in the middle of fixing a typo.
+        last = max([changed_at(m) for m in messages if self.is_action(m)] + [state["rolled_at"]])
         pause = self.config["settle_seconds"]
         if not all(actions.values()):
             pause = max(pause, ONLY_ROLLED_SECONDS)
