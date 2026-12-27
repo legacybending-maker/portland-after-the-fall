@@ -1,5 +1,5 @@
 // Notes that players type for themselves. A note is its writer's alone, or sent to chosen players, or on the party
-// table for everyone. Notebooks open with the same secret word as the character page. Neither the program nor Discord ever gets them.
+// table for everyone. Notebooks open with the same secret word as the character page. Only a note on the party table ever goes to the program, which copies it to Discord.
 // Private ones are encrypted with SHEETS_KEY, so nobody meets them while looking at the database.
 import world from "../public/data/world.json" with { type: "json" };
 import { answer, familyIsOpen, isFamily, programKey, tooFast } from "./shared.js";

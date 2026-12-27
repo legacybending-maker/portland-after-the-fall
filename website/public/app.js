@@ -906,7 +906,10 @@
       const id = who();
       $('chat').hidden = !(open && seated);
       if ($('chat').hidden) return;
-      const everything = [...shared.map(n => ({ ...n, note: true })), ...chatted].sort((a, b) => a.at - b.at);
+      // Discord's own messages come with the table, once the program links the two.
+      const discord = list(game?.chat).filter(x => x?.text && names[x.who]).map(x => ({ ...x, discord: true }));
+      $('linked').hidden = !Array.isArray(game?.chat);
+      const everything = [...shared.map(n => ({ ...n, note: true })), ...chatted, ...discord].sort((a, b) => a.at - b.at);
       const newest = Math.max(0, ...everything.map(x => x.at));
       if (atTable && !document.hidden) keep.set('table', newest);
       const fresh = everything.filter(x => x.who !== id && x.at > Number(keep.get('table'))).length;
@@ -917,7 +920,7 @@
       $('olderchat').hidden = older || everything.length <= SHOWN;
       $('chatter').replaceChildren(...(everything.length ? everything.slice(older ? 0 : -SHOWN).map(x => {
         const c = characters.find(y => y.id === x.who);
-        const drop = x.who === id && !x.note && el('button', { type: 'button', className: 'plain', textContent: 'Delete' });
+        const drop = x.who === id && !x.note && !x.discord && el('button', { type: 'button', className: 'plain', textContent: 'Delete' });
         if (drop) drop.onclick = async () => {
           if (drop.textContent === 'Delete') { drop.textContent = 'Delete it for good?'; return; }
           drop.disabled = true;
@@ -926,7 +929,7 @@
         };
         return el('div', { className: x.note ? 'said shared' : 'said' }, c && el('img', { src: c.portraitStill || c.portrait, alt: '' }),
           el('div', {}, el('b', { textContent: x.note ? `${names[x.who]} shared a note` : names[x.who] || '' }), el('p', {}, ...plain(x.text)),
-            el('small', { textContent: new Date(x.at * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }), drop));
+            el('small', { textContent: new Date(x.at * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + (x.discord ? ', in Discord' : '') }), drop));
       }) : [el('p', { textContent: 'Nobody has said anything yet.' })]));
     };
     const sayChat = async body => {

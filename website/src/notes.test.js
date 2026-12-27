@@ -23,7 +23,8 @@ function setup(over = {}) {
     const r = await worker.fetch(new Request("https://site.example" + path, { method: "POST", body: JSON.stringify({ password: PASSWORD, ...body }) }), env);
     return { status: r.status, ...(await r.json()) };
   };
-  return { db, env, notes: post("/api/notes"), sheet: post("/api/sheet"), table: post("/api/table") };
+  return { db, env, notes: post("/api/notes"), sheet: post("/api/sheet"), table: post("/api/table"),
+    carried: async (key = env.SHEETS_KEY) => (await worker.fetch(new Request("https://site.example/api/chat", { headers: { Authorization: `Bearer ${key}` } }), env)).json() };
 }
 const erika = { character: "erika", word: "foxglove" };
 const save = { ...erika, action: "save" };
@@ -126,4 +127,22 @@ test("chat on the party table", async () => {
   assert.equal((await table({})).chat.length, 1);
   for (const bad of [{ character: "nobody", text: "Hi" }, { character: "jeff", text: " " }, { character: "jeff", text: "x".repeat(1001) }]) assert.equal((await table({ chat: "say", ...bad })).status, 400);
   assert.equal((await table({ chat: "say", character: "jeff", text: "Hi", password: "guess" })).status, 401);
+});
+
+test("the program gets what's on the party table, and never a private note", async () => {
+  const { notes, table, carried } = setup();
+  await notes(claim);
+  await notes({ ...save, text: "Private." });
+  await notes({ ...save, text: "For Jeff.", to: ["jeff"] });
+  assert.deepEqual(await carried(), { chat: [], notes: [] });
+  const [note] = (await notes({ ...save, text: "For all.", to: "party" })).notes;
+  await notes({ ...save, text: "Second.", to: "party" });
+  await table({ chat: "say", character: "jeff", text: "Thanks." });
+  const now = await carried();
+  assert.deepEqual(now.notes.map(n => [n.who, n.text]), [["erika", "For all."], ["erika", "Second."]]);
+  assert.deepEqual(now.chat.map(c => [c.who, c.text]), [["jeff", "Thanks."]]);
+  assert.deepEqual(Object.keys(now.notes[0]).sort(), ["at", "id", "text", "who"]);
+  await notes({ ...save, id: note.id, text: "Only mine now." });
+  assert.deepEqual((await carried()).notes.map(n => n.text), ["Second."]);
+  assert.equal((await carried("guess")).chat, undefined);
 });

@@ -1,4 +1,5 @@
-// Chat on the party table. It is talk between players: it never goes to Discord or to the program, so it is never a turn.
+// Chat on the party table. It is talk between players: it never goes through the webhook, so it is never a turn.
+// The program copies it, and the notes on the table, to Discord's table talk.
 import world from "../public/data/world.json" with { type: "json" };
 import { answer } from "./shared.js";
 

@@ -124,6 +124,15 @@ export async function talkFor(request, env) {
   return answer(200, { talk: results.map(t => ({ ...t, gone: Boolean(t.gone) })) });
 }
 
+/** What's on the party table now. The program compares it with what it has already put in Discord. */
+export async function chatFor(request, env) {
+  if (!env.SHEETS) return answer(503, { error: "No database." });
+  if (!(await isProgram(request, env))) return answer(401, { error: "Wrong key." });
+  await prepare(env);
+  const [chat, notes] = await Promise.all([recentChat(env), sharedNotes(env)]);
+  return answer(200, { chat, notes: notes.slice(0, 100).reverse() }); // a list under 100 is complete
+}
+
 async function subscribe({ alerts, endpoint, character }, env) {
   if (typeof endpoint !== "string" || endpoint.length > 1000 || !PUSH.test(endpoint)) return answer(400, { error: "This browser’s alerts aren’t supported." });
   if (alerts === "off") {
