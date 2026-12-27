@@ -18,6 +18,7 @@ import art
 import claude_dm
 import dm
 import sheets
+import table
 from claude_dm import ClaudeError
 from discord_api import Discord, DiscordError, split_text
 from github import GitHubError, Repository
@@ -25,6 +26,7 @@ from sheets import SheetsError
 from website import PROGRESS, WORLD, publish
 from game import Game, NotesError, load_characters, load_notes, next_cutoff, scramble
 
+TICK = "\N{GAME DIE}"
 NOON = datetime(2026, 12, 26, 12, 0).timestamp()
 PARTY = {name: f"# {name}" for name in ("Jeff Ironwood-Hunt", "Erika", "William", "Quinlan", "Maegen")}
 CAMPAIGN, _ = dm.load_campaign(dm.DEFAULTS)
@@ -80,17 +82,23 @@ class Table(unittest.TestCase):
         self.config = dict(dm.DEFAULTS, channel_id="1")
         self.notes, self.site, self.archive = {}, None, None
         self.sheets, self.sheet_reads = {}, []
+        self.shown, self.table_error = [], None
         self.game = self.new_game()
 
     def new_game(self):
         return Game(self.discord, self.config, self.data, PARTY, CAMPAIGN, self.notes, self.site, self.archive, ask=self.ask,
-                    read_sheets=self.read_sheets, now=lambda: self.clock, log=self.logs.append)
+                    read_sheets=self.read_sheets, send_table=self.send_table, now=lambda: self.clock, log=self.logs.append)
 
     def read_sheets(self, address, key=""):
         self.sheet_reads.append(key)
         if isinstance(self.sheets, Exception):
             raise self.sheets
         return self.sheets
+
+    def send_table(self, address, key, contents):
+        if self.table_error:
+            raise self.table_error
+        self.shown.append(json.loads(json.dumps(contents)))
 
     def ask(self, prompt, schema, folder, model):
         self.prompts.append(prompt)
@@ -300,8 +308,8 @@ class WebsiteTurns(Table):
         self.begin("jeff")
         self.website("News", "I steal the boat")
         self.website("erika", "I steal the boat")
-        self.website("Erika", "!go")
-        self.website("Jeff", "!away")
+        self.website("Erika", "!play William")
+        self.website("Jeff", "!away for good")
         self.assertEqual(list(self.game.state["players"]), ["jeff"])
         self.assertFalse(self.game.played()[JEFF]["away"])
         self.assertEqual((self.prompts, self.discord.posts), ([], []))
@@ -746,6 +754,114 @@ class PasteOnWindows(unittest.TestCase):
 
     def test_ctrl_v(self):
         self.assertEqual(self.paste("\x16\r", clipboard="from the clipboard"), ["from the clipboard", False])
+
+
+class WebsiteOnly(Table):
+    """Someone who plays the whole game on the website and never sees Discord."""
+
+    def setUp(self):
+        super().setUp()
+        self.config["sheets_key"] = "k"
+
+    def join(self, name):
+        return self.website(name, "\N{WAVING HAND SIGN} joined the game")
+
+    def test_a_whole_round(self):
+        self.game.tick()
+        self.join("Quinlan")
+        self.assertEqual(self.shown[-1]["players"], {"quinlan": {"mode": "wait", "away": False, "skipping": False}})
+        self.says("jeff", "!play jeff")
+        self.replies = [scene(scene="A bell rings.", recap="A bell rang.", secret_notes="TWIST",
+                              roll_for=[{"character": "Quinlan", "reason": "to climb"}])]
+        self.website("Quinlan", "!start")
+        now = self.shown[-1]
+        self.assertEqual((now["started"], now["round"], now["recap"]), (True, 1, "A bell rang."))
+        self.assertEqual(now["rounds"][-1]["scene"], "A bell rings.")
+        self.assertEqual((sorted(now["waiting"]), now["to_roll"]), (["jeff", "quinlan"], {"quinlan": "to climb"}))
+        self.assertEqual([s["writing"] for s in self.shown[-2:]], [True, False])
+        self.game.state["retry_at"] = self.clock + 30
+        self.website("Quinlan", "? how old is it")
+        self.assertEqual(self.shown[-1]["rounds"][-1]["answers"],
+                         [{"asked": [{"who": "quinlan", "text": "how old is it"}], "answer": ""}])
+        self.replies = [{"answer": "Very old."}]
+        self.later(1)
+        self.website("Quinlan", f"{TICK} rolled **17** on a d20")
+        self.website("Quinlan", "I become a heron")
+        now = self.shown[-1]
+        self.assertEqual(now["rounds"][-1], {
+            "number": 1, "scene": "A bell rings.", "turns": [{"who": "quinlan", "text": "I become a heron"}],
+            "rolls": {"quinlan": 17},
+            "answers": [{"asked": [{"who": "quinlan", "text": "how old is it"}], "answer": "Very old."}]})
+        self.assertEqual((now["waiting"], now["to_roll"]), (["jeff"], {}))
+        self.replies = [scene(scene="Up it flies.", background=[{"character": JEFF, "event": "Held the rope."}])]
+        self.website("Quinlan", "!go")
+        now = self.shown[-1]
+        self.assertEqual([r["scene"] for r in now["rounds"]], ["A bell rings.", "Up it flies."])
+        self.assertEqual(now["rounds"][0]["turns"], [{"who": "quinlan", "text": "I become a heron"}])
+        self.assertEqual(now["background"], {"jeff": ["Held the rope."]})
+        self.website("Quinlan", "!skip")
+        self.assertTrue(self.shown[-1]["players"]["quinlan"]["skipping"])
+        self.assertNotIn("TWIST", json.dumps(self.shown))
+
+    def test_joining_is_not_a_turn(self):
+        self.begin("jeff")
+        self.join("Quinlan")
+        self.assertEqual(self.shown[-1]["rounds"][-1]["turns"], [])
+        self.assertIn("quinlan", self.shown[-1]["waiting"])
+
+    def test_sent_when_something_changes_and_now_and_then(self):
+        self.begin("jeff")
+        self.later(1)
+        count = len(self.shown)
+        self.later(1)
+        self.assertEqual(len(self.shown), count)
+        self.later(10)
+        self.assertEqual(len(self.shown), count + 1)
+
+    def test_trouble_never_holds_up_the_game(self):
+        self.table_error = SheetsError("The website answered 401", 401)
+        self.begin("jeff")
+        self.says("jeff", "I knock")
+        self.says("jeff", "!go")
+        self.later(5)
+        self.assertEqual(self.discord.posts, ["The river hums."])
+        self.assertEqual(len([line for line in self.logs if "play page" in line]), 1)
+        self.table_error = None
+        self.later(2)
+        self.assertEqual(self.shown[-1]["round"], 2)
+
+    def test_a_game_saved_before_the_play_page(self):
+        self.begin("jeff")
+        saved = self.data / "state.json"
+        state = json.loads(saved.read_text(encoding="utf-8"))
+        del state["rounds"]
+        saved.write_text(json.dumps(state), encoding="utf-8")
+        self.game = self.new_game()
+        self.game.tick()
+        self.assertEqual(self.shown[-1]["rounds"][0]["scene"], "The river hums.")
+
+    def test_sending_over_http(self):
+        seen = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_PUT(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                seen.append((self.path, self.headers["Authorization"], body))
+                self.send_response(200 if len(seen) == 1 else 401)
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        address = f"http://127.0.0.1:{server.server_port}"
+        table.send(address, "k", {"round": 1})
+        self.assertEqual(seen, [("/api/table", "Bearer k", {"round": 1})])
+        with self.assertRaises(SheetsError):
+            table.send(address, "k", {})
 
 
 class Dice(Table):

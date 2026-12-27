@@ -16,6 +16,7 @@ import art
 import claude_dm
 import record
 import sheets
+import table
 import website
 from claude_dm import ClaudeError
 from discord_api import DiscordError, sent_at, split_text
@@ -26,6 +27,10 @@ from website import slug
 TICK = "\N{GAME DIE}"
 # What the website's dice button posts. Trusted only from a webhook, since anyone can type it.
 WEBSITE_ROLL = re.compile(TICK + r" rolled \*\*(\d{1,2})\*\* on a d20")
+# What the website posts when someone takes their seat there.
+WEBSITE_JOIN = "\N{WAVING HAND SIGN} joined the game"
+# A website player's own choices. Nothing here can take another character's seat.
+WEBSITE_COMMANDS = ("!start", "!go", "!skip", "!away", "!wait", "!around")
 ORDINARY_MESSAGE_TYPES = (0, 19)  # a new message, or a reply
 MISSES_BEFORE_NOT_WAITING = 2
 ONLY_ROLLED_SECONDS = 600  # time to add words after a roll
@@ -37,6 +42,8 @@ PICTURES_PER_ROUND = 2
 SHEETS_EVERY_SECONDS = 300
 SHEETS_SETTLE_SECONDS = 300  # lets a player finish writing before a portrait is made
 LONGEST_PORTRAIT = 2000
+TABLE_EVERY_SECONDS = 600  # tells the website that this computer is on
+TABLE_RETRY_SECONDS = 60
 
 HELP = """**How to play**
 Say what your character does, in plain words. That's it. You can add to it or edit it until the round closes.
@@ -84,6 +91,7 @@ def new_state():
         "facts": [],
         "next_fact": 1,
         "scenes": [],
+        "rounds": [],  # for the website's play page: recent rounds as the players saw them
         "story": [],  # for the website: one entry per chapter
         "places": [],  # for the website: where the party has been
         "pictured": [],  # names of what an art prompt has been posted for
@@ -181,7 +189,7 @@ def load_notes(folder="", scrambled=None):
 
 class Game:
     def __init__(self, discord, config, data, characters, campaign, notes=None, site=None, archive=None,
-                 ask=claude_dm.ask, read_sheets=sheets.read, now=time.time, log=print):
+                 ask=claude_dm.ask, read_sheets=sheets.read, send_table=table.send, now=time.time, log=print):
         self.discord = discord
         self.config = config
         self.data = Path(data)
@@ -196,6 +204,10 @@ class Game:
         self.sheets_read_at = 0
         self.sheets_trouble = None
         self.portraits_after = 0
+        self.send_table = send_table
+        self.table_sent = None
+        self.table_after = 0
+        self.table_trouble = None
         self.now = now
         self.log = log
         self.channel = config["channel_id"]
@@ -204,6 +216,8 @@ class Game:
         if self.state_file.exists():
             self.state.update(json.loads(self.state_file.read_text(encoding="utf-8")))
 
+        if self.state["started"] and not self.state["rounds"]:  # saved before the play page existed
+            self.add_round(self.state["scenes"][-1]["scene"])
         if self.state["from_notes"] and not self.notes:
             raise NotesError("This story needs its campaign notes, and they're missing. Download the ZIP again.")
 
@@ -313,6 +327,7 @@ class Game:
             self.save()
         if state["questions"] and self.may_call():
             self.answer_questions()
+        actions = {}
         if state["started"]:
             # Read from Discord each time, so edits and deletions count until the close.
             actions = self.turns_in(messages)
@@ -321,6 +336,7 @@ class Game:
         elif state["start_wanted"] and self.may_call():
             self.play({}, state["cursor"])
         self.update_words(SHEETS_EVERY_SECONDS)
+        self.show_table(actions if state["round_start"] == since else {})
         self.update_portraits()
         self.publish()
 
@@ -331,7 +347,11 @@ class Game:
             and bool(text)
             and not text.startswith(("!", "?", "("))
             and not self.website_roll(message)
+            and not self.website_join(message)
         )
+
+    def website_join(self, message):
+        return bool(message.get("webhook_id")) and message["content"].strip() == WEBSITE_JOIN
 
     def website_roll(self, message):
         found = message.get("webhook_id") and WEBSITE_ROLL.fullmatch(message["content"].strip())
@@ -383,7 +403,7 @@ class Game:
         text = message["content"].strip()
         user = self.sender(message)
         if message.get("webhook_id"):
-            if not text or text.startswith(("!", "(")):
+            if not text or text.startswith("(") or text.startswith("!") and text not in WEBSITE_COMMANDS:
                 return False
             if user not in self.state["players"]:
                 self.seat(user, user[len(WEBSITE):])
@@ -394,6 +414,10 @@ class Game:
                 self.roll(player, message)
                 return False
             return self.command(word.lower(), rest, user, player)
+        if self.website_join(message):
+            self.welcome_back(player)
+            self.tick_message(message)
+            return False
         number = self.website_roll(message)
         if number:
             if self.count_roll(player, number, message):
@@ -599,6 +623,7 @@ class Game:
         for name in state["rolls_wanted"]:
             if name not in state["rolls"] and name not in state["rolled_for"]:
                 state["rolled_for"][name] = random.randint(1, 20)
+        self.show_table(actions, writing=True)
         result = self.call(self.scene_prompt(actions, absent, opening), claude_dm.SCENE_SCHEMA)
         if result is None:
             return
@@ -643,6 +668,10 @@ class Game:
             if f"chapter-{result['chapter']}.md" in self.notes:
                 state.update(chapter=result["chapter"], chapter_rounds=0, portraits_due=list(self.played()))
         written = "\n".join(f"{name}: {' / '.join(texts)}" for name, texts in actions.items())
+        if state["rounds"]:
+            state["rounds"][-1].update(
+                turns=[[name, text] for name, texts in actions.items() for text in texts],
+                rolls={**state["rolled_for"], **state["rolls"]})
         state["scenes"] = (state["scenes"] + [{"actions": written, "scene": result["scene"]}])[-RECENT_SCENES:]
 
         now = self.now()
@@ -654,6 +683,7 @@ class Game:
             started=True, round=state["round"] + 1, round_start=last_message,
             deadline=deadline, skips=[], ticked=[], go=False, start_wanted=False,
         )
+        self.add_round(result["scene"])
         if state["rolled_for"]:
             self.queue("\n".join(f"{TICK} The die rolled **{number}** for {name.split()[0]}."
                                  for name, number in state["rolled_for"].items()))
@@ -664,6 +694,33 @@ class Game:
         self.keep_copy()
         self.flush()
         self.log(f"Round {state['round']} is open.")
+
+    def add_round(self, scene):
+        new = {"number": self.state["round"], "scene": scene, "turns": [], "rolls": {}, "answers": []}
+        self.state["rounds"] = (self.state["rounds"] + [new])[-table.ROUNDS_SHOWN:]
+
+    def show_table(self, actions, writing=False):
+        """Keep the website's play page current. A problem here never holds up the game."""
+        address, key, now = self.campaign.get("website"), self.config["sheets_key"], self.now()
+        if not address or not key:
+            return
+        turns = [[name, text] for name, texts in actions.items() for text in texts]
+        done = {**actions, **self.state["rolls"]}
+        contents = table.view(self.state, turns, self.waiting_on(done) if self.state["started"] else [], writing)
+        due = now >= self.table_after
+        if not due and (contents == self.table_sent or self.table_trouble):
+            return
+        trouble = None
+        try:
+            self.send_table(address, key, contents)
+            self.table_sent = contents
+            self.table_after = now + TABLE_EVERY_SECONDS
+        except SheetsError as error:
+            trouble = str(error)
+            self.table_after = now + TABLE_RETRY_SECONDS
+            if trouble != self.table_trouble:
+                self.log(f"The website's play page wasn't updated: {trouble}. The game carries on.")
+        self.table_trouble = trouble
 
     def ask_for_rolls(self, wanted):
         self.state.update(rolls_wanted={}, rolls={}, rolled_for={}, asked_at="", rolled_at=0)
@@ -755,6 +812,9 @@ class Game:
         if result is None:
             return
         self.state["questions"] = []
+        if self.state["rounds"]:
+            asked = [[q["character"], q["text"]] for q in asked]
+            self.state["rounds"][-1]["answers"].append({"asked": asked, "answer": result["answer"]})
         self.queue(result["answer"])
         self.save()
         self.flush()

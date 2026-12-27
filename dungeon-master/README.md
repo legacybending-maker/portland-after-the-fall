@@ -18,7 +18,7 @@ You need a paid Claude plan and a Discord server you own.
 2. Open the `dungeon-master` folder and double-click **Setup.bat**. Windows may warn you about a downloaded file. Choose **More info**, then **Run anyway**.
 3. Follow the questions. Setup installs Python and Claude Code if they're missing, signs you in to Claude, invites the bot, and makes the `#story`, `#table-talk` and `#art-prompts` channels.
 4. The next question is optional: should the program update the website and keep a record of the campaign? If you say yes, a GitHub page opens to make a key. Choose **Only select repositories**, pick the two that setup names, then **Generate token**, and paste the key into the setup window. It lasts a year.
-5. One more optional question makes a key so the program can read players' private notes from the website. Setup shows it and says where it goes in Cloudflare. If the website isn't live yet, run Setup.bat again later to see the key.
+5. The last question makes a key that lets someone play the whole game on the website, and leave the dungeon master private notes there. Say yes unless everyone is on Discord. Setup shows the key and says where it goes in Cloudflare. If the website isn't live yet, run Setup.bat again later to see the key.
 6. Double-click **Start.bat**. Keep its window open or minimized.
 
 ### 3. Protect your plan and your secrets
@@ -44,6 +44,8 @@ Type `!play` and a name in `#story` to take a character, such as `!play Erika`. 
 | `!recap`, `!status`, `!help` | The story so far, who has acted, and these commands |
 
 Turns sent from the campaign website count too. They arrive in `#story` through a Discord webhook named after the character. Someone who has only played there can still type `!play` later and keep their character.
+
+**Nobody needs Discord.** The website's play page sits behind the family password and shows the scenes, answers, dice and whose turn it is, usually within half a minute. A player there can join, act, ask, roll, start the story, move on, skip a round or step away. The game itself still runs in `#story`, so what they write shows up there, and their page shows the actions and questions the other players post.
 
 A round closes two minutes after the last awaited player acts, or at the daily cutoff. If nobody acts, the story holds.
 
