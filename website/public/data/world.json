@@ -11,7 +11,8 @@
     { "name": "Odell", "role": "Letter carrier", "about": "Odell brought the friends an envelope with no sender, at the Lantern Market. Inside was a damp map with nothing on it." },
     { "name": "Lucian Prewitt", "about": "A smiling man at the Lantern Market, with a winch, a stack of small papers and a pen. When Maegen offered her soul for a weapon, he said a signature would do." },
     { "name": "Pim", "role": "Newsboy", "about": "Pim ran out onto the bare riverbed after treasure, and a dozen neighbors ran after him. Soon he was stuck in the mud and sinking." },
-    { "name": "The Giant Sturgeon", "about": "An enormous sturgeon, found thrashing in a shrinking pool on the bare riverbed, right beside Pim the newsboy." }
+    { "name": "The Giant Sturgeon", "about": "An enormous sturgeon, found thrashing in a shrinking pool on the bare riverbed, right beside Pim the newsboy." },
+    { "name": "Rook", "still": true }
   ],
   "questions": [
     { "id": "from", "ask": "Where do you come from?", "hint": "A place, a family, a job you had before the Fall, or a mystery." },
@@ -36,7 +37,9 @@
   ],
   "story": [],
   "moments": [
-    { "chapter": "The River Stands Still", "title": "Horse Quinlan to the Rescue", "caption": "Pim had asked for a horse, so Quinlan became one.", "alt": "Quinlan as a mud-splashed purple horse with a long pink mane, roped up and pulling through deep mud. Barefoot Pim rides on top, laughing and hugging the iron tongue of an enormous bell. Maegen stands on the dock with a boathook while neighbors throw buckets of water, with a wall of river and a green bridge behind them." }
+    { "chapter": "The River Stands Still", "title": "Horse Quinlan to the Rescue", "caption": "Pim had asked for a horse, so Quinlan became one.", "alt": "Quinlan as a mud-splashed purple horse with a long pink mane, roped up and pulling through deep mud. Barefoot Pim rides on top, laughing and hugging the iron tongue of an enormous bell. Maegen stands on the dock with a boathook while neighbors throw buckets of water, with a wall of river and a green bridge behind them." },
+    { "chapter": "The River Stands Still", "title": "Jeff Holds Back the River", "caption": "Jeff raised his hands and held back the southern wall with lines of light.", "alt": "Jeff stands on the wet riverbed with cape flying and both hands raised to a towering wall of green water. Glowing golden lines spread across it like an engineer's drawing, with circles, gears and a bridge. Behind Jeff is a round iron door with light in its seam." },
+    { "chapter": "The River Stands Still", "title": "Jeff Holds Back the River in Motion", "still": true, "caption": "It leaned on him like a tired friend.", "alt": "Golden lines spread from Jeff's raised hands across the wall of water until they form a great glowing lock with a keyhole." }
   ],
   "gallery": [
     {"image": "art/party-walking-away.webp", "caption": "The party heads for the old bridge", "wide": true},
