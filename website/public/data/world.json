@@ -35,6 +35,9 @@
     { "image": "art/map/sturgeon.webp", "lat": 45.6395, "lon": -122.7170, "artWidth": 12 }
   ],
   "story": [],
+  "moments": [
+    { "chapter": "The River Stands Still", "title": "Horse Quinlan to the Rescue", "caption": "Pim had asked for a horse, so Quinlan became one.", "alt": "Quinlan as a mud-splashed purple horse with a long pink mane, roped up and pulling through deep mud. Barefoot Pim rides on top, laughing and hugging the iron tongue of an enormous bell. Maegen stands on the dock with a boathook while neighbors throw buckets of water, with a wall of river and a green bridge behind them." }
+  ],
   "gallery": [
     {"image": "art/party-walking-away.webp", "caption": "The party heads for the old bridge", "wide": true},
     {"image": "art/william-erika-kylie.webp", "caption": "William, Erika and Kylie under the stars", "wide": true},
