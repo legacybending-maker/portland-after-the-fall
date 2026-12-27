@@ -72,16 +72,28 @@ class Discord:
                 return messages
             message_id = page[-1]["id"]
 
-    def post(self, channel, text, nonce=None):
+    def post(self, channel, text, nonce=None, reply_to=None):
         body = {"content": text, "allowed_mentions": {"parse": []}}
+        if reply_to:
+            body["message_reference"] = {"message_id": reply_to, "fail_if_not_exists": False}
         if nonce:
             # Discord drops a repeat with the same nonce, so a retry can't double-post.
             body.update(nonce=nonce, enforce_nonce=True)
         return self.call("POST", f"/channels/{channel}/messages", body)
 
     def react(self, channel, message_id, emoji):
-        emoji = urllib.parse.quote(emoji)
-        self.call("PUT", f"/channels/{channel}/messages/{message_id}/reactions/{emoji}/@me")
+        self.call("PUT", self._reactions(channel, message_id, emoji) + "/@me")
+
+    def unreact(self, channel, message_id, emoji):
+        """Take back the program's own reaction."""
+        self.call("DELETE", self._reactions(channel, message_id, emoji) + "/@me")
+
+    def reactors(self, channel, message_id, emoji):
+        """The ids of the people who reacted with one emoji."""
+        return [user["id"] for user in self.call("GET", self._reactions(channel, message_id, emoji) + "?limit=100")]
+
+    def _reactions(self, channel, message_id, emoji):
+        return f"/channels/{channel}/messages/{message_id}/reactions/{urllib.parse.quote(emoji, safe='')}"
 
 
 def sent_at(message_id):

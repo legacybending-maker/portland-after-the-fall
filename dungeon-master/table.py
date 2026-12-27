@@ -25,7 +25,7 @@ def view(state, turns, waiting, writing=False):
     if rounds:
         rounds[-1].update(turns=_turns(turns), rolls=by_id(state["rolls"]))
         if state["questions"]:
-            asked = [[q["character"], q["text"]] for q in state["questions"]]
+            asked = [[q["character"], q["text"], *([q["id"]] if "id" in q else [])] for q in state["questions"]]
             rounds[-1]["answers"].append({"asked": _turns(asked), "answer": ""})
     return {
         "started": state["started"],
@@ -45,7 +45,8 @@ def view(state, turns, waiting, writing=False):
 
 
 def _turns(pairs):
-    return [{"who": character_id(name), "text": text} for name, text in pairs]
+    """Each is a name, the text and the Discord message id, which older saves don't have."""
+    return [{"who": character_id(name), "text": text, **({"id": rest[0]} if rest else {})} for name, text, *rest in pairs]
 
 
 def send(address, key, contents):

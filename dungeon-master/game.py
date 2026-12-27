@@ -19,6 +19,7 @@ import record
 import sheets
 import stats
 import table
+import talk
 import website
 from claude_dm import ClaudeError
 from discord_api import DiscordError, sent_at, split_text
@@ -63,6 +64,9 @@ If the dungeon master asks you to roll, type `!roll` or use the button on the we
 `!around` always plays around you, and `!wait` makes rounds wait for you again
 Your character is safe whenever you're not here, and does something fitting in the background.
 
+**Chatting**
+Reply or react to another player's message and it's just between the players. It gets a 💬 and doesn't use your turn. To act, write a new message.
+
 **Your character**
 `!sheet` your stats and what you carry, `!sheet Name` someone else's, `!party` everyone's
 The dungeon master keeps these up to date, so there's nothing to write down.
@@ -104,6 +108,11 @@ def new_state():
         "maps": [],  # where everyone is in the newest scene
         "known_maps": [],  # what stays put in places mapped lately
         "rounds": [],  # for the website's play page: recent rounds as the players saw them
+        "chat": {},  # Discord message that is chat, not a turn -> the turn or question it's about
+        "chat_since": "",  # where the round before this one began
+        "talk": {},  # for the play page: turn or question -> Discord's reactions and replies
+        "talk_seen": 0,  # the last reaction or reply taken from the website
+        "site_reactions": {},  # message -> emoji -> who chose it on the website
         "story": [],  # for the website: one entry per chapter
         "places": [],  # for the website: where the party has been
         "pictured": [],  # names of what an art prompt has been posted for
@@ -201,7 +210,8 @@ def load_notes(folder="", scrambled=None):
 
 class Game:
     def __init__(self, discord, config, data, characters, campaign, notes=None, site=None, archive=None,
-                 ask=claude_dm.ask, read_sheets=sheets.read, send_table=table.send, now=time.time, log=print):
+                 ask=claude_dm.ask, read_sheets=sheets.read, send_table=table.send, read_talk=talk.read,
+                 now=time.time, log=print):
         self.discord = discord
         self.config = config
         self.data = Path(data)
@@ -220,6 +230,8 @@ class Game:
         self.table_sent = None
         self.table_after = 0
         self.table_trouble = None
+        self.open_turns = []  # the open round's turns, as name, text and message id
+        self.talk = talk.Talk(self, read_talk)
         self.now = now
         self.log = log
         self.channel = config["channel_id"]
@@ -348,6 +360,7 @@ class Game:
         elif state["start_wanted"] and self.may_call():
             self.play({}, state["cursor"])
         self.update_words(SHEETS_EVERY_SECONDS)
+        self.talk.update()
         self.show_table(actions if state["round_start"] == since else {})
         self.update_portraits()
         self.publish()
@@ -360,6 +373,7 @@ class Game:
             and not text.startswith(("!", "?", "("))
             and not self.website_roll(message)
             and not self.website_join(message)
+            and not self.talk.about(message)
         )
 
     def website_join(self, message):
@@ -390,11 +404,12 @@ class Game:
         return True
 
     def actions_in(self, messages):
-        actions = {}
+        actions, self.open_turns = {}, []
         for message in messages:
             if self.is_action(message):
-                name = self.state["players"][self.sender(message)]["character"]
-                actions.setdefault(name, []).append(message["content"].strip())
+                name, text = self.state["players"][self.sender(message)]["character"], message["content"].strip()
+                actions.setdefault(name, []).append(text)
+                self.open_turns.append([name, text, message["id"]])
         return actions
 
     def tick_off(self, messages):
@@ -404,9 +419,9 @@ class Game:
                 self.save()
                 self.tick_message(message)
 
-    def tick_message(self, message):
+    def tick_message(self, message, mark=TICK):
         try:
-            self.discord.react(self.channel, message["id"], TICK)
+            self.discord.react(self.channel, message["id"], mark)
         except DiscordError:
             pass  # the tick is only a nicety
 
@@ -426,6 +441,8 @@ class Game:
                 self.roll(player, message)
                 return False
             return self.command(word.lower(), rest, user, player)
+        if self.talk.file(message):
+            return False
         if self.website_join(message):
             self.welcome_back(player)
             self.tick_message(message)
@@ -441,7 +458,7 @@ class Game:
                 self.say(f"Welcome! {self.free_characters()} Type `!help` to see how to play.")
         elif text.startswith("?"):
             if self.state["started"] and text.strip("? "):
-                self.state["questions"].append({"character": player["character"], "text": text[1:].strip()})
+                self.state["questions"].append({"character": player["character"], "text": text[1:].strip(), "id": message["id"]})
         elif self.state["started"] and self.is_action(message):
             self.welcome_back(player)
         return False
@@ -714,7 +731,7 @@ class Game:
         written = "\n".join(f"{name}: {' / '.join(texts)}" for name, texts in actions.items())
         if state["rounds"]:
             state["rounds"][-1].update(
-                turns=[[name, text] for name, texts in actions.items() for text in texts],
+                turns=self.open_turns,
                 rolls={**state["rolled_for"], **state["rolls"]})
         state["scenes"] = (state["scenes"] + [{"actions": written, "scene": result["scene"]}])[-RECENT_SCENES:]
 
@@ -724,7 +741,7 @@ class Game:
         if result["big_moment"]:
             deadline = next_cutoff(deadline, self.config["cutoff"])
         state.update(
-            started=True, round=state["round"] + 1, round_start=last_message,
+            started=True, round=state["round"] + 1, chat_since=state["round_start"] or "", round_start=last_message,
             deadline=deadline, skips=[], ticked=[], go=False, start_wanted=False,
         )
         self.add_round(result["scene"])
@@ -753,10 +770,11 @@ class Game:
         address, key, now = self.campaign.get("website"), self.config["sheets_key"], self.now()
         if not address or not key:
             return
-        turns = [[name, text] for name, texts in actions.items() for text in texts]
         done = {**actions, **self.state["rolls"]}
+        turns = self.open_turns if actions else []
         contents = table.view(self.state, turns, self.waiting_on(done) if self.state["started"] else [], writing)
-        contents.update(stats.view(self.state, self.campaign, self.characters), ground=minimap.key())
+        contents.update(stats.view(self.state, self.campaign, self.characters))
+        contents.update(ground=minimap.key(), talk=self.talk.view())
         due = now >= self.table_after
         if not due and (contents == self.table_sent or self.table_trouble):
             return
@@ -857,14 +875,14 @@ class Game:
         self.log(f"The {what} is up to date.")
 
     def answer_questions(self):
-        asked = self.state["questions"]
+        asked = [{"character": q["character"], "text": q["text"]} for q in self.state["questions"]]
         prompt = self.context() + "\n\n# Quick questions to answer\n\n" + json.dumps(asked, ensure_ascii=False, indent=1)
         result = self.call(prompt, claude_dm.ANSWER_SCHEMA)
         if result is None:
             return
-        self.state["questions"] = []
+        asked, self.state["questions"] = self.state["questions"], []
         if self.state["rounds"]:
-            asked = [[q["character"], q["text"]] for q in asked]
+            asked = [[q["character"], q["text"], *([q["id"]] if "id" in q else [])] for q in asked]
             self.state["rounds"][-1]["answers"].append({"asked": asked, "answer": result["answer"]})
         self.queue(result["answer"])
         self.save()

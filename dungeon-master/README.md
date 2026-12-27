@@ -55,6 +55,12 @@ A round closes two minutes after the last awaited player acts, or at the daily c
 
 **Nobody holds up the game.** Rounds never wait for Maegen, but her action counts whenever she posts in time. Anyone who misses two rounds in a row stops being waited for until they post. Characters whose players are away do something small and fitting in the background. When the player returns, the bot tells them what it was, and they can change it.
 
+## Reactions and replies
+
+Players can react to each other's turns and questions, or reply to them, in Discord and on the website's play page. Each side shows what happened on the other. It's only between the players: the dungeon master never sees it, and it never counts as a turn.
+
+In Discord, use **Reply** on another player's message. The program adds 💬 to show it's chat. A reply to the dungeon master's scene, or to your own message, still counts as your turn. Discord shows website reactions as the program's own, because it can't add them in a player's name. This needs the website key from setup.
+
 ## Maps
 
 Each new scene comes with a small map, or one for each place if the party is split. It shows every character, the people who matter, the main structures, the ways out and the known dangers, and nothing the players haven't seen. The dungeon master is told to match it to the scene and keep it steady from round to round. The program draws it from emoji, and the website draws its own from the same positions. Each character's icon is set under `map_icons` in `campaign.json`.
