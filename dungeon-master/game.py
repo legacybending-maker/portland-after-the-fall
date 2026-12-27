@@ -240,6 +240,8 @@ class Game:
         if self.state_file.exists():
             self.state.update(json.loads(self.state_file.read_text(encoding="utf-8")))
 
+        for kept in ("maps", "known_maps"):  # drawn before the grid was made finer
+            self.state[kept] = [minimap.finer(one) for one in self.state[kept]]
         if self.state["started"] and not self.state["rounds"]:  # saved before the play page existed
             self.add_round(self.state["scenes"][-1]["scene"])
         if self.state["from_notes"] and not self.notes:
@@ -705,7 +707,8 @@ class Game:
                 state["party"][item["character"]] = item["status"]
         changes = stats.apply(
             state, self.campaign, self.characters, absent, result["stat_changes"], result["pack_changes"])
-        state["maps"] = minimap.tidy(result["maps"], self.characters, self.campaign.get("map_icons", {}))
+        state["maps"] = minimap.tidy(
+            result["maps"], state["maps"], state["known_maps"], self.characters, self.campaign.get("map_icons", {}))
         state["known_maps"] = minimap.remember(state["known_maps"], state["maps"])
         state["facts"] = [f for f in state["facts"] if f["number"] not in result["facts_retire"]]
         for fact in result["facts_add"]:
