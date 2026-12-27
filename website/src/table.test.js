@@ -23,12 +23,12 @@ function setup(over = {}) {
     FAMILY_PASSWORD: PASSWORD, SHEETS_KEY: KEY, READS: { limit: async () => ({ success: true }) },
     SHEETS: { prepare: sql => d1(sql), batch: async all => { for (const s of all) await s.run(); } }, ...over.env,
   };
-  const ask = async (method, body, headers = {}) => {
-    const r = await worker.fetch(new Request("https://site.example/api/table", { method, headers, body: typeof body === "string" ? body : JSON.stringify(body) }), env, { waitUntil: p => later.push(p) });
+  const ask = async (method, body, headers = {}, path = "table") => {
+    const r = await worker.fetch(new Request("https://site.example/api/" + path, { method, headers, body: typeof body === "string" ? body : JSON.stringify(body) }), env, { waitUntil: p => later.push(p) });
     await Promise.all(later);
     return { status: r.status, ...(await r.json()) };
   };
-  return { db, alerts, put: (table, key = KEY) => ask("PUT", table, { Authorization: `Bearer ${key}` }), read: body => ask("POST", { password: PASSWORD, ...body }) };
+  return { db, alerts, talk: (after = 0, key = KEY) => ask("GET", undefined, { Authorization: `Bearer ${key}` }, `talk?after=${after}`), put: (table, key = KEY) => ask("PUT", table, { Authorization: `Bearer ${key}` }), read: body => ask("POST", { password: PASSWORD, ...body }) };
 }
 const table = (scene, more = {}) => ({ started: true, rounds: [{ number: 1, scene, turns: [], answers: [] }], to_roll: {}, ...more });
 
@@ -53,6 +53,25 @@ test("bad tables and closed doors", async () => {
   assert.equal((await setup({ env: { SHEETS_KEY: "" } }).put(table("a"), "")).status, 401);
   assert.equal((await setup({ env: { FAMILY_PASSWORD: "" } }).read()).status, 503);
   assert.equal((await setup({ env: { READS: { limit: async () => ({ success: false }) } } }).read()).status, 429);
+});
+
+test("players react and reply, and only the program hears it all", async () => {
+  const s = setup();
+  await s.put(table("Fog.", { rounds: [{ number: 1, scene: "Fog.", turns: [{ who: "jeff", text: "I climb.", id: "111" }], answers: [{ asked: [{ who: "erika", text: "Why?", id: "222" }], answer: "" }] }] }));
+  const react = more => s.read({ talk: "react", to: "111", character: "erika", emoji: "😂", ...more });
+  const reply = more => s.read({ talk: "reply", to: "222", character: "jeff", text: " Because! ", ...more });
+  assert.deepEqual((await react()).talk, [{ to: "111", who: "erika", emoji: "😂", text: "" }]);
+  assert.equal((await react()).talk.length, 1);
+  assert.equal((await reply()).talk[1].text, "Because!");
+  assert.equal((await s.read()).talk.length, 2);
+  for (const bad of [react({ to: "999" }), react({ to: undefined }), react({ emoji: "x" }), react({ character: "nobody" }), reply({ text: " " }), reply({ text: "x".repeat(301) })]) assert.equal((await bad).status, 400);
+  assert.equal((await reply({ password: "guess" })).status, 401);
+
+  const first = (await s.talk()).talk;
+  assert.deepEqual(first.map(t => [t.to, t.who, t.emoji || t.text, t.gone]), [["111", "erika", "😂", false], ["222", "jeff", "Because!", false]]);
+  assert.equal((await react({ on: false })).talk.length, 1);
+  assert.deepEqual((await s.talk(first[1].n)).talk.map(t => [t.emoji, t.gone]), [["😂", true]]);
+  assert.equal((await s.talk(0, "wrong")).status, 401);
 });
 
 test("alerts go to the right people", () => {

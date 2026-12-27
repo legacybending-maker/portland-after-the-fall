@@ -80,6 +80,7 @@ export default {
     if (route === "POST /api/sheet") return sheets.edit(request, env);
     if (route === "PUT /api/table") return table.put(request, env, ctx);
     if (route === "POST /api/table") return table.read(request, env);
+    if (route === "GET /api/talk") return table.talkFor(request, env);
     if (!pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     return answer(404, { error: "Nothing here." });
   },
