@@ -1,9 +1,10 @@
 // Serves the site and passes "What do you do?" posts to the family's Discord.
-// Character pages are in sheets.js. These secrets live only in Cloudflare:
+// Character pages are in sheets.js and the play page in table.js. These secrets live only in Cloudflare:
 // FAMILY_PASSWORD, DISCORD_WEBHOOK and SHEETS_KEY.
 import world from "../public/data/world.json" with { type: "json" };
 import { answer, familyIsOpen, isFamily, tooFast } from "./shared.js";
 import * as sheets from "./sheets.js";
+import * as table from "./table.js";
 
 const MAX_TEXT = 1500; // Discord allows 2000 characters
 const WEBHOOK = /^https:\/\/(?:\w+\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d+\/[\w-]+$/;
@@ -20,6 +21,9 @@ export function toMessage(kind, text) {
 
 /** The dungeon master program looks for exactly this wording. */
 export const rollMessage = n => `🎲 rolled **${n}** on a d20`;
+
+/** Buttons on the play page. The program knows these exact texts. */
+const BUTTONS = { join: "👋 joined the game", start: "!start", go: "!go", skip: "!skip", away: "!away", wait: "!wait", around: "!around" };
 
 /** A fair 1 to 20. Bytes of 240 and up are thrown away, since they would favor low numbers. */
 export function d20() {
@@ -38,7 +42,8 @@ async function act(request, env) {
   if (!(await isFamily(body.password, env))) return answer(401, { error: "That isn’t the family password." });
   const who = world.characters.find(c => c.id === body.character);
   const roll = body.kind === "roll" ? d20() : 0;
-  const text = roll ? rollMessage(roll) : String(body.text || "").trim();
+  const button = Object.hasOwn(BUTTONS, body.kind) ? BUTTONS[body.kind] : "";
+  const text = roll ? rollMessage(roll) : button || String(body.text || "").trim();
   if (!who) return answer(400, { error: "Choose who you are first." });
   if (!text.replace(/^[?\s]+/, "")) return answer(400, { error: "Write something first." });
   if (text.length > MAX_TEXT) return answer(400, { error: `That’s too long. Keep it under ${MAX_TEXT} characters.` });
@@ -51,7 +56,7 @@ async function act(request, env) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         username: who.name, // the dungeon master matches this to the player
-        content: roll ? text : toMessage(body.kind, text),
+        content: roll || button ? text : toMessage(body.kind, text),
         avatar_url: portrait ? new URL("/" + portrait, request.url).href : undefined,
         allowed_mentions: { parse: [] },
       }),
@@ -66,13 +71,15 @@ async function act(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     const route = `${request.method} ${pathname}`;
     if (route === "GET /api/act") return answer(200, { ready: ready(env) });
     if (route === "POST /api/act") return act(request, env);
     if (route === "GET /api/sheets") return sheets.list(request, env);
     if (route === "POST /api/sheet") return sheets.edit(request, env);
+    if (route === "PUT /api/table") return table.put(request, env, ctx);
+    if (route === "POST /api/table") return table.read(request, env);
     if (!pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     return answer(404, { error: "Nothing here." });
   },
