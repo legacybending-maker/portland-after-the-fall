@@ -8,7 +8,8 @@
     { "id": "william", "name": "William", "role": "Bard and hermit machinist", "about": "Hears what old machinery is trying to say, and usually has the right tool to answer it.", "companion": "Travels with Kylie the opossum", "portrait": "art/william.webp", "colour": "#5db3b5" }
   ],
   "met": [
-    { "name": "Odell", "role": "Letter carrier", "about": "Odell brought the friends an envelope with no sender, at the Lantern Market. Inside was a damp map with nothing on it." }
+    { "name": "Odell", "role": "Letter carrier", "about": "Odell brought the friends an envelope with no sender, at the Lantern Market. Inside was a damp map with nothing on it." },
+    { "name": "Lucian Prewitt", "about": "A smiling man at the Lantern Market, with a winch, a stack of small papers and a pen. When Maegen offered her soul for a weapon, he said a signature would do." }
   ],
   "questions": [
     { "id": "from", "ask": "Where do you come from?", "hint": "A place, a family, a job you had before the Fall, or a mystery." },
