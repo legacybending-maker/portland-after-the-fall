@@ -143,7 +143,7 @@ Items seen in artwork are visual direction, not inventory.
 
 ## 7. Companions
 
-**TBD.** No companion is recorded for this character. See [unassigned companions](README.md#known-companions).
+**TBD.** No companion is recorded for this character. See [known companions](README.md#known-companions).
 
 ## 8. Relationships
 
