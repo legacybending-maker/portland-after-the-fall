@@ -25,6 +25,7 @@
       "guide": "It grows by 1 when the party helps people, mends something or brings someone in, and shrinks by 1 when people are exploited, driven out or let down in a way the party sees. Most scenes don't change it. When it is high, more neighbors turn up when it counts."
     }
   ],
+  "map_icons": { "Jeff": "🧭", "Erika": "🍂", "William": "🔧", "Quinlan": "🎭", "Maegen": "🫖" },
   "packs": {
     "Jeff": [
       { "name": "The Contrary Compass", "note": "Magical. Big brass compass that ignores north and points to the nearest thing that needs mending" },

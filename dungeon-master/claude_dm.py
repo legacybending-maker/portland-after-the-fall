@@ -45,6 +45,14 @@ SCENE_SCHEMA = _object(
     party=_list(character=TEXT, status=TEXT),
     stat_changes=_list(character=TEXT, stat=TEXT, change={"type": "integer"}, why=TEXT),
     pack_changes=_list(character=TEXT, item=TEXT, note=TEXT, carried={"type": "boolean"}),
+    maps=_list(
+        name=TEXT,
+        ground={"type": "array", "items": TEXT},
+        things=_list(
+            kind={"type": "string", "enum": ["character", "person", "place"]}, name=TEXT, icon=TEXT,
+            x={"type": "integer"}, y={"type": "integer"}, w={"type": "integer"}, h={"type": "integer"},
+        ),
+    ),
     facts_add=_list(
         label={"type": "string", "enum": ["established", "rumor", "theory"]}, text=TEXT
     ),
