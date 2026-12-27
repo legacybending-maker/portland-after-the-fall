@@ -153,7 +153,8 @@
   const play = (characters, met) => {
     const form = $('act'), said = $('said'), words = $('words'), pass = $('pass'), send = $('send');
     const EVERY = 30, ASLEEP = 25 * 60; // seconds; the program checks in at least every 10 minutes
-    let open = false, seated = false, game = null, heard = 0, now = 0, alertKey = '', all = false, asking = false, drawn = '', sent = [], talk = [], emoji = [], chat = null;
+    let open = false, seated = false, game = null, heard = 0, now = 0, alertKey = '', all = false, asking = false, drawn = '', sent = [], talk = [], emoji = [], chat = null, prompted = '';
+    const hereRolls = {}, die = $('roll'), pip = $('pip'), rolled = $('rolled');
     const names = Object.fromEntries(characters.map(c => [c.id, c.name]));
     const list = v => Array.isArray(v) ? v : [];
     const who = () => form.elements.who.value;
@@ -495,8 +496,23 @@
       const away = Object.keys(game?.players || {}).filter(id => names[id] && !shown.has(id));
       return maps.length ? [...maps, away.length && el('p', { textContent: `Elsewhere: ${and(away)}.` })] : [];
     };
+    // Rolls the dungeon master is still waiting for. The program may take half a minute to read one made here.
+    const rolledHere = id => hereRolls[`${list(game?.rounds).at(-1)?.number} ${id}`];
+    const toRoll = () => (game?.started && !game.writing ? Object.keys(game.to_roll || {}).filter(id => names[id]) : []);
+    const rollFor = id => `${names[id]}, roll ${game.to_roll[id] || ''}`.trim().replace(/[.!]*$/, '') + '.';
+    const rollsView = () => toRoll().length ? [el('section', { className: 'rolls' }, el('h3', { textContent: 'The dungeon master asked for a roll' }),
+      ...toRoll().map(id => {
+        const n = rolledHere(id);
+        return el('div', {}, el('p', { textContent: n ? `${names[id]} rolled ${n}. The dungeon master will use it.` : rollFor(id) }),
+          !n && id === who() && el('button', { type: 'button', className: 'big', textContent: 'Roll the die', onclick: () => {
+            die.scrollIntoView({ block: 'center' });
+            die.focus({ preventScroll: true });
+            die.click();
+          } }));
+      }))] : [];
     const roundView = r => el('section', { className: 'round' },
       el('h2', { textContent: `Round ${r.number}`, id: `round-${r.number}`, tabIndex: -1 }), ...mapsView(r), ...prose(r.scene),
+      ...(r === list(game.rounds).at(-1) ? rollsView() : []),
       ...list(r.answers).flatMap(a => [...list(a?.asked).map(q => line(q?.who, q?.text, `${names[q?.who] || 'Someone'} asked`, q)),
         a?.answer ? el('div', { className: 'answer' }, el('b', { textContent: 'The dungeon master answered' }), ...prose(a.answer)) : null].filter(Boolean)),
       ...list(r.turns).filter(t => t).map(t => line(t.who, textOf(t), '', t)),
@@ -512,10 +528,12 @@
       if (game.writing) return 'The dungeon master is writing the next scene. It takes a minute or two.';
       if (!game.started) return id && !me ? 'The story hasn’t started yet. Join the game below.' : 'The story hasn’t started yet.';
       const others = list(game.waiting).filter(x => x !== id);
-      const rest = [others.length ? `Still waiting for ${and(others)}.` : '', game.closes ? `The round closes by ${new Date(game.closes * 1000).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.` : ''].filter(Boolean).join(' ');
+      const rolling = toRoll().filter(x => x !== id && !rolledHere(x));
+      const rest = [rolling.length ? `The dungeon master asked ${and(rolling)} for a roll.` : '', others.length ? `Still waiting for ${and(others)}.` : '', game.closes ? `The round closes by ${new Date(game.closes * 1000).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.` : ''].filter(Boolean).join(' ');
       const mine = !id ? 'Choose who you are below.'
         : !me ? `${names[id]} hasn’t joined yet. Join below, or just take a turn.`
-        : id in (game.to_roll || {}) ? `${names[id]}, the dungeon master wants a roll ${game.to_roll[id] || ''}`.trim().replace(/[.!]*$/, '') + '. Tap the die.'
+        : id in (game.to_roll || {}) && !rolledHere(id) ? `${names[id]}, the dungeon master wants a roll ${game.to_roll[id] || ''}`.trim().replace(/[.!]*$/, '') + '. Tap the die.'
+        : !turnOf(round, id).length && (rolledHere(id) || round.rolls?.[id]) ? `Your roll is in, ${names[id]}. You can add what you do until the round closes.`
         : turnOf(round, id).length ? `Your turn is in, ${names[id]}. You can add more until the round closes.`
         : me.skipping || me.away ? `${names[id]} is busy in the background. Take a turn whenever you’re back.`
         : `It’s your turn, ${names[id]}.`;
@@ -551,9 +569,14 @@
         chat = null;
         say('The dungeon master started on the scene before you saved your correction. Put it in your next turn.', true);
       }
-      const key = JSON.stringify([game, all, id, seated, talk, sent, chat && [chat.to, chat.kind]]);
+      const key = JSON.stringify([game, all, id, seated, talk, sent, chat && [chat.to, chat.kind], hereRolls]);
       if (key === drawn) return;
       drawn = key;
+      const wanted = seated && toRoll().includes(id) && !rolledHere(id) ? rollFor(id) : '';
+      if (wanted !== prompted && !die.disabled) {
+        if (wanted || rolled.textContent === prompted) rolled.textContent = wanted || 'When the dungeon master asks you for a roll, tap the die.';
+        prompted = wanted;
+      }
       board();
       dispatchEvent(new CustomEvent('table', { detail: seated ? game : null }));
       if (!seated) return;
@@ -624,7 +647,6 @@
     });
 
     // The real number comes from the server. The browser only spins the die.
-    const die = $('roll'), pip = $('pip'), rolled = $('rolled');
     const any = () => 1 + Math.floor(Math.random() * 20);
     die.addEventListener('click', async () => {
       if (open && !who()) {
@@ -635,7 +657,7 @@
       die.disabled = true;
       die.classList.add('rolling');
       rolled.textContent = 'Rolling…';
-      const wanted = who() in (game?.to_roll || {});
+      const wanted = toRoll().includes(who()) && !rolledHere(who()), slot = `${list(game?.rounds).at(-1)?.number} ${who()}`;
       const spin = setInterval(() => { pip.textContent = any(); }, 70);
       const [reply] = await Promise.all([
         open ? post({ kind: 'roll' }).catch(() => ({ error: 'No connection, so that roll may not have counted. Look for it above in a minute before you try again.' })) : { roll: any() },
@@ -648,6 +670,7 @@
       pip.textContent = n || '?';
       const cheer = n === 20 ? 'A natural 20! ' : n === 1 ? 'A natural 1. Oh dear. ' : n ? `You rolled ${n}. ` : '';
       rolled.textContent = cheer + (reply.error || (!open ? 'Just for practice: rolls count once the website is connected to the game.' : wanted ? 'The dungeon master will use it.' : 'Nobody asked for a roll, so this one is just for fun.'));
+      if (n && wanted && open) { hereRolls[slot] = n; draw(); }
     });
 
     form.addEventListener('submit', async e => {
