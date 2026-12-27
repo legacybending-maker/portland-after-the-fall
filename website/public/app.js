@@ -131,7 +131,7 @@
   const play = characters => {
     const form = $('act'), said = $('said'), words = $('words'), pass = $('pass'), send = $('send');
     const EVERY = 30, ASLEEP = 25 * 60; // seconds; the program checks in at least every 10 minutes
-    let open = false, seated = false, game = null, heard = 0, now = 0, alertKey = '', all = false, asking = false, drawn = '', waiting = null;
+    let open = false, seated = false, game = null, heard = 0, now = 0, alertKey = '', all = false, asking = false, drawn = '', waiting = null, talk = [], emoji = [], chat = null;
     const names = Object.fromEntries(characters.map(c => [c.id, c.name]));
     const list = v => Array.isArray(v) ? v : [];
     const who = () => form.elements.who.value;
@@ -166,10 +166,59 @@
     const post = body => call('api/act', { character: who(), ...body });
 
     const turnOf = (round, id) => list(round.turns).filter(t => t?.who === id);
-    const line = (id, text, label) => {
+
+    // Reactions and replies under a turn or question: the website's own, and Discord's from the program.
+    const tell = async (to, body) => {
+      if (!who()) return { error: 'Choose who you are below first.' };
+      const r = await call('api/table', { to, character: who(), ...body }).catch(() => ({ error: 'No connection. Try again in a moment.' }));
+      if (r.talk) ({ talk } = r);
+      return r;
+    };
+    const talkUnder = t => {
+      if (!t?.id) return null;
+      const here = talk.filter(x => x?.to === t.id), away = game?.talk?.[t.id] || {}, given = new Map();
+      const give = (sign, id) => given.set(sign, (given.get(sign) || new Set()).add(id));
+      here.filter(x => x.emoji).forEach(x => give(x.emoji, x.who));
+      list(away.reactions).forEach(x => list(x?.who).forEach(id => give(x.emoji, id)));
+      const mine = sign => here.some(x => x.emoji === sign && x.who === who());
+      const note = el('p', { className: 'note bad' });
+      note.setAttribute('role', 'status');
+      const show = r => { if (r.error) note.textContent = r.error; else { chat = null; draw(); } };
+      const react = async (sign, on) => show(await tell(t.id, { talk: 'react', emoji: sign, on }));
+      const chip = (sign, label, act, pressed) => {
+        const b = el('button', { type: 'button', textContent: label, onclick: act });
+        if (sign) b.setAttribute('aria-label', label === sign ? `React with ${sign}` : `${sign} from ${and([...given.get(sign)])}`);
+        if (pressed !== undefined) b.setAttribute('aria-pressed', pressed);
+        return b;
+      };
+      const opened = chat?.to === t.id ? chat.kind : '';
+      const turnTo = kind => () => { chat = opened === kind ? null : { to: t.id, kind, text: '', focus: true }; draw(); };
+      const toggle = (kind, label) => { const b = chip('', label, turnTo(kind)); b.setAttribute('aria-expanded', opened === kind); return b; };
+      const parts = [
+        ...[...here.filter(x => x.text), ...list(away.replies)].map(x => el('p', { className: 'reply' }, el('b', { textContent: `${names[x?.who] || 'Someone'}: ` }), String(x?.text || ''))),
+        el('div', { className: 'chips' }, ...[...given].map(([sign, ids]) => chip(sign, `${sign} ${ids.size}`, () => react(sign, !mine(sign)), mine(sign))),
+          toggle('react', 'React'), toggle('reply', 'Reply'))
+      ];
+      if (opened === 'react') parts.push(el('div', { className: 'chips' }, ...list(emoji).map(sign => chip(sign, sign, () => react(sign, !mine(sign)), mine(sign)))));
+      if (opened === 'reply') {
+        const box = el('input', { type: 'text', maxLength: 300, required: true, value: chat.text, id: 'reply', autocomplete: 'off' });
+        box.oninput = () => { chat.text = box.value; };
+        const go = el('button', { textContent: 'Send' });
+        const f = el('form', { className: 'answerback' }, el('label', { htmlFor: 'reply', textContent: 'Your reply. It isn’t a turn, just talk between players.' }), el('div', {}, box, go));
+        f.onsubmit = async e => {
+          e.preventDefault();
+          go.disabled = true;
+          show(await tell(t.id, { talk: 'reply', text: box.value }));
+          go.disabled = false;
+        };
+        parts.push(f);
+      }
+      return el('div', { className: 'chat' }, ...parts, note);
+    };
+    const line = (id, text, label, turn) => {
       const c = characters.find(x => x.id === id);
       return el('div', { className: 'said' }, c && el('img', { src: c.portraitStill || c.portrait, alt: '' }),
-        el('div', {}, el('b', { textContent: label || names[id] || '' }), ...prose(text)));
+        el('div', {}, el('b', { textContent: label || names[id] || '' }), ...prose(text), talkUnder(turn)));
     };
 
     // Where everyone stands as the round begins, one map for each place the party is in.
@@ -247,9 +296,9 @@
     };
     const roundView = r => el('section', { className: 'round' },
       el('h2', { textContent: `Round ${r.number}` }), ...mapsView(r), ...prose(r.scene),
-      ...list(r.answers).flatMap(a => [...list(a?.asked).map(q => line(q?.who, q?.text, `${names[q?.who] || 'Someone'} asked`)),
+      ...list(r.answers).flatMap(a => [...list(a?.asked).map(q => line(q?.who, q?.text, `${names[q?.who] || 'Someone'} asked`, q)),
         a?.answer ? el('div', { className: 'answer' }, el('b', { textContent: 'The dungeon master answered' }), ...prose(a.answer)) : null].filter(Boolean)),
-      ...list(r.turns).map(t => line(t?.who, t?.text)),
+      ...list(r.turns).map(t => line(t?.who, t?.text, '', t)),
       ...Object.entries(r.rolls || {}).map(([id, n]) => line(id, `rolled **${n}**`)));
 
     // One plain sentence on what is needed, for whoever this device plays.
@@ -283,7 +332,7 @@
       $('state').hidden = !seated;
       $('scenes').hidden = !seated;
       $('state').textContent = need();
-      const rounds = list(game?.rounds), key = JSON.stringify([game, all, id, seated]);
+      const rounds = list(game?.rounds), key = JSON.stringify([game, all, id, seated, talk, chat && [chat.to, chat.kind]]);
       $('earlier').hidden = !seated || all || rounds.length < 2;
       if (waiting && turnOf(rounds.at(-1) || {}, waiting.who).some(t => String(t.text).includes(waiting.text))) {
         waiting = null;
@@ -294,12 +343,14 @@
       board();
       dispatchEvent(new CustomEvent('table', { detail: seated ? game : null }));
       if (!seated) return;
-      const busy = list(game?.background?.[id]);
+      const busy = list(game?.background?.[id]), typing = document.activeElement?.id === 'reply';
       $('scenes').replaceChildren(...[
         game?.recap && (all || !rounds.length) && el('section', { className: 'round' }, el('h2', { textContent: 'The story so far' }), ...prose(game.recap)),
         ...(all ? rounds : rounds.slice(-1)).map(roundView),
         busy.length && el('section', { className: 'round' }, el('h2', { textContent: `While ${names[id]} was busy` }), el('ul', {}, ...busy.map(t => el('li', {}, ...rich(t)))))
       ].filter(Boolean));
+      if ($('reply') && (typing || chat?.focus)) $('reply').focus(); // new talk arriving must not interrupt someone writing
+      if (chat) chat.focus = false;
     };
 
     // Everyone's stats, with this device's own character first.
@@ -322,7 +373,7 @@
         const r = await call('api/table', {});
         if (r.error) { if (!seated) $('knock').textContent = r.error; }
         else {
-          ({ table: game, heard, now, alertKey } = r);
+          ({ table: game, heard, now, alertKey, talk = [], emoji = [] } = r);
           $('knock').textContent = '';
           seat(true);
         }

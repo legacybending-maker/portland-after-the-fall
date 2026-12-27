@@ -64,6 +64,7 @@ Everything needed to play without Discord is at `#play`, behind the family passw
 - **Mini-maps:** a round can have `maps`, one for each place the party is in. The program chooses the squares and icons, and Discord shows the same ones. The page draws the ground from a letter for each square (`GROUND` in `public/app.js`).
 - **Stats and packs:** the program keeps them and sends their names, limits and meanings, so the page has none of its own. They show on the play page, and on a character's page once the device has the family password. Nothing about them is in this repository's files for the site.
 - **Buttons:** joining, starting, skipping, being away and moving on post exact texts that the program knows. They are listed as `BUTTONS` in `worker.js`.
+- **Reactions and replies:** players can react to each other's turns and questions with an emoji or a short reply. This is talk between players, so it never goes through the webhook and never counts as a turn. The site keeps it in its own database. The program copies it to Discord from `GET /api/talk`, and sends Discord's reactions and replies back as `talk` in the table.
 - **Alerts:** a player can turn on alerts for their device. They use the browser's own push service, so nobody gives an email or phone number. The alert says only that there is news. The site makes its own signing key and keeps it in the database. On an iPhone, the page must be added to the Home Screen first.
 - Tests: run `npm test` in this folder.
 

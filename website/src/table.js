@@ -5,9 +5,14 @@ import { answer, familyIsOpen, isFamily, isProgram } from "./shared.js";
 
 const MAX_TABLE = 400_000;
 const MAX_ALERTS = 8; // devices for each character
+const MAX_REPLY = 300;
+const MAX_REPLIES = 40; // under one turn or question
+const TALK_KEPT = 60 * 24 * 3600; // seconds
+export const EMOJI = ["❤️", "😂", "👏", "😮", "🔥", "😢"];
 const TABLES = [
   "CREATE TABLE IF NOT EXISTS kept (id TEXT PRIMARY KEY, value TEXT, at INTEGER)",
   "CREATE TABLE IF NOT EXISTS alerts (endpoint TEXT PRIMARY KEY, who TEXT, at INTEGER)",
+  "CREATE TABLE IF NOT EXISTS talk (n INTEGER PRIMARY KEY AUTOINCREMENT, target TEXT, who TEXT, emoji TEXT, text TEXT, gone INTEGER, at INTEGER)",
 ];
 // Alerts are only ever sent to the browser makers' own push services.
 const PUSH = /^https:\/\/(?:fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|(?:[\w-]+\.)*push\.apple\.com|(?:[\w-]+\.)*notify\.windows\.com)\//;
@@ -58,8 +63,46 @@ export async function read(request, env) {
   if (!(await isFamily(body?.password, env))) return answer(401, { error: "That isn’t the family password." });
   await prepare(env);
   if (body.alerts) return subscribe(body, env);
-  const [kept, keys] = await Promise.all([recall(env, "table"), alertKeys(env)]);
-  return answer(200, { now: seconds(), heard: kept?.at || 0, table: kept ? JSON.parse(kept.value) : null, alertKey: keys.public });
+  if (body.talk) return addTalk(body, env);
+  const [kept, keys, talk] = await Promise.all([recall(env, "table"), alertKeys(env), shownTalk(env)]);
+  return answer(200, { now: seconds(), heard: kept?.at || 0, table: kept ? JSON.parse(kept.value) : null, talk, emoji: EMOJI, alertKey: keys.public });
+}
+
+/** Reactions and replies between players. They are table talk: they never go through the webhook, so they are never turns. */
+const shownTalk = async env => (await env.SHEETS.prepare("SELECT target AS \"to\", who, emoji, text FROM talk WHERE gone = 0 ORDER BY n").all()).results;
+
+async function addTalk({ talk, to, character, emoji, text, on }, env) {
+  if (!world.characters.some(c => c.id === character)) return answer(400, { error: "Choose who you are first." });
+  const table = JSON.parse((await recall(env, "table"))?.value || "null");
+  const known = list(table?.rounds).some(r => [...list(r?.turns), ...list(r?.answers).flatMap(a => list(a?.asked))].some(t => t?.id && t.id === to));
+  if (!known) return answer(400, { error: "That turn isn’t on the table any more." });
+  const add = (emoji, text, gone) => env.SHEETS.prepare("INSERT INTO talk (target, who, emoji, text, gone, at) VALUES (?, ?, ?, ?, ?, ?)").bind(to, character, emoji, text, gone, seconds());
+  if (talk === "react") {
+    if (!EMOJI.includes(emoji)) return answer(400, { error: "Choose one of the reactions shown." });
+    // A new row each time, so the program also hears when one is taken back.
+    await env.SHEETS.batch([
+      env.SHEETS.prepare("DELETE FROM talk WHERE target = ? AND who = ? AND emoji = ?").bind(to, character, emoji),
+      add(emoji, "", on === false ? 1 : 0),
+    ]);
+  } else {
+    const words = typeof text === "string" ? text.trim() : "";
+    if (!words) return answer(400, { error: "Write something first." });
+    if (words.length > MAX_REPLY) return answer(400, { error: `That’s too long. Keep it under ${MAX_REPLY} characters.` });
+    const { count } = await env.SHEETS.prepare("SELECT count(*) AS count FROM talk WHERE target = ? AND text != ''").bind(to).first();
+    if (count >= MAX_REPLIES) return answer(400, { error: "That’s a long chat already. Take it to the next turn." });
+    await env.SHEETS.batch([env.SHEETS.prepare("DELETE FROM talk WHERE at < ?").bind(seconds() - TALK_KEPT), add("", words, 0)]);
+  }
+  return answer(200, { talk: await shownTalk(env) });
+}
+
+/** The program copies this talk into Discord. It asks for what came after the last one it handled. */
+export async function talkFor(request, env) {
+  if (!env.SHEETS) return answer(503, { error: "No database." });
+  if (!(await isProgram(request, env))) return answer(401, { error: "Wrong key." });
+  await prepare(env);
+  const after = Number(new URL(request.url).searchParams.get("after")) || 0;
+  const { results } = await env.SHEETS.prepare("SELECT n, target AS \"to\", who, emoji, text, gone FROM talk WHERE n > ? ORDER BY n LIMIT 200").bind(after).all();
+  return answer(200, { talk: results.map(t => ({ ...t, gone: Boolean(t.gone) })) });
 }
 
 async function subscribe({ alerts, endpoint, character }, env) {
