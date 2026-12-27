@@ -17,7 +17,7 @@ You need a paid Claude plan and a Discord server you own.
 1. Get `portland-dungeon-master.zip` from the project's Library, where Claude shares files. GitHub's own **Download ZIP** also runs, but it doesn't have the campaign, only a made-up practice story. Right-click the file and choose **Extract All**.
 2. Open the `dungeon-master` folder and double-click **Setup.bat**. Windows may warn you about a downloaded file. Choose **More info**, then **Run anyway**.
 3. Follow the questions. Setup installs Python and Claude Code if they're missing, signs you in to Claude, invites the bot, and makes the `#story`, `#table-talk` and `#art-prompts` channels.
-4. The next question is optional: should the program update the website and keep a record of the campaign? If you say yes, a GitHub page opens to make a key. Choose **Only select repositories**, pick the two that setup names, then **Generate token**, and paste the key into the setup window. It lasts a year.
+4. The next question is optional: should the program update the website, keep a record of the campaign and back up the whole story? If you say yes, a GitHub page opens to make a key. Choose **Only select repositories**, pick the ones that setup names, then **Generate token**, and paste the key into the setup window. It lasts a year.
 5. The last question makes a key that lets someone play the whole game on the website, and leave the dungeon master private notes there. Say yes unless everyone is on Discord. Setup shows the key and says where it goes in Cloudflare. If the website isn't live yet, run Setup.bat again later to see the key.
 6. Setup starts the dungeon master when it finishes. It runs in the background, so you can close the window.
 
@@ -97,6 +97,16 @@ Players can also leave the dungeon master a private note. It is never sent to Di
 
 When the party meets someone who matters or finds a new place, a ready-made prompt appears in `#art-prompts`. Attach the reference sheets it names (they are all in the "Dnd media" Drive folder, and worth saving to your phone), paste the prompt into ChatGPT, and save the result to the Drive folder under the file name it gives. Then tell Claude in the project, who can put it on the website. A prompt describes only what the party has already seen, and there are at most two per round. It's fine to skip any of them.
 
+## The whole story
+
+After every scene and answer, the program writes down the whole game, for reading later or making a book. It is kept in Documents, in "Portland After the Fall - the whole story", and backed up to a private GitHub repository if the GitHub key includes it.
+
+- **Chapters** hold every scene in full, with everyone's actions, questions, answers and dice, what absent characters were doing, and what characters wrote down.
+- **Everything** holds every message in `#story`, word for word, with its time.
+- **Art** holds the full-size pictures that have been added to the repository.
+
+Rounds played before this was added are filled in from the saved games and from Discord. If anything couldn't be recovered, the first page says so. Nothing older is ever removed. It holds the family's own words, so keep the repository private. It has no plot secrets, private notes, `#table-talk` or notes from the website.
+
 ## Good to know
 
 - **The computer must be on and awake.** If it's off, messages wait in Discord and the game catches up later.
@@ -121,6 +131,7 @@ Everything personal lives in `%LOCALAPPDATA%\PortlandDM`, outside this repositor
 | `settle_seconds` | Pause for afterthoughts once everyone has acted | `120` |
 | `check_every_seconds` | How often to look at Discord | `20` |
 | `max_calls_per_day` | Most times to ask Claude in 24 hours | `24` |
+| `book_folder` | Where to keep the copy of the whole story on this computer | a folder in Documents |
 | `model` | A Claude model such as `opus` or `sonnet`. Empty uses your plan's usual one. | empty |
 | `secrets_folder` | A folder to read the campaign from instead of `campaign.dat`: `always.md`, `chapter-0.md`, `chapter-1.md` and so on | empty |
 
@@ -130,7 +141,7 @@ Everything about this campaign is in [campaigns/portland-after-the-fall](campaig
 
 | File | What it holds |
 | --- | --- |
-| `campaign.json` | Where the characters are, who rounds never wait for, channel names, the stats and starting packs, the map icons, the art style, and the GitHub repositories for the website and the record. Leave a repository out to go without it. |
+| `campaign.json` | Where the characters are, who rounds never wait for, channel names, the stats and starting packs, the map icons, the art style, and the GitHub repositories for the website, the record and the whole story. Leave a repository out to go without it. |
 | `guidance.md` | The tone and house rules for the dungeon master |
 | `world.md` | What everyone knows about the setting |
 

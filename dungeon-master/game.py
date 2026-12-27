@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import art
+import book
 import claude_dm
 import journal
 import minimap
@@ -52,6 +53,8 @@ SHEETS_SETTLE_SECONDS = 300  # lets a player finish writing before a portrait is
 LONGEST_PORTRAIT = 2000
 TABLE_EVERY_SECONDS = 600  # tells the website that this computer is on
 TABLE_RETRY_SECONDS = 60
+BOOK_EVERY_SECONDS = 3600  # besides after each scene and answer
+ART_EVERY_SECONDS = 6 * 3600
 
 HELP = """**How to play**
 Say what your character does, in plain words. That's it. You can add to it or edit it until the round closes. A ⌛ means an edit came after the scene was written, so mention it in your next turn.
@@ -220,7 +223,7 @@ def load_notes(folder="", scrambled=None):
 
 class Game:
     def __init__(self, discord, config, data, characters, campaign, notes=None, site=None, archive=None,
-                 ask=claude_dm.ask, read_sheets=sheets.read, send_table=table.send, read_talk=talk.read, read_party=party_table.read,
+                 library=None, book_folder=None, ask=claude_dm.ask, read_sheets=sheets.read, send_table=table.send, read_talk=talk.read, read_party=party_table.read,
                  now=time.time, log=print):
         self.discord = discord
         self.config = config
@@ -231,6 +234,13 @@ class Game:
         self.site = site  # the website's repository, if it follows the story
         self.archive = archive  # the private repository for the record, if there is one
         self.publish_after = {}
+        self.library = library  # the private repository for the whole story in full, if there is one
+        self.book_folder = Path(book_folder) if book_folder else None  # and a copy on this computer
+        self.book = None  # the whole story, read when the game first needs it
+        self.book_files = {}
+        self.book_due = 0
+        self.art_due = 0
+        self.book_trouble = None
         self.ask = ask
         self.read_sheets = read_sheets
         self.sheets_read_at = 0
@@ -382,6 +392,8 @@ class Game:
         self.party_table.update()
         self.show_table(actions if state["round_start"] == since else {})
         self.update_portraits()
+        self.keep_book()
+        self.fetch_art()
         self.publish()
 
     def recall_reasons(self):
@@ -812,6 +824,7 @@ class Game:
         self.queue_art(result["pictures"])
         self.save()
         self.keep_copy()
+        self.book_due = 0
         self.flush()
         self.log(f"Round {state['round']} is open.")
 
@@ -914,8 +927,60 @@ class Game:
             self.publish_one("record", record.render(self.campaign["name"], state, unscramble(state["secret"]),
                              stats.describe_party(state, self.campaign, self.characters)),
                              lambda text: self.archive.save(where, text, "Update the record"))
+        if self.library and self.book_files:
+            self.publish_one("book", json.dumps(self.book_files), lambda _: self.send_book(),
+                             f" Check that {self.campaign['book_repository']} exists and that the GitHub key includes it.")
 
-    def publish_one(self, what, content, send):
+    def send_book(self):
+        for name, text in self.book_files.items():
+            self.library.save(f"{self.state['begun']}/{name}", text, "Update the story")
+
+    def keep_book(self):
+        """Write down the whole story in full. A problem here never holds up the game."""
+        state, now = self.state, self.now()
+        if not state["begun"] or now < self.book_due:
+            return
+        self.book_due = now + BOOK_EVERY_SECONDS
+        kept = self.data / f"book-{state['begun']}.json"
+        try:
+            if not self.book:
+                self.book = json.loads(kept.read_text(encoding="utf-8")) if kept.exists() else (
+                    book.gather(self.data / "saves", state["begun"]))
+            book.absorb(self.book, state, now)
+            since = state["chat_since"] if self.book["messages"] else ""
+            book.add_messages(self.book, self.discord.messages_after(self.channel, since or "0"), since or "0", self.name_of)
+            write_json(kept, self.book)
+            self.book_files = book.files(self.book, self.campaign["name"], [q["text"] for q in state["questions"]])
+            if self.book_folder:
+                book.write(self.book_folder / state["begun"], self.book_files)
+            self.book_trouble = None
+        except (DiscordError, OSError, ValueError) as error:
+            trouble = str(error) if isinstance(error, DiscordError) else type(error).__name__
+            if trouble != self.book_trouble:
+                self.log(f"The full story wasn't written down just now: {trouble}. It will be tried again within the hour.")
+            self.book_trouble = trouble
+
+    def fetch_art(self):
+        """Copy pictures that were added to the private repository to this computer."""
+        if not self.library or not self.book_folder or self.now() < self.art_due:
+            return
+        self.art_due = self.now() + ART_EVERY_SECONDS
+        try:
+            if book.fetch_art(self.library, self.book_folder / "art"):
+                self.art_due = 0
+        except (GitHubError, OSError):
+            self.art_due = self.now() + BOOK_EVERY_SECONDS
+
+    def name_of(self, message):
+        """Who posted something, for the whole story."""
+        sender = self.sender(message)
+        if not sender:
+            return "Dungeon master" if message["author"].get("bot") and not message.get("webhook_id") else "Website"
+        player = self.state["players"].get(sender)
+        name = player["character"] if player else sender[len(WEBSITE):] if sender.startswith(WEBSITE) else "A visitor"
+        return name.split()[0] if player else name
+
+    def publish_one(self, what, content, send, advice=" The GitHub key may have expired. Run Setup.bat to make a new one."):
         mark = hashlib.sha256(content.encode("utf-8")).hexdigest()
         if mark == self.state["published"].get(what) or self.now() < self.publish_after.get(what, 0):
             return
@@ -924,7 +989,7 @@ class Game:
         except GitHubError as error:
             refused = error.status in (401, 403, 404)
             self.publish_after[what] = self.now() + (6 * 3600 if refused else 1800)
-            advice = " The GitHub key may have expired. Run Setup.bat to make a new one." if refused else ""
+            advice = advice if refused else ""
             self.log(f"The {what} wasn't updated: {error}.{advice} The game carries on.")
             return
         self.state["published"][what] = mark
@@ -942,6 +1007,7 @@ class Game:
             asked = [[q["character"], q["text"], *([q["id"]] if "id" in q else [])] for q in asked]
             self.state["rounds"][-1]["answers"].append({"asked": asked, "answer": result["answer"]})
         self.queue(result["answer"])
+        self.book_due = 0
         self.save()
         self.flush()
 

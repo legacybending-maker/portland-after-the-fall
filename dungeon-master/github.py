@@ -4,6 +4,7 @@ import base64
 import http.client
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 
 API = "https://api.github.com"
@@ -23,25 +24,44 @@ class Repository:
         self.contents = f"{api}/repos/{name}/contents/"
 
     def call(self, method, path, body=None):
+        try:
+            return json.loads(self.fetch(method, path, body))
+        except ValueError:
+            raise GitHubError("GitHub's answer made no sense") from None
+
+    def fetch(self, method, path, body=None, wanted="application/vnd.github+json"):
         request = urllib.request.Request(
             self.contents + path, method=method,
             data=None if body is None else json.dumps(body).encode("utf-8"),
         )
         request.add_header("Authorization", "Bearer " + self.key)
-        request.add_header("Accept", "application/vnd.github+json")
+        request.add_header("Accept", wanted)
         request.add_header("User-Agent", "private-family-game")
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
-                return json.loads(response.read())
+                return response.read()
         except urllib.error.HTTPError as error:
             raise GitHubError(f"GitHub answered {error.code}", error.code) from None
-        except (OSError, ValueError, http.client.HTTPException) as error:
+        except (OSError, http.client.HTTPException) as error:
             raise GitHubError(f"Could not reach GitHub ({type(error).__name__})") from None
 
     def read(self, path):
         """A file's version and text, from the main branch."""
         found = self.call("GET", path + "?ref=main")
         return found["sha"], base64.b64decode(found["content"]).decode("utf-8")
+
+    def listing(self, folder):
+        """The files in a folder, or none if there's no such folder."""
+        try:
+            return [f for f in self.call("GET", folder + "?ref=main") if f["type"] == "file"]
+        except GitHubError as error:
+            if error.status == 404:
+                return []
+            raise
+
+    def download(self, path):
+        """A file's bytes, however large."""
+        return self.fetch("GET", urllib.parse.quote(path) + "?ref=main", wanted="application/vnd.github.raw+json")
 
     def save(self, path, text, message, always=False):
         """Write a file on the main branch, unless it already says the same."""
