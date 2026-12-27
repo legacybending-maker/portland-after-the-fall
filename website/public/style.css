@@ -127,7 +127,7 @@ figure{margin:0}figcaption{margin-top:8px;font-weight:500}figure img{width:100%;
 a.who{color:inherit;text-decoration:none}a.who h3{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px;text-decoration-color:var(--rose)}
 .sheettop{background:var(--fir);color:#e8f3ea;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:28px 60px;align-items:start;font-size:20px}
 .sheettop a{color:#ff9fb2;display:inline-flex;min-height:44px;align-items:center}
-.sheettop b{color:#ff9fb2}.sheettop h1{margin:6px 0 8px}.sheettop h2{font-size:34px;margin-top:26px}.sheettop p{margin-top:12px;max-width:60ch}
+.sheettop b{color:#ff9fb2}.sheettop h1{margin:6px 0 8px}.sheettop h2{font-size:34px;margin-top:26px}.sheettop p{margin-top:12px;max-width:60ch}.sheettop figure{margin-top:24px;max-width:502px}
 .inwords{background:var(--mist)}.words{margin:22px 0 28px;display:grid;gap:22px;max-width:70ch}
 .words h3{font-size:27px;margin-bottom:6px}.words p{overflow-wrap:anywhere}.words p+p{margin-top:10px}
 .big{justify-self:start;margin-top:10px;min-height:52px;padding:8px 26px;border:0;border-radius:4px;background:var(--fir);color:#fff;font:700 19px "Alegreya Sans",sans-serif;cursor:pointer}
