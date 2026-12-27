@@ -11,7 +11,7 @@
     { "name": "Odell", "role": "Letter carrier", "about": "Odell brought the friends an envelope with no sender, at the Lantern Market. Inside was a damp map with nothing on it." },
     { "name": "Lucian Prewitt", "about": "A smiling man at the Lantern Market, with a winch, a stack of small papers and a pen. When Maegen offered her soul for a weapon, he said a signature would do." },
     { "name": "Pim", "role": "Newsboy", "about": "Pim ran out onto the bare riverbed after treasure, and a dozen neighbors ran after him. Soon he was stuck in the mud and sinking." },
-    { "name": "The Giant Sturgeon", "about": "An enormous sturgeon, found thrashing in a shrinking pool on the bare riverbed, right beside Pim the newsboy." },
+    { "name": "The Giant Sturgeon", "face": true, "about": "An enormous sturgeon, found thrashing in a shrinking pool on the bare riverbed, right beside Pim the newsboy." },
     { "name": "Rook", "role": "One of Prewitt’s adjusters", "still": true, "about": "One of the Evergreen Surety people in grey raincoats. She asked Prewitt, in front of everyone, whether he really owed William. Then she wrapped the rope round her own fists and helped haul Quinlan and Pim out." }
   ],
   "questions": [

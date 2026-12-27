@@ -310,14 +310,32 @@
       rows.flatMap((row, y) => row.map((letter, x) => `<g transform="translate(${x * 20} ${y * 20})"><path fill="${GROUND[letter][0]}" d="M0 0H20.5V20.5H0Z"/>${GROUND[letter][1]}</g>`)).join('')}</svg>`;
     const whole = (v, least, most) => Number.isInteger(v) && v >= least && v <= most;
     const KINDS = ['character', 'person', 'exit', 'hazard', 'place']; // also who gets a label first when space is short
-    // Whose picture to show for a name on the map. "Pim the newsboy" is Pim and "Prewitt" is Lucian Prewitt,
-    // but "Pim's mother" is somebody else.
-    const metAs = name => {
-      const plain = v => String(v).toLowerCase().replace(/^(the|an?|mr|mrs|ms)\.? /, '').trim(), said = plain(name);
+    // Whose picture to show for a name on the map, however it is worded. "Pim the newsboy" and "Young Pim" are Pim,
+    // "Prewitt" is Lucian Prewitt and "Stranded sturgeon in the mud" is The Giant Sturgeon. But "Pim's mother",
+    // "Friend of Pim" and "Prewitt's winch" are something else, so what counts is the last word before any detail.
+    const metAs = ({ name, kind }) => {
+      const plain = v => String(v).toLowerCase().replace(/^(the|an?) /, '').trim();
+      const head = plain(name).split(/[,(:;–—]| (?:the|and|with|in|on|at|by|of|from|near|under|who|is) /)[0].trim(), last = head.split(' ').pop();
       return met.find(m => {
-        const full = plain(m.name);
-        return said === full || said === full.split(' ').pop() || [', ', ' ('].some(next => said.startsWith(full + next)) || (!/['’]s\b/.test(said) && said.startsWith(full + ' the '));
+        const full = plain(m.name), words = full.split(' ');
+        return last === words.at(-1) || (!/^the /i.test(m.name) && head === words[0])
+          || (kind === 'person' && head.startsWith(full + ' ') && !/['’]s\b/.test(head));
       });
+    };
+    // "Giant sturgeon's pool" shows the sturgeon, as long as the map doesn't show it somewhere else as well.
+    const HOME = /(?:['’]s?)? (?:pool|pond|den|lair|nest|cave|burrow|home|house|hut|camp|stall|shop)$/i;
+    const livesAt = (t, things) => {
+      const name = String(t.name).split(/[,(]/)[0].trim(), owner = t.kind !== 'person' && HOME.test(name) && metAs({ name: name.replace(HOME, ''), kind: t.kind });
+      return owner && !things.some(x => x !== t && x.kind !== 'character' && metAs(x) === owner) ? owner : null;
+    };
+    const facing = (t, things) => t.kind !== 'exit' && (metAs(t) || livesAt(t, things));
+    const faceOn = (icon, t, things) => {
+      const known = facing(t, things);
+      if (known) {
+        const face = el('img', { src: `art/character/${slug(known.name)}${known.face ? '-face' : known.still ? '-still' : ''}.webp`, alt: '', draggable: false });
+        face.onload = () => icon.replaceChildren(face); // the icon stays if there is no picture
+      }
+      return icon;
     };
     const views = {}; // how far each map is zoomed and what is chosen, so a new turn arriving doesn't reset it
     const mapView = map => {
@@ -363,12 +381,7 @@
       const look = t => t.kind === 'place' ? 'spot' : t.kind; // the big map has the class name "place"
       const mark = t => {
         if (t.kind !== 'character') {
-          const icon = el('i', { className: look(t), textContent: t.icon || t.name[0] }), known = t.kind === 'person' && metAs(t.name);
-          if (known) {
-            const face = el('img', { src: `art/character/${slug(known.name)}${known.still ? '-still' : ''}.webp`, alt: '', draggable: false });
-            face.onload = () => icon.replaceChildren(face); // the icon stays if there is no picture
-          }
-          return icon;
+          return faceOn(el('i', { className: look(t), textContent: t.icon || t.name[0] }), t, things);
         }
         const c = characters.find(c => c.id === t.who), img = el('img', { src: c.portraitStill || c.portrait, alt: '', draggable: false });
         img.style.borderColor = c.colour;
@@ -388,9 +401,11 @@
         const free = squares.find(([x, y]) => !taken.has(`${x},${y}`));
         put(el('b', { className: `area ${look(t)}` }), t.x, t.y, t.w, t.h);
         if (!free) continue;
-        taken.add(String(free));
-        icons.push(free);
-        put(el('i', { textContent: t.icon || t.name[0] }), ...free);
+        // A picture says little in one small square, so it takes four where there's room.
+        const four = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => [free[0] + x, free[1] + y]);
+        const big = facing(t, things) && four.every(([x, y]) => x < t.x + t.w && y < t.y + t.h && !taken.has(`${x},${y}`));
+        for (const s of big ? four : [free]) { taken.add(String(s)); icons.push(s); }
+        put(faceOn(el('i', { textContent: t.icon || t.name[0] }), t, things), ...free, ...(big ? [2, 2] : []));
       }
       const ring = put(el('b', { className: 'ring', hidden: true }), 0, 0), labels = el('div', { className: 'labels' });
       plan.append(labels);
