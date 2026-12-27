@@ -316,7 +316,7 @@
       const plain = v => String(v).toLowerCase().replace(/^(the|an?|mr|mrs|ms)\.? /, '').trim(), said = plain(name);
       return met.find(m => {
         const full = plain(m.name);
-        return said === full || said === full.split(' ').pop() || (!/['’]s\b/.test(said) && [' the ', ', ', ' ('].some(next => said.startsWith(full + next)));
+        return said === full || said === full.split(' ').pop() || [', ', ' ('].some(next => said.startsWith(full + next)) || (!/['’]s\b/.test(said) && said.startsWith(full + ' the '));
       });
     };
     const views = {}; // how far each map is zoomed and what is chosen, so a new turn arriving doesn't reset it
@@ -1083,6 +1083,7 @@
           el('h2', { textContent: 'Who you are in this world' }),
           ...(you ? paragraphs(you) : [el('p', { textContent: c.about }), el('p', { textContent: 'The dungeon master will write more here as the story gets to know you.' })]),
           c.companion && el('p', { className: 'pal', textContent: c.companion }),
+          c.companionArt && el('figure', {}, picture(`art/character/${slug(c.companionArt.name)}.webp`, '', c.companionArt.alt)),
           c.action && el('figure', {}, picture(c.action.image, c.action.still, c.action.alt)))),
         carried,
         el('div', { className: 'band inwords' }, el('h2', { textContent: 'In your words' }), box, change)
@@ -1111,7 +1112,7 @@
 
   const start = w => {
     pages(w);
-    play(w.characters, w.met || []);
+    play(w.characters, [...(w.met || []), ...w.characters.map(c => c.companionArt).filter(Boolean)]); // whose pictures the mini-map can use
     for (const n of document.querySelectorAll('[data-needs]')) n.hidden = !(w[n.dataset.needs] || []).length;
 
     $('heroes').append(...w.characters.map(c => {
