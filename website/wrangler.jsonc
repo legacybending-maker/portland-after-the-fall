@@ -11,6 +11,9 @@
   ],
   // What players write on their character pages, and the state of the game. Cloudflare makes this database on the first deploy.
   "d1_databases": [{ "binding": "SHEETS", "database_name": "portland-sheets" }],
+  // Cloudflare builds a test copy of every unmerged branch, and fails without this block. It stays
+  // empty on purpose: a test copy gets no database and no secrets, so it can't touch the real game.
+  "previews": {},
   // A subdomain of its own, so the main ironwoodtribe.com site is never touched.
   "routes": [{ "pattern": "portland.ironwoodtribe.com", "custom_domain": true }]
   // FAMILY_PASSWORD, DISCORD_WEBHOOK and SHEETS_KEY are secrets, set in Cloudflare. Never write them here.
