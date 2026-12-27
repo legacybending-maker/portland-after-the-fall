@@ -1,7 +1,20 @@
 {
-  "story": [],
+  "story": [
+    {
+      "title": "The River Stands Still",
+      "text": "It was dusk at the Lantern Market, under the green towers of the St. Johns Bridge. Jeff had a broken lantern to puzzle over, William was wanted at a jammed hoist, Maegen had been left in charge of the soup, and Erika was tending a boy with nettle stings. Quinlan was turning into animals for the children.\n\nThen Odell, the letter carrier, brought an envelope with no sender. Inside was a map with nothing on it, and the paper was damp.\n\nGuivnŭ stood up. The river went silent.\n\nThe Willamette drew back into two walls of green water, with fish peering out of them. Between them lay an old road across the bottom of the river, and from somewhere along it came a single low note.\n\nPim the newsboy was over the rail at once, shouting about treasure, and a dozen market folk ran after him. Far out on the wet road, his lantern stopped. He was fine, he called. He was just a bit stuck."
+    }
+  ],
   "visited": [],
-  "places": [],
+  "places": [
+    {
+      "id": "lantern-market",
+      "name": "Lantern Market",
+      "about": "A lively evening market under the bridge at Cathedral Park, full of lamps, soup and gossip. The friends were here when the river stood still.",
+      "lat": 45.5876,
+      "lon": -122.7593
+    }
+  ],
   "portraits": {
     "quinlan": "You'd like people to think you came from nowhere, a rogue who built her own shelter and answered to no one. The truth is a small home full of people and pets you love, and a habit of running off to the woods. That's where you found the crystal that knocked you flat. You woke up able to be anything. Shapelock, Warshifter, whatever the word is, you're it: crooked purple hat, vine-wrapped staff, and horns when you feel like horns.\n\nOthers see someone sassy, silly and quick, who talks back, doodles creatures, and can yap for an hour about one tiny rock. Siosha the cat has probably heard about all of them. You bring laughter and the idea nobody else would try. Under the jokes, you care fiercely about your people, and about staying yourself in every shape. You look at a broken city and want it back, only better. You might be brave enough to start."
   }
