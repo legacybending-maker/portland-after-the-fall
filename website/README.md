@@ -8,7 +8,9 @@ The dungeon master program writes `public/data/progress.json` after each round: 
 
 To give a new place from `progress.json` a picture, run `tools/prepare_map_art.py picture.png ID` with the place's `id`. The page finds `art/map/ID.webp` by itself.
 
-To give a chapter a picture, run `tools/prepare_scene_art.py picture.png "Chapter title"`. The page finds `art/scene/chapter-title.webp` by itself.
+To give a chapter a picture, run `tools/prepare_story_art.py picture.png scene "Chapter title"`. The page finds `art/scene/chapter-title.webp` by itself.
+
+To add a character the party has met, add `{ "name": "", "role": "", "about": "" }` to `met` in `world.json`, then run `tools/prepare_story_art.py picture.png character "Name"`. Say only what the players have already seen.
 
 Everything else lives in [`public/data/world.json`](public/data/world.json). Keep each place's `id` as it is, because the program refers to places by id.
 

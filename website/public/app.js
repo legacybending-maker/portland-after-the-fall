@@ -683,15 +683,17 @@
     const step = (d, id) => { show(now + d); $(id).focus({ preventScroll: true }); };
     if (pins.length) show(0);
 
-    // A picture named after a chapter's title shows up by itself.
-    const slug = title => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const sceneArt = title => {
-      if (!slug(title || '')) return null;
-      const img = el('img', { alt: `An illustration of “${title}”`, loading: 'lazy', width: 1200, height: 800, src: `art/scene/${slug(title)}.webp` });
+    // Pictures named after a chapter's title or a character's name show up by themselves.
+    const slug = title => String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const art = (kind, name, alt, width, height) => {
+      if (!slug(name)) return null;
+      const img = el('img', { alt, loading: 'lazy', width, height, src: `art/${kind}/${slug(name)}.webp` });
       img.onerror = () => img.remove();
       return img;
     };
-    $('chapters').append(...(w.story || []).map(s => el('article', {}, s.title && el('h3', { textContent: s.title }), sceneArt(s.title),
+    $('folk').append(...(w.met || []).map(m => el('article', {}, art('character', m.name, `Portrait of ${m.name}`, 720, 960),
+      el('div', {}, el('h3', { textContent: m.name }), m.role && el('b', { textContent: m.role }), el('p', { textContent: m.about })))));
+    $('chapters').append(...(w.story || []).map(s => el('article', {}, s.title && el('h3', { textContent: s.title }), art('scene', s.title, `An illustration of “${s.title}”`, 1200, 800),
       ...s.text.split(/\n\s*\n/).map(t => el('p', { textContent: t.trim() })))));
     $('pics').append(...(w.gallery || []).map(g => el('figure', { className: g.wide ? 'wide' : '' }, picture(g.image, g.still, g.caption), el('figcaption', { textContent: g.caption }))));
   };
