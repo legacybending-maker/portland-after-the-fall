@@ -102,7 +102,7 @@ When the party meets someone who matters or finds a new place, a ready-made prom
 - **The website** gets the story so far and newly found places after each round, first names only. It's public, so secrets never go there. If GitHub can't be reached, the game carries on and the program tries again later. Beginning a new story clears the old one from the website.
 - **The record** is kept in the private repository for the dungeon master of a later campaign: the chapters, choices that mattered, people met, how characters changed and threads left open. It holds secrets, so players shouldn't open it. It never holds Discord messages. Each story gets its own file, so nothing is overwritten.
 - **It runs with no window.** Open **Start.bat** any time to see whether it's running and what it last did, and **Stop.bat** to stop it. Stopping affects only this program. If you agreed in setup, it starts by itself when you sign in to Windows.
-- **If it needs you,** it says so. If Claude is signed out, a message appears in `#story`. If the program has to stop, a small Windows message says why.
+- **If it needs you,** it says so. If Claude is signed out, a message appears in `#story`. The same goes for reaching the daily limit on asking Claude. If the program has to stop, a small Windows message says why.
 - **Updating:** open Stop.bat, get the newest ZIP from the project and run Setup.bat. The saved game is kept elsewhere, so it isn't affected.
 - **A new story:** run Setup.bat again. It offers to put the current story away.
 

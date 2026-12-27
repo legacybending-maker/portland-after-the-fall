@@ -1655,8 +1655,14 @@ class Trouble(Table):
             self.says("jeff", "I knock")
             self.says("jeff", "!go")
         self.assertEqual(len(self.prompts), 1)
+        self.says("jeff", "? is anyone there")
+        told = [post for post in self.discord.posts if "today's limit" in post]
+        self.assertEqual(len(told), 1, "said once, not every time")
+        self.assertRegex(told[0], r"around \d+:\d\d [AP]M")
+        self.assertTrue(any("max_calls_per_day" in line for line in self.logs))
+        self.replies = [{"answer": "Only the river."}]
         self.later(25 * 60)
-        self.assertEqual(len(self.prompts), 2)
+        self.assertEqual(len(self.prompts), 3, "the question and the round both carry on")
 
     def test_secrets_stay_out_of_sight(self):
         self.replies = [scene(secret_notes="The ferryman did it")]

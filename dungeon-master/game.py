@@ -44,6 +44,7 @@ RETRY_MINUTES = (5, 15, 30, 60)
 # Waiting won't fix these. Someone has to sign in to Claude again or repair the install.
 NEEDS_A_PERSON = re.compile(r"logged in|/login|authenticat|oauth|Run Setup", re.IGNORECASE)
 SAVES_KEPT = 30
+LIMIT_TOLD_EVERY = 12 * 3600
 PICTURES_PER_ROUND = 2
 SHEETS_EVERY_SECONDS = 300
 SHEETS_SETTLE_SECONDS = 300  # lets a player finish writing before a portrait is made
@@ -135,6 +136,7 @@ def new_state():
         "retry_at": 0,
         "told_about_failure": False,
         "calls": [],
+        "told_about_limit": 0,  # when players last heard that the day's calls were used up
         "go": False,  # someone asked to move on now
         "start_wanted": False,  # someone asked to start, and Claude hasn't managed it yet
     }
@@ -359,7 +361,7 @@ class Game:
             state["cursor"] = message["id"]
             go = self.notice(message) or go
             self.save()
-        if state["questions"] and self.may_call():
+        if state["questions"] and self.may_play():
             self.answer_questions()
         actions = {}
         if state["started"]:
@@ -367,7 +369,7 @@ class Game:
             actions = self.turns_in(messages)
             self.tick_off(messages)
             self.maybe_close(actions, messages, go)
-        elif state["start_wanted"] and self.may_call():
+        elif state["start_wanted"] and self.may_play():
             self.play({}, state["cursor"])
         self.update_words(SHEETS_EVERY_SECONDS)
         self.talk.update()
@@ -652,7 +654,7 @@ class Game:
             pause = max(pause, ONLY_ROLLED_SECONDS)
         settled = now - last >= pause
         everyone = settled and not self.waiting_on(actions)
-        if (everyone or state["go"] or now >= state["deadline"]) and self.may_call():
+        if (everyone or state["go"] or now >= state["deadline"]) and self.may_play():
             self.play(actions, messages[-1]["id"] if messages else state["cursor"])
 
     def may_call(self):
@@ -660,6 +662,25 @@ class Game:
         now = self.now()
         self.state["calls"] = [t for t in self.state["calls"] if now - t < 86400]
         return now >= self.state["retry_at"] and len(self.state["calls"]) < self.config["max_calls_per_day"]
+
+    def may_play(self):
+        """The same, for something players are waiting on. They hear about it if the daily limit is in the way."""
+        if self.may_call():
+            return True
+        state, now, limit = self.state, self.now(), self.config["max_calls_per_day"]
+        if now >= state["retry_at"] and now - state["told_about_limit"] >= LIMIT_TOLD_EVERY:
+            state["told_about_limit"] = now
+            self.save()
+            self.log(f"Claude has been asked {limit} times in 24 hours, which is the limit in config.json "
+                     "(max_calls_per_day). The game waits until that eases.")
+            when = ""
+            if limit > 0:
+                frees = datetime.fromtimestamp(state["calls"][-limit] + 86400)
+                when = f" around {frees.strftime('%I:%M %p').lstrip('0')}"
+            self.say(f"The dungeon master has reached today's limit and will carry on by itself{when}. "
+                     "Everything you've written is safe. Whoever runs the game can raise the limit: "
+                     "it's `max_calls_per_day` in config.json.")
+        return False
 
     def ask_claude(self, prompt, schema):
         self.state["calls"].append(self.now())
