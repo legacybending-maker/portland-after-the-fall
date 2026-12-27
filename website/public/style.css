@@ -80,6 +80,19 @@ figure{margin:0}figcaption{margin-top:8px;font-weight:500}figure img{width:100%;
 #scenes{max-width:68ch}.round{margin-top:34px;font-size:20px;line-height:1.55}.round h2{font-size:32px}.round p{margin-top:12px;overflow-wrap:anywhere}
 .said{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;margin-top:20px;font-size:18px}.said img{width:52px;height:52px;border-radius:50%;object-fit:cover;object-position:50% 12%}
 .said p,.answer p{margin-top:2px}.said b,.answer b{color:var(--deep)}.answer{background:#fff;border-radius:6px;padding:14px 18px;margin-top:14px;font-size:18px}
+.minimap{margin:16px 0 26px;max-width:560px}.minimap figcaption{margin:0 0 8px;font-weight:700;color:var(--deep)}
+.plan{position:relative;display:grid;grid-template:repeat(var(--rows),minmax(0,1fr))/repeat(var(--cols),minmax(0,1fr));aspect-ratio:var(--cols)/var(--rows);margin:3px;border:3px solid #b08a3e;border-radius:6px;box-shadow:0 0 0 3px #3a2a12;overflow:hidden}
+.plan svg{position:absolute;inset:0;width:100%;height:100%}.plan>:not(svg){position:relative}.plan .hazard{z-index:1}.plan .exit{z-index:2}.plan>i{z-index:3}
+.minimap img{width:100%;height:100%;object-fit:cover;object-position:50% 12%;border-radius:50%;border:3px solid;background:#fffaf0}
+.plan>img,.plan>.person{z-index:4;place-self:center;width:94%;height:94%;box-shadow:0 1px 4px #0007}
+.minimap i{display:grid;place-items:center;font:700 clamp(17px,2.4vw,24px)/1 "Alegreya Sans","Segoe UI Emoji","Noto Color Emoji",sans-serif;overflow:hidden}
+.minimap .person{border-radius:50%;background:#fffaf0;border:3px solid var(--ink)}
+.minimap .spot{background:#f3e3b8e6;color:#3a2a12;border:2px solid #3a2a12;border-radius:4px}
+.minimap .exit{background:#fffaf0e6;border:3px dashed var(--fir);border-radius:4px}.minimap .hazard{background:#ffd9a0b3;border:3px solid #c2310d;border-radius:4px}
+.round .compass{margin:0 0 8px;font-size:16px}
+.minimap ul{list-style:none;padding:0;margin:14px 0 0;display:flex;flex-wrap:wrap;gap:8px 20px;font-size:18px;line-height:1.25}
+.minimap li{display:flex;align-items:center;gap:8px}.minimap li>:first-child{flex:none;width:32px;height:32px;font-size:18px}
+.minimap .grounds{font-size:16px;gap:4px 16px}.minimap .grounds i{width:20px;height:20px;border-radius:3px}.grounds svg{width:100%;height:100%}
 .meter{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:8px;font-size:18px}.meter b{min-width:66px}
 .pips{display:inline-flex;gap:5px}.pips i{width:15px;height:15px;border-radius:50%;border:2px solid var(--deep)}.pips .full{background:var(--rose)}
 #mine{margin-top:14px}.board{background:#fff}.board #shared{margin-top:18px}#shared p{margin-top:4px}

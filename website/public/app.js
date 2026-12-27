@@ -171,8 +171,82 @@
       return el('div', { className: 'said' }, c && el('img', { src: c.portraitStill || c.portrait, alt: '' }),
         el('div', {}, el('b', { textContent: label || names[id] || '' }), ...prose(text)));
     };
+
+    // Where everyone stands as the round begins, one map for each place the party is in.
+    // Squares count from the top left. The ground has a letter for each square: its color, then its marks.
+    const GROUND = {
+      g: ['#a9c184', '<path d="M5 15l2-5 2 5M13 9l1.5-4L16 9" stroke="#7f9c5c"/>'],
+      t: ['#8fae76', '<circle cx="7" cy="8" r="5" fill="#4f7a4d"/><circle cx="14" cy="13" r="5" fill="#40683f"/>'],
+      w: ['#86b8c4', '<path d="M2 7q4-4 8 0t8 0M2 14q4-4 8 0t8 0" stroke="#5d96a5"/>'],
+      p: ['#cbc4b2', '<path d="M0 10H20M10 0V10M5 10V20M15 10V20" stroke="#b3ab96"/>'],
+      d: ['#c9a474', '<path d="M3 6H11M9 14H17" stroke="#a98453"/>'],
+      s: ['#e2d2a0', '<path d="M4 6h.1M13 4h.1M9 11h.1M16 13h.1M5 16h.1" stroke="#b39f66"/>'],
+      b: ['#6d5f55', '<path d="M0 0H20M0 10H20M10 0V10M4 10V20M16 10V20" stroke="#4a3f38"/>'],
+      r: ['#b5aa9b', '<path d="M3 15l3-6 5 2 1 4ZM11 8l3-4 4 3-2 3Z" fill="#857a6d"/>'],
+      h: ['#e08a4a', '<path d="M10 3q6 6 4 11a4 4 0 0 1-8 0q-1-4 2-6 1 2 2 2 1-3 0-7Z" fill="#fbd06b"/>'],
+      o: ['#3f3a4c', '']
+    };
+    const terrain = rows => `<svg viewBox="0 0 ${rows[0].length * 20} ${rows.length * 20}" fill="none" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">${
+      rows.flatMap((row, y) => row.map((letter, x) => `<g transform="translate(${x * 20} ${y * 20})"><path fill="${GROUND[letter][0]}" d="M0 0H20.5V20.5H0Z"/>${GROUND[letter][1]}</g>`)).join('')}</svg>`;
+    const mapView = map => {
+      const whole = (v, least, most) => Number.isInteger(v) && v >= least && v <= most;
+      if (!map || !whole(map.cols, 3, 16) || !whole(map.rows, 3, 16)) return null;
+      const { cols, rows } = map, plan = el('div', { className: 'plan' }), key = el('ul');
+      const order = ['character', 'person', 'exit', 'hazard', 'place'];
+      const things = list(map.things).filter(t => order.includes(t?.kind) && whole(t?.x, 0, cols - 1) && whole(t?.y, 0, rows - 1) && (t.kind === 'character' ? names[t.who] : t.name));
+      if (!things.length) return null;
+      const ground = Array.from({ length: rows }, (_, y) => Array.from({ length: cols }, (_, x) => {
+        const letter = String(list(map.ground)[y] || '')[x];
+        return Object.hasOwn(GROUND, letter || '') ? letter : 'g';
+      }));
+      plan.style.setProperty('--cols', cols);
+      plan.style.setProperty('--rows', rows);
+      plan.innerHTML = terrain(ground); // only the fixed drawings above, never the program's text
+      const third = (at, of, words) => words[Math.min(2, Math.floor(at / of * 3))];
+      const spot = t => [third(t.y, rows, ['north', '', 'south']) + third(t.x, cols, ['west', '', 'east'])].map(w => w ? `in the ${w}` : 'in the middle')[0];
+      const span = (v, room) => Math.min(whole(v, 1, 16) ? v : 1, room);
+      const look = t => t.kind === 'place' ? 'spot' : t.kind; // the big map has the class name "place"
+      const mark = t => {
+        if (t.kind !== 'character') return el('i', { className: look(t), textContent: t.icon || t.name[0] });
+        const c = characters.find(c => c.id === t.who), img = el('img', { src: c.portraitStill || c.portrait, alt: '' });
+        img.style.borderColor = c.colour;
+        return img;
+      };
+      const stands = t => t.kind === 'character' || t.kind === 'person';
+      const taken = new Set(things.filter(stands).map(t => `${t.x},${t.y}`));
+      things.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).forEach(t => {
+        const wide = stands(t) ? 1 : span(t.w, cols - t.x), tall = stands(t) ? 1 : span(t.h, rows - t.y);
+        const place = (node, x, y, w, h) => { node.style.gridArea = `${y + 1} / ${x + 1} / span ${h} / span ${w}`; plan.append(node); };
+        if (stands(t)) return place(mark(t), t.x, t.y, 1, 1);
+        // The outline covers the whole thing. Its icon goes where nobody stands, so neither hides the other.
+        const squares = Array.from({ length: wide * tall }, (_, i) => [t.x + i % wide, t.y + Math.floor(i / wide)]);
+        const free = squares.find(([x, y]) => !taken.has(`${x},${y}`));
+        place(el('b', { className: `area ${look(t)}` }), t.x, t.y, wide, tall);
+        if (!free) return;
+        taken.add(String(free));
+        place(el('i', { textContent: t.icon || t.name[0] }), ...free, 1, 1);
+      });
+      things.forEach(t => {
+        key.append(el('li', {}, mark(t), el('span', { textContent: names[t.who] || t.name })));
+      });
+      plan.setAttribute('role', 'img');
+      plan.setAttribute('aria-label', `Map, north at the top. ${things.map(t => `${names[t.who] || t.name} is ${spot(t)}.`).join(' ')}`);
+      const used = [...new Set(ground.flat())].map(letter => [letter, game?.ground?.[letter]?.name]).filter(([, name]) => name);
+      return el('figure', { className: 'minimap' }, map.name && el('figcaption', { textContent: map.name }),
+        el('p', { className: 'compass', textContent: `North is up. ${map.scale || ''}`.trim() }), plan, key,
+        used.length && el('ul', { className: 'grounds' }, ...used.map(([letter, name]) => {
+          const swatch = el('i', { innerHTML: terrain([[letter]]) });
+          return el('li', {}, swatch, el('span', { textContent: name }));
+        })));
+    };
+    const mapsView = r => {
+      const maps = list(r.maps).map(mapView).filter(Boolean);
+      const shown = new Set(list(r.maps).flatMap(m => list(m?.things).map(t => t?.who)));
+      const away = Object.keys(game?.players || {}).filter(id => names[id] && !shown.has(id));
+      return maps.length ? [...maps, away.length && el('p', { textContent: `Elsewhere: ${and(away)}.` })] : [];
+    };
     const roundView = r => el('section', { className: 'round' },
-      el('h2', { textContent: `Round ${r.number}` }), ...prose(r.scene),
+      el('h2', { textContent: `Round ${r.number}` }), ...mapsView(r), ...prose(r.scene),
       ...list(r.answers).flatMap(a => [...list(a?.asked).map(q => line(q?.who, q?.text, `${names[q?.who] || 'Someone'} asked`)),
         a?.answer ? el('div', { className: 'answer' }, el('b', { textContent: 'The dungeon master answered' }), ...prose(a.answer)) : null].filter(Boolean)),
       ...list(r.turns).map(t => line(t?.who, t?.text)),
