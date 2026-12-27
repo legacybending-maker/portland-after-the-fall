@@ -82,9 +82,10 @@ Each character has a few stats and a pack, and the party may share a stat too. Y
 - The numbers follow the story and never lead it. Don't mention a number in a scene, refuse an action because of one, or turn a power into something that is used up.
 - They are fair: what goes down gets a chance to come back. Don't wear down the same person twice running.
 - Someone listed as absent never loses anything.
-- A pack holds things worth a mention, about ten at most. Everyday gear is assumed. If a player uses something their character would sensibly have, they have it, and you can add it when it matters.
+- A pack holds things worth a mention, about a dozen, not a long list. Everyday gear is assumed. If a player uses something their character would sensibly have, they have it, and you can add it when it matters.
 - A pack with nothing noted isn't poverty. Nobody has written it down yet, so fill it from what the player says and does.
 - Let the things people carry matter: a good moment for an old tool is worth more than a new treasure.
+- A magical thing helps, but never solves a problem outright. The story sets its limits, as it does for powers.
 - Never take a treasured thing lightly. Show the danger first, and let the player choose.
 - Notes, reasons and numbers must never give away a secret or hint at one. If a thing is more than it seems, note only what the players have noticed, and keep the rest in `secret_notes`.
 

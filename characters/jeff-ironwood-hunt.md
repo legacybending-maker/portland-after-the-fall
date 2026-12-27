@@ -81,7 +81,19 @@ The three disciplines in section 1 describe what Jeff is good at. Any signature 
 
 ## 6. Equipment and inventory
 
-**TBD.** No specific items have been confirmed. Items seen in artwork are visual direction, not inventory.
+**Starting pack (may change):** put together on 2026-12-26 because Jeff asked for fun, mostly practical things to start with. The player can change any of it.
+
+- **The Contrary Compass**: Magical. Big brass compass that ignores north and points to the nearest thing that needs mending
+- **Crank lantern**: rebuilt from a bike dynamo, never needs fuel
+- **Leather tool roll**: wrenches, files and a very good screwdriver
+- **Waxed rain cloak**
+- **Field notebook and old TriMet map**: the map is covered in corrections
+- **Pocketknife and fire steel**
+- **Tin of salvaged screws**: and one gear that fits nothing, so far
+
+The compass helps without solving a problem outright. Where it came from is **TBD**, and the story sets its limits.
+
+Items seen in artwork are visual direction, not inventory.
 
 ## 7. Companions
 
@@ -115,6 +127,7 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | 2026-12-26 | Initial record created from the character bible supplied by Jeff. No in-game developments yet. | Awaiting player review |
 | 2026-12-26 | Visual references in the campaign Drive folder reviewed and recorded in section 3. No change to established facts. | Awaiting player review |
 | 2026-12-26 | More artwork and photographs added to Drive and recorded in section 3. No change to established facts. | Awaiting player review |
+| 2026-12-26 | Starting pack added at Jeff's request, open to change by the player. | Requested by Jeff |
 
 ## 11. Open questions and unconfirmed information
 

@@ -26,6 +26,25 @@
     }
   ],
   "packs": {
+    "Jeff": [
+      { "name": "The Contrary Compass", "note": "Magical. Big brass compass that ignores north and points to the nearest thing that needs mending" },
+      { "name": "Crank lantern", "note": "Rebuilt from a bike dynamo, never needs fuel" },
+      { "name": "Leather tool roll", "note": "Wrenches, files and a very good screwdriver" },
+      { "name": "Waxed rain cloak", "note": "" },
+      { "name": "Field notebook and old TriMet map", "note": "The map is covered in corrections" },
+      { "name": "Pocketknife and fire steel", "note": "" },
+      { "name": "Tin of salvaged screws", "note": "And one gear that fits nothing, so far" }
+    ],
+    "Maegen": [
+      { "name": "The Homecoming Kettle", "note": "Magical. Pours hot tea that tastes like home to whoever drinks it" },
+      { "name": "Tool apron", "note": "A pocket for everything" },
+      { "name": "Sewing and gear repair kit", "note": "Waxed thread, patches, buttons" },
+      { "name": "Sourdough starter in a jar", "note": "Older than the Fall, and needs feeding" },
+      { "name": "Hand-crank label maker", "note": "Still has tape" },
+      { "name": "Canning jars and beeswax wraps", "note": "" },
+      { "name": "Lavender bundle", "note": "For sleep, moths and morale" },
+      { "name": "Half a roll of duct tape", "note": "Saved for emergencies" }
+    ],
     "Erika": [
       { "name": "Field journal and plant press", "note": "" },
       { "name": "Herbal satchel", "note": "" },
@@ -33,7 +52,11 @@
       { "name": "Foraging tools", "note": "" },
       { "name": "Charms and talismans", "note": "" },
       { "name": "Seeds from near and far", "note": "" },
-      { "name": "Travel pack", "note": "Deirdre rides on top" }
+      { "name": "Travel pack", "note": "Deirdre rides on top" },
+      { "name": "The Remembering Seed", "note": "Magical. Held in soil for a while, it shows her a glimpse of what that ground remembers" },
+      { "name": "Mushroom knife with a brush", "note": "Older than the Fall" },
+      { "name": "Tin of all-purpose salve", "note": "Smells terrible, works well" },
+      { "name": "Rain-catch flask", "note": "With a charcoal filter" }
     ],
     "Quinlan": [
       { "name": "Grapevine staff", "note": "Wrapped in vines" },
@@ -42,15 +65,23 @@
       { "name": "Token of Dionysus", "note": "" },
       { "name": "Charms and ritual jewelry", "note": "" },
       { "name": "Component satchel", "note": "" },
-      { "name": "Eclectic curios", "note": "" }
+      { "name": "Eclectic curios", "note": "" },
+      { "name": "The Understudy", "note": "Magical. A plain mask that whispers one true thing about how someone wants to be seen" },
+      { "name": "Coat with too many buttons", "note": "Made to fit whatever shape she's in" },
+      { "name": "Solar string lights", "note": "For making anywhere a stage" },
+      { "name": "Sketchbook and grease pencils", "note": "" }
     ],
     "William": [
-      { "name": "The Bottomless Pockets", "note": "" },
+      { "name": "The Bottomless Pockets", "note": "Usually has something close to what you need" },
       { "name": "Traveling workshop and repair kit", "note": "" },
       { "name": "Camp cook kit and recipe journal", "note": "" },
       { "name": "Mandolin", "note": "" },
       { "name": "Rope, chain and fasteners", "note": "" },
-      { "name": "Useful bits", "note": "" }
+      { "name": "Useful bits", "note": "" },
+      { "name": "The Agreeable Wrench", "note": "Magical. Fits any bolt, and hums when a machine is close to breaking" },
+      { "name": "Cast-iron pan", "note": "Has outlived three stoves" },
+      { "name": "Jar of secret spice mix", "note": "The label just says \"No\"" },
+      { "name": "Folding camp stool", "note": "" }
     ]
   },
   "art": {
