@@ -73,6 +73,16 @@ figure{margin:0}figcaption{margin-top:8px;font-weight:500}figure img{width:100%;
 
 .turn{background:var(--fir);color:#e8f3ea;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:24px 60px}
 .turn h2+p{margin-top:14px}
+.call{grid-template-columns:minmax(0,1fr);gap:14px}.call h2+p{margin:0;font-size:20px}
+.go{justify-self:start;display:inline-flex;align-items:center;min-height:52px;padding:0 30px;margin-top:8px;border-radius:4px;background:var(--rose);color:#2b0713;font-weight:700;font-size:20px;text-decoration:none}.go:hover{background:#ff7e98}
+.log,.alerts{background:var(--mist)}.log>a{color:var(--deep);display:inline-flex;min-height:44px;align-items:center;font-weight:700}
+.log h1{color:var(--fir)}#door{margin-top:18px}#state{margin-top:16px;font-size:22px;line-height:1.35;font-weight:700;max-width:52ch}
+#scenes{max-width:68ch}.round{margin-top:34px;font-size:20px;line-height:1.55}.round h2{font-size:32px}.round p{margin-top:12px;overflow-wrap:anywhere}
+.said{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;margin-top:20px;font-size:18px}.said img{width:52px;height:52px;border-radius:50%;object-fit:cover;object-position:50% 12%}
+.said p,.answer p{margin-top:2px}.said b,.answer b{color:var(--deep)}.answer{background:#fff;border-radius:6px;padding:14px 18px;margin-top:14px;font-size:18px}
+#more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.choices{display:flex;flex-wrap:wrap;gap:10px}.choices button{font:700 16px "Alegreya Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:4px;border:2px solid #7fb59a;background:none;color:inherit;cursor:pointer}.choices button:hover{background:var(--fir2)}
+.turn .big{background:#e8f3ea;color:var(--fir)}.alerts p{max-width:60ch;margin-top:10px}
 .dice{display:flex;align-items:center;gap:18px;margin-top:26px}
 .dice p{font-weight:500}
 #roll{flex:none;width:132px;border:0;background:none;color:inherit;padding:0;cursor:pointer;font:700 18px "Alegreya Sans",sans-serif}

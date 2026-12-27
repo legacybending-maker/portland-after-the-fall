@@ -11,13 +11,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,700;1,700&family=Alegreya+Sans:wght@400;500;700&family=Grenze+Gotisch:wght@600;700&display=swap">
+<link rel="manifest" href="site.webmanifest">
+<link rel="apple-touch-icon" href="art/icon-192.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="hero" id="top">
   <img src="art/hero.svg" alt="A green suspension bridge with pointed spires, covered in gardens and vines, above a river with a small sailing raft. Roses and ferns grow in the foreground.">
   <nav aria-label="Sections">
-    <a href="#world">World</a><a href="#map">Map</a><a href="#party">Party</a><a href="#turn">Your turn</a><a href="#story" data-needs="story">Story</a><a href="#gallery" data-needs="gallery">Gallery</a>
+    <a href="#world">World</a><a href="#map">Map</a><a href="#party">Party</a><a href="#play">Play</a><a href="#story" data-needs="story">Story</a><a href="#gallery" data-needs="gallery">Gallery</a>
   </nav>
   <div class="title">
     <h1>Portland After the Fall</h1>
@@ -68,10 +70,51 @@
     <p class="others">Also underfoot: <b>Guivnŭ</b> the dog.</p>
   </section>
 
+  <section class="band turn call">
+    <h2>What do you do?</h2>
+    <p>Read the latest scene, take your turn and roll the die, all in one place.</p>
+    <a class="go" href="#play">Play the game</a>
+  </section>
+
+  <section id="story" class="band story" data-needs="story">
+    <h2>The story so far</h2>
+    <div id="chapters"></div>
+  </section>
+
+  <section id="gallery" class="band gallery" data-needs="gallery">
+    <h2>Gallery</h2>
+    <div class="pics" id="pics"></div>
+  </section>
+
+  <section class="band play">
+    <h2>How we play</h2>
+    <ul>
+      <li><strong>Say what you do.</strong> Play here or on Discord. No statistics and no homework.</li>
+      <li><strong>Drop in any time.</strong> Post when it suits you, and the dungeon master moves everyone forward together.</li>
+      <li><strong>Miss a turn, miss nothing.</strong> Your character keeps busy in the background until you are back.</li>
+      <li><strong>Cool beats correct.</strong> A clever or ridiculous idea always deserves a chance.</li>
+    </ul>
+  </section>
+</main>
+<article id="page" hidden></article>
+<article id="play" hidden>
+  <div class="band log">
+    <a href="#top">Back to the front page</a>
+    <h1>The table</h1>
+    <form id="door">
+      <label for="pass">Family password</label>
+      <input id="pass" type="password" autocomplete="current-password" required>
+      <button class="big">Sit down</button>
+      <p class="note bad" id="knock" role="status"></p>
+    </form>
+    <p id="state" role="status">The story will appear here once the game is connected.</p>
+    <button type="button" class="big" id="earlier" hidden>Show earlier rounds</button>
+    <div id="scenes"></div>
+  </div>
   <section id="turn" class="band turn">
     <div>
       <h2>What do you do?</h2>
-      <p>Your words go straight to the story on Discord. Send as often as you like before the round closes.</p>
+      <p>Send as often as you like before the round closes.</p>
       <div class="dice">
         <button type="button" id="roll" aria-describedby="rolled">
           <svg viewBox="0 0 200 220" aria-hidden="true">
@@ -96,34 +139,28 @@
       </fieldset>
       <label for="words" id="wordslabel">What happens next?</label>
       <textarea id="words" rows="4" maxlength="1500" required placeholder="I climb the old signal tower and look for smoke."></textarea>
-      <label for="pass">Family password</label>
-      <input id="pass" type="password" autocomplete="current-password" required>
       <button id="send">Send it</button>
       <p id="said" role="status"></p>
+      <button type="button" class="big" id="join" hidden>Join the game</button>
+      <button type="button" class="big" id="begin" hidden>Everyone’s here: start the story</button>
+      <details id="more" hidden><summary>Busy, or waiting for someone?</summary>
+        <div class="choices">
+          <button type="button" data-kind="skip">Skip me this round</button>
+          <button type="button" data-kind="away">I’m away for a while</button>
+          <button type="button" data-kind="around">Always play on without me</button>
+          <button type="button" data-kind="wait">Wait for me again</button>
+          <button type="button" data-kind="go">Move on without the others</button>
+        </div>
+      </details>
     </form>
   </section>
-
-  <section id="story" class="band story" data-needs="story">
-    <h2>The story so far</h2>
-    <div id="chapters"></div>
-  </section>
-
-  <section id="gallery" class="band gallery" data-needs="gallery">
-    <h2>Gallery</h2>
-    <div class="pics" id="pics"></div>
-  </section>
-
-  <section class="band play">
-    <h2>How we play</h2>
-    <ul>
-      <li><strong>Say what you do.</strong> The game runs on Discord. No character sheets and no homework.</li>
-      <li><strong>Drop in any time.</strong> Post when it suits you, and the dungeon master moves everyone forward together.</li>
-      <li><strong>Miss a turn, miss nothing.</strong> Your character keeps busy in the background until you are back.</li>
-      <li><strong>Cool beats correct.</strong> A clever or ridiculous idea always deserves a chance.</li>
-    </ul>
-  </section>
-</main>
-<article id="page" hidden></article>
+  <div class="band alerts" id="alerts" hidden>
+    <h2>Know when there’s news</h2>
+    <p>This device can alert you to a new scene, an answer or a roll. It needs no email or phone number, and the alert never says what happened.</p>
+    <button type="button" class="big" id="bell">Turn on alerts</button>
+    <p class="note" id="rang" role="status"></p>
+  </div>
+</article>
 <footer class="band">
   <p>Portland After the Fall</p>
   <a href="#map">Back to the map</a>

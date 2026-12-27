@@ -2,12 +2,11 @@
 // salt and hash guard the page with the player's own secret word. README.md says how to reset one.
 // The private note is encrypted with SHEETS_KEY, so nobody meets it while looking at the database.
 import world from "../public/data/world.json" with { type: "json" };
-import { answer, familyIsOpen, isFamily, same, tooFast } from "./shared.js";
+import { answer, familyIsOpen, isFamily, isProgram, programKey, same, tooFast } from "./shared.js";
 
 const MAX_WORDS = 1200;
 const MAX_SECRET = 2000;
 const MIN_WORD = 6;
-const MIN_KEY = 20;
 const TABLE = "CREATE TABLE IF NOT EXISTS sheets (id TEXT PRIMARY KEY, words TEXT, secret TEXT, updated INTEGER, salt TEXT, hash TEXT)";
 
 const bytes = text => new TextEncoder().encode(text);
@@ -15,10 +14,6 @@ const hex = buffer => [...new Uint8Array(buffer)].map(b => b.toString(16).padSta
 const unhex = text => Uint8Array.from(text.match(/../g) || [], pair => parseInt(pair, 16));
 const random = size => crypto.getRandomValues(new Uint8Array(size));
 const clean = (value, most) => (typeof value === "string" ? value.trim().slice(0, most) : "");
-const programKey = env => {
-  const key = (env.SHEETS_KEY || "").trim();
-  return key.length >= MIN_KEY ? key : "";
-};
 
 async function hash(word, salt) {
   const key = await crypto.subtle.importKey("raw", bytes(word), "PBKDF2", false, ["deriveBits"]);
@@ -45,10 +40,8 @@ async function openNote(env, id, stored) {
 
 /** Everyone may read the words. The private notes go only to the dungeon master program, with its key. */
 export async function list(request, env) {
-  const given = request.headers.get("Authorization");
-  const key = programKey(env);
-  const program = given !== null && key !== "" && await same(given, `Bearer ${key}`);
-  if (given !== null && !program) return answer(401, { error: "Wrong key." });
+  const program = await isProgram(request, env);
+  if (request.headers.has("Authorization") && !program) return answer(401, { error: "Wrong key." });
   const sheets = {};
   if (env.SHEETS) {
     await env.SHEETS.prepare(TABLE).run();

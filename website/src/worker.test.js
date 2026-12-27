@@ -86,3 +86,14 @@ test("everything else is the website", async () => {
   const { env } = setup();
   assert.equal(await (await worker.fetch(new Request("https://site.example/"), env)).text(), "page");
 });
+
+test("buttons post the exact texts the program knows", async () => {
+  for (const [kind, text] of [["join", "👋 joined the game"], ["go", "!go"], ["away", "!away"]]) {
+    const { posts, send } = setup();
+    assert.equal((await send({ ...good, kind, text: "ignored" })).status, 200);
+    assert.equal(posts[0].body.content, text);
+  }
+  const { posts, send } = setup();
+  await send({ ...good, kind: "constructor", text: "!start" });
+  assert.equal(posts[0].body.content, "– !start");
+});
