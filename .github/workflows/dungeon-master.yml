@@ -32,6 +32,8 @@ jobs:
           $link = Join-Path ([Environment]::GetFolderPath('Startup')) 'Portland Dungeon Master.lnk'
           python -c "import dm; dm.shortcut(True)"
           if (-not (Test-Path $link)) { throw "not made" }
+          $made = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+          if ($made.TargetPath -notlike "*pythonw.exe" -or $made.Arguments -notlike '*dm.py" background') { throw "it would open a window" }
           python -c "import dm; dm.shortcut(False)"
           if (Test-Path $link) { throw "not removed" }
       - name: Setup.bat installs Claude Code

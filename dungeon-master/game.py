@@ -37,6 +37,8 @@ ONLY_ROLLED_SECONDS = 600  # time to add words after a roll
 RECENT_SCENES = 6
 WEBSITE = "web:"  # starts the player key of someone who has only used the website
 RETRY_MINUTES = (5, 15, 30, 60)
+# Waiting won't fix these. Someone has to sign in to Claude again or repair the install.
+NEEDS_A_PERSON = re.compile(r"logged in|/login|authenticat|oauth|Run Setup", re.IGNORECASE)
 SAVES_KEPT = 30
 PICTURES_PER_ROUND = 2
 SHEETS_EVERY_SECONDS = 300
@@ -604,8 +606,12 @@ class Game:
             if not state["told_about_failure"]:
                 state["told_about_failure"] = True
                 self.save()
-                self.say("The dungeon master needs a breather. Everything you've written is safe, "
-                         "and the story will carry on by itself.")
+                if NEEDS_A_PERSON.search(str(error)):
+                    self.say("The dungeon master has been signed out of Claude. Everything you've written is safe. "
+                             "Whoever runs the game: open Setup.bat on the computer, and the story carries on.")
+                else:
+                    self.say("The dungeon master needs a breather. Everything you've written is safe, "
+                             "and the story will carry on by itself.")
             return None
         state.update(failures=0, retry_at=0, told_about_failure=False)
         return answer

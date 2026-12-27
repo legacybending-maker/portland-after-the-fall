@@ -19,7 +19,7 @@ You need a paid Claude plan and a Discord server you own.
 3. Follow the questions. Setup installs Python and Claude Code if they're missing, signs you in to Claude, invites the bot, and makes the `#story`, `#table-talk` and `#art-prompts` channels.
 4. The next question is optional: should the program update the website and keep a record of the campaign? If you say yes, a GitHub page opens to make a key. Choose **Only select repositories**, pick the two that setup names, then **Generate token**, and paste the key into the setup window. It lasts a year.
 5. The last question makes a key that lets someone play the whole game on the website, and leave the dungeon master private notes there. Say yes unless everyone is on Discord. Setup shows the key and says where it goes in Cloudflare. If the website isn't live yet, run Setup.bat again later to see the key.
-6. Double-click **Start.bat**. Keep its window open or minimized.
+6. Setup starts the dungeon master when it finishes. It runs in the background, so you can close the window.
 
 ### 3. Protect your plan and your secrets
 
@@ -73,12 +73,14 @@ When the party meets someone who matters or finds a new place, a ready-made prom
 - **The campaign** comes as one scrambled file, `campaign.dat`, inside the project's ZIP. It never goes in this repository.
 - **The website** gets the story so far and newly found places after each round, first names only. It's public, so secrets never go there. If GitHub can't be reached, the game carries on and the program tries again later. Beginning a new story clears the old one from the website.
 - **The record** is kept in the private repository for the dungeon master of a later campaign: the chapters, choices that mattered, people met, how characters changed and threads left open. It holds secrets, so players shouldn't open it. It never holds Discord messages. Each story gets its own file, so nothing is overwritten.
-- **Updating:** close the window, get the newest ZIP from the project and run Setup.bat. The saved game is kept elsewhere, so it isn't affected.
+- **It runs with no window.** Open **Start.bat** any time to see whether it's running and what it last did, and **Stop.bat** to stop it. Stopping affects only this program. If you agreed in setup, it starts by itself when you sign in to Windows.
+- **If it needs you,** it says so. If Claude is signed out, a message appears in `#story`. If the program has to stop, a small Windows message says why.
+- **Updating:** open Stop.bat, get the newest ZIP from the project and run Setup.bat. The saved game is kept elsewhere, so it isn't affected.
 - **A new story:** run Setup.bat again. It offers to put the current story away.
 
 ## Settings
 
-Everything personal lives in `%LOCALAPPDATA%\PortlandDM`, outside this repository: the bot token, the GitHub key, the saved game, the last 30 rounds and a log without story text. Change these in `config.json` there, then restart:
+Everything personal lives in `%LOCALAPPDATA%\PortlandDM`, outside this repository: the bot token, the GitHub key, the saved game, the last 30 rounds and a log without story text. Change these in `config.json` there, then open Stop.bat and Start.bat:
 
 | Setting | Meaning | Starts as |
 | --- | --- | --- |
