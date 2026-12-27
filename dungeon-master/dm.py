@@ -46,6 +46,7 @@ DEFAULTS = {
     "max_calls_per_day": 24,
     "model": "",
     "secrets_folder": "",
+    "book_folder": "",
     "github_key": "",
     "sheets_key": "",
 }
@@ -241,8 +242,19 @@ def repository(config, campaign, use):
     return Repository(config["github_key"], name) if name and config["github_key"] else None
 
 
+def documents():
+    """This person's Documents folder, wherever Windows keeps it."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as key:
+            return Path(os.path.expandvars(winreg.QueryValueEx(key, "Personal")[0]))
+    except (ImportError, OSError):
+        return Path.home() / "Documents"
+
+
 def setup_github(config, campaign):
-    names = [campaign[use] for use in ("website_repository", "record_repository") if campaign.get(use)]
+    names = [campaign[use] for use in ("website_repository", "record_repository", "book_repository") if campaign.get(use)]
     if not names:
         return
     print("\n4 of 5: The website and the campaign's record (optional)")
@@ -290,6 +302,13 @@ def setup_github(config, campaign):
                     "They give away secrets, so players shouldn't read them.\n",
                     "Check that records can be saved", always=True)
             print("That works. Both will be kept up to date.")
+            library = repository(config, campaign, "book_repository")
+            if library:
+                try:
+                    library.listing("")
+                    print("The whole story will be backed up too.")
+                except GitHubError as error:
+                    print(f"The backup of the whole story can't be reached yet. {error}.")
             return
         except GitHubError as error:
             config["github_key"] = ""
@@ -417,6 +436,8 @@ def run(lock):
         Discord(config["token"]), config, DATA, party, campaign, campaign_notes(config),
         site=repository(config, campaign, "website_repository"),
         archive=repository(config, campaign, "record_repository"),
+        library=repository(config, campaign, "book_repository"),
+        book_folder=config["book_folder"] or documents() / f"{campaign['name']} - the whole story",
         log=log,
     )
     if game.notes and game.state["started"] and not game.state["from_notes"]:

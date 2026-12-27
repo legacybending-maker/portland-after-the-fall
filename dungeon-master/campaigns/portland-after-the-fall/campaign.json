@@ -6,6 +6,7 @@
   "website": "https://portland.ironwoodtribe.com",
   "website_repository": "legacybending-maker/portland-after-the-fall",
   "record_repository": "legacybending-maker/portland-after-the-fall-secrets",
+  "book_repository": "legacybending-maker/portland-after-the-fall-book",
   "stats": [
     {
       "id": "spirit", "name": "Spirit", "max": 5, "start": 5,

@@ -16,6 +16,7 @@ from unittest import mock
 
 import art
 import background
+import book
 import claude_dm
 import dm
 import minimap
@@ -121,6 +122,7 @@ class Table(unittest.TestCase):
         self.prompts, self.replies, self.logs = [], [], []
         self.config = dict(dm.DEFAULTS, channel_id="1")
         self.notes, self.site, self.archive = {}, None, None
+        self.library, self.book_folder = None, None
         self.sheets, self.sheet_reads = {}, []
         self.shown, self.table_error = [], None
         self.site_talk = []
@@ -128,7 +130,8 @@ class Table(unittest.TestCase):
         self.game = self.new_game()
 
     def new_game(self):
-        return Game(self.discord, self.config, self.data, PARTY, CAMPAIGN, self.notes, self.site, self.archive, ask=self.ask,
+        return Game(self.discord, self.config, self.data, PARTY, CAMPAIGN, self.notes, self.site, self.archive,
+                    self.library, self.book_folder, ask=self.ask,
                     read_sheets=self.read_sheets, send_table=self.send_table, read_talk=self.read_talk,
                     read_party=self.read_party, now=lambda: self.clock, log=self.logs.append)
 
@@ -600,6 +603,120 @@ class Site(Table):
 
 def sheet(secret=None, **words):
     return {"words": words, "secret": secret}
+
+
+class Book(Table):
+    """The whole story in full."""
+
+    def setUp(self):
+        super().setUp()
+        self.library, self.book_folder = FakeRepository(), self.data / "Documents" / "The story"
+        self.library.pictures = {}
+        self.library.listing = lambda folder: [{"name": n, "size": len(b)} for n, b in self.library.pictures.items()]
+        self.library.download = lambda path: self.library.pictures[path.removeprefix("art/")]
+        self.game = self.new_game()
+
+    def page(self, name):
+        return self.library.files[f"{self.game.state['begun']}/{name}"]
+
+    def date_saves(self):
+        """Give the kept copies the pretend clock's date."""
+        for path in (self.data / "saves").glob("*.json"):
+            os.utime(path, (self.clock, self.clock))
+
+    def close_round(self, **changes):
+        self.replies.append(scene(**changes))
+        self.says("jeff", "!go")
+        self.game.tick()
+
+    def play_a_little(self):
+        self.replies = [scene(scene="A bell rings.")]
+        keep = self.game.keep_book
+        self.game.keep_book = lambda: (self.date_saves(), keep())
+        self.begin("jeff", "erika")
+        self.says("erika", "I climb\nthe crane, <@123>")
+        self.replies = [{"answer": "Very old."}]
+        self.says("jeff", "? how old is the bell")
+        self.close_round(scene="The crane sways.", chapter_title="The Bell", chapter_story="It rang.",
+                         background=[{"character": "Quinlan", "event": "Fed the crows."}],
+                         journal=[{"character": "Erika", "title": "Bell", "text": "It hums."}], secret_notes="THE TWIST")
+
+    def test_everything_is_written_down(self):
+        self.play_a_little()
+        chapter = self.page("chapter-00.md")
+        order = ["# Chapter 0: The Bell", "## Round 1 · 2026-12-26", "A bell rings.", "> **Jeff asked:** how old is the bell",
+                 "**The dungeon master answered:** Very old.", "> **Erika:** I climb\n> the crane, someone", "## Round 2",
+                 "The crane sways.", "*Meanwhile, Quinlan:* Fed the crows.", "*Erika wrote down “Bell”:* It hums."]
+        places = [chapter.find(part) for part in order]
+        self.assertNotIn(-1, places)
+        self.assertEqual(places, sorted(places))
+        everything = self.page("everything/part-001.md")
+        for part in ("**Erika** · 2026-12-26 12:00", "the crane, someone", "**Dungeon master**", "Very old.", "!start"):
+            self.assertIn(part, everything)
+        self.assertNotIn("What's missing", self.page("README.md"))
+        self.assertNotIn("TWIST", "".join(self.library.files.values()))
+        here = self.book_folder / self.game.state["begun"]
+        self.assertEqual((here / "chapter-00.txt").read_text(encoding="utf-8"), chapter)
+        self.assertIn("(chapter-00.txt)", (here / "Read me first.txt").read_text(encoding="utf-8"))
+
+    def test_rounds_played_before_the_update_are_filled_in(self):
+        self.play_a_little()
+        before = self.page("chapter-00.md")
+        for kept in self.data.glob("book-*.json"):
+            kept.unlink()
+        self.game = self.new_game()
+        self.game.tick()
+        self.assertEqual(self.game.book_files["chapter-00.md"], before)
+
+    def test_rounds_from_before_the_play_page(self):
+        old = {"begun": "x", "round": 2, "chapter": 0,
+               "scenes": [{"actions": "", "scene": "One."}, {"actions": "Erika: I run / I hide", "scene": "Two."}]}
+        story = book.new("x")
+        book.absorb(story, old, NOON)
+        self.assertEqual([story["rounds"][n]["scene"] for n in "12"], ["One.", "Two."])
+        self.assertEqual(story["rounds"]["1"]["turns"], [["Erika", "I run / I hide"]])
+
+    def test_says_plainly_what_is_missing(self):
+        story = book.new("x")
+        book.absorb(story, {"round": 3, "scenes": [{"actions": "", "scene": "Three."}]}, NOON)
+        story["messages"] = {"1": ["Erika", "? who rang it"], "2": ["Jeff", "? and now"]}
+        made = book.files(story, "T", ["and now"])
+        self.assertIn("Round 1, 2 couldn't be recovered", made["README.md"])
+        self.assertIn("- Erika: who rang it", made["README.md"])
+        self.assertNotIn("and now", made["README.md"])
+
+    def test_nothing_older_is_ever_dropped(self):
+        self.play_a_little()
+        for n in range(20):
+            self.clock += 60
+            self.says("erika", f"Step {n}")
+            self.close_round(scene=f"Scene {n}.", chapter=0)
+        self.assertGreater(20, len(self.game.state["rounds"]))
+        for part in ("A bell rings.", "Scene 0.", "Scene 19.", "> **Erika:** Step 0"):
+            self.assertIn(part, self.page("chapter-00.md"))
+        self.assertIn("I climb", self.page("everything/part-001.md"))
+
+    def test_a_new_chapter_starts_after_the_scene_that_ends_the_last(self):
+        story = book.new("x")
+        for number, chapter in ((1, 0), (2, 1), (3, 1)):
+            book.absorb(story, {"round": number, "chapter": chapter, "scenes": [{"actions": "", "scene": f"S{number}"}]}, NOON)
+        made = book.files(story, "T")
+        self.assertIn("S2", made["chapter-00.md"])
+        self.assertIn("S3", made["chapter-01.md"])
+
+    def test_trouble_never_holds_up_the_game(self):
+        self.library.error = GitHubError("GitHub answered 404", 404)
+        self.book_folder.parent.write_text("in the way")
+        self.game = self.new_game()
+        self.play_a_little()
+        self.assertEqual(self.game.state["round"], 2)
+        self.assertTrue(any("full story wasn't written down" in line for line in self.logs))
+
+    def test_pictures_come_to_this_computer(self):
+        self.library.pictures = {f"{n}.png": b"x" * n for n in range(1, 6)}
+        self.game.tick()
+        self.game.tick()
+        self.assertEqual(len(list((self.book_folder / "art").iterdir())), 5)
 
 
 class Words(Table):
