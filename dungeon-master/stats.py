@@ -5,11 +5,13 @@ campaign.json. Everything here is known to every player.
 """
 
 import json
+import re
 
 from website import character_id
 
 LONGEST_ITEM = 60
 LONGEST_NOTE = 160
+LONGEST_REASON = 160
 
 
 def _tidy(text, longest):
@@ -48,8 +50,8 @@ def _within(stat, number):
     return max(0, min(stat["max"], number))
 
 
-def apply(state, campaign, characters, absent, stat_changes, pack_changes):
-    """Make the dungeon master's changes. Returns a line for each character they touched.
+def apply(state, campaign, characters, absent, stat_changes, pack_changes, number):
+    """Make the dungeon master's changes and keep why. Returns a line for each character they touched.
 
     Characters whose players are away can gain things but never lose them.
     """
@@ -58,20 +60,27 @@ def apply(state, campaign, characters, absent, stat_changes, pack_changes):
     before = {name: sheet(state, campaign, name) for name in characters}
     after = {name: sheet(state, campaign, name) for name in characters}
     party_before, party_after = shared(state, campaign), shared(state, campaign)
-    reasons = {}
+    reasons, pack_reasons = {}, {}
+
+    def because(kept, key, why):
+        why = _tidy(why, LONGEST_REASON)
+        if why and why not in kept.setdefault(key, []):
+            kept[key].append(why)
+
     for item in stat_changes:
         key, who, change = item["stat"], item["character"], int(item["change"])
         if key in party_stats:
             party_after[key] = _within(party_stats[key], party_after[key] + change)
-            reasons["", key] = _tidy(item["why"], 80)
+            because(reasons, ("", key), item["why"])
         elif key in stats and who in after and not (who in absent and change < 0):
             numbers = after[who]["stats"]
             numbers[key] = _within(stats[key], numbers[key] + change)
-            reasons[who, key] = _tidy(item["why"], 80)
+            because(reasons, (who, key), item["why"])
     for item in pack_changes:
         who, thing = item["character"], _tidy(item["item"], LONGEST_ITEM)
         if who not in after or not thing or (who in absent and not item["carried"]):
             continue
+        because(pack_reasons, (who, thing.casefold()), item["why"])
         pack = after[who]["pack"]
         held = next((i for i in pack if i["name"].casefold() == thing.casefold()), None)
         if not item["carried"]:
@@ -86,9 +95,15 @@ def apply(state, campaign, characters, absent, stat_changes, pack_changes):
         found = []
         for key, stat in those.items():
             if old[key] != new[key]:
-                why = f" ({reasons[who, key]})" if reasons[who, key] else ""
-                found.append(f"{stat['name']} {old[key]} → {new[key]}{why}")
+                found.append(f"{stat['name']} {old[key]} → {new[key]}{in_brackets(reasons.get((who, key)))}")
         return found
+
+    def in_brackets(why):
+        return f" ({'; '.join(why)})" if why else ""
+
+    def latest(who, old, new):
+        return {key: {"change": new[key] - old[key], "why": "; ".join(reasons.get((who, key), [])), "round": number}
+                for key in new if new[key] != old[key]}
 
     lines = []
     for name in characters:
@@ -100,18 +115,58 @@ def apply(state, campaign, characters, absent, stat_changes, pack_changes):
         saved.setdefault("stats", {}).update(
             {key: value for key, value in new["stats"].items() if value != old["stats"][key]})
         if new["pack"] != old["pack"]:
+            why = {i["name"]: pack_reasons.get((name, i["name"].casefold()), []) for i in old["pack"] + new["pack"]}
             saved["pack"] = new["pack"]
             saved["given"] = [i["name"] for i in _starting_pack(campaign, name)]
+        saved.setdefault("last", {}).update(latest(name, old["stats"], new["stats"]))
         had, has = [i["name"] for i in old["pack"]], [i["name"] for i in new["pack"]]
         parts = numbers_changed(name, stats, old["stats"], new["stats"])
-        parts += [f"now has {thing}" for thing in has if thing not in had]
-        parts += [f"no longer has {thing}" for thing in had if thing not in has]
+        gained, lost = [t for t in has if t not in had], [t for t in had if t not in has]
+        changed = [i["name"] for i in new["pack"] if i["name"] in had and i not in old["pack"]]
+        if gained or lost or changed:
+            saved["last"]["pack"] = {"round": number, "changes": [
+                {"name": thing, "change": what, "why": "; ".join(why[thing])}
+                for what, things in (("gained", gained), ("lost", lost), ("changed", changed)) for thing in things]}
+        parts += [f"now has {thing}{in_brackets(why[thing])}" for thing in gained]
+        parts += [f"no longer has {thing}{in_brackets(why[thing])}" for thing in lost]
         if parts:
             lines.append(f"**{name.split()[0]}:** {', '.join(parts)}")
     if party_after != party_before:
         state["shared"].update({k: v for k, v in party_after.items() if v != party_before[k]})
+        state["shared_last"].update(latest("", party_before, party_after))
         lines.append(f"**Everyone:** {', '.join(numbers_changed('', party_stats, party_before, party_after))}")
     return lines
+
+
+def recall(state, campaign, characters, posts):
+    """Fill in why the stats last changed, for a game from before that was kept.
+
+    Posts are the program's own messages, oldest first. Each scene is followed by its changes.
+    """
+    stats = {s["name"]: s["id"] for s in campaign.get("stats", [])}
+    party_stats = {s["name"]: s["id"] for s in campaign.get("shared", [])}
+    names = {name.split()[0]: name for name in characters}
+    number = None
+    for text in posts:
+        scene = next((r["number"] for r in state["rounds"] if text.strip() and r["scene"].strip().startswith(text.strip())), None)
+        number = scene or number
+        for line in text.splitlines():
+            whose = re.match(r"\*\*(\w+):\*\* ", line)
+            if not whose or whose[1] != "Everyone" and whose[1] not in names:
+                continue
+            for stat, old, new, why in re.findall(r"(?:\*\* |, )([^,()]+?) (\d+) → (\d+)(?: \((.*?)\))?(?=, |$)", line):
+                last = {"change": int(new) - int(old), "why": why, **({"round": number} if number else {})}
+                if whose[1] == "Everyone" and stat in party_stats:
+                    state["shared_last"][party_stats[stat]] = last
+                elif whose[1] in names and stat in stats:
+                    state["sheets"].setdefault(names[whose[1]], {}).setdefault("last", {})[stats[stat]] = last
+
+
+def _last(last):
+    """Why a stat last changed, for Discord."""
+    if not last:
+        return ""
+    return f"\n-# Last change: {last['change']:+d}" + (f", {last['why']}" if last["why"] else "")
 
 
 def describe(state, campaign, name):
@@ -120,10 +175,11 @@ def describe(state, campaign, name):
     lines = [f"**{name}**"]
     for stat in campaign.get("stats", []):
         number = own["stats"][stat["id"]]
-        lines.append(f"{stat['name']} {_dots(stat, number)}  *{stat['about']}*")
+        last = state["sheets"].get(name, {}).get("last", {}).get(stat["id"])
+        lines.append(f"{stat['name']} {_dots(stat, number)}  *{stat['about']}*{_last(last)}")
     lines.append("**Pack**" if own["pack"] else "**Pack:** nothing noted yet")
     lines += [f"- {i['name']}" + (f": {i['note']}" if i["note"] else "") for i in own["pack"]]
-    return "\n".join(lines + _party_lines(state, campaign))
+    return "\n".join(lines + _party_lines(state, campaign, why=True))
 
 
 def describe_party(state, campaign, characters):
@@ -137,9 +193,10 @@ def describe_party(state, campaign, characters):
     return "\n".join(lines + _party_lines(state, campaign))
 
 
-def _party_lines(state, campaign):
+def _party_lines(state, campaign, why=False):
     numbers = shared(state, campaign)
-    lines = [f"**{s['name']}** {_dots(s, numbers[s['id']])}  *{s['about']}*" for s in campaign.get("shared", [])]
+    lines = [f"**{s['name']}** {_dots(s, numbers[s['id']])}  *{s['about']}*"
+             + (_last(state["shared_last"].get(s["id"])) if why else "") for s in campaign.get("shared", [])]
     return ["", *lines] if lines else []
 
 
@@ -152,12 +209,14 @@ def view(state, campaign, characters):
     party = {}
     for name in characters:
         own = sheet(state, campaign, name)
-        party[character_id(name)] = {**own["stats"], "pack": own["pack"]}
+        party[character_id(name)] = {**own["stats"], "pack": own["pack"],
+                                     "last": state["sheets"].get(name, {}).get("last", {})}
     numbers = shared(state, campaign)
     return {
         "stats": [{key: s[key] for key in ("id", "name", "about", "max")} for s in campaign.get("stats", [])],
         "party": party,
-        "shared": [{"name": s["name"], "about": s["about"], "value": numbers[s["id"]], "max": s["max"]}
+        "shared": [{"name": s["name"], "about": s["about"], "value": numbers[s["id"]], "max": s["max"],
+                    **({"last": state["shared_last"][s["id"]]} if s["id"] in state["shared_last"] else {})}
                    for s in campaign.get("shared", [])],
     }
 
