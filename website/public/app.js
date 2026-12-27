@@ -10,6 +10,7 @@
   };
 
   // Animated pictures can name a still, shown to anyone who prefers less motion.
+  const slug = title => String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const picture = (src, still, alt) => {
     const img = el('img', { alt, loading: 'lazy', src });
     return still ? el('picture', {}, el('source', { srcset: still, media: '(prefers-reduced-motion: reduce)' }), img) : img;
@@ -128,7 +129,7 @@
 
   // The play page: the scenes so far, whose turn it is, the box, the die and alerts.
   // The dungeon master program sends the state of the game. Its words go in as plain text.
-  const play = characters => {
+  const play = (characters, met) => {
     const form = $('act'), said = $('said'), words = $('words'), pass = $('pass'), send = $('send');
     const EVERY = 30, ASLEEP = 25 * 60; // seconds; the program checks in at least every 10 minutes
     let open = false, seated = false, game = null, heard = 0, now = 0, alertKey = '', all = false, asking = false, drawn = '', waiting = null, talk = [], emoji = [], chat = null;
@@ -239,6 +240,15 @@
       rows.flatMap((row, y) => row.map((letter, x) => `<g transform="translate(${x * 20} ${y * 20})"><path fill="${GROUND[letter][0]}" d="M0 0H20.5V20.5H0Z"/>${GROUND[letter][1]}</g>`)).join('')}</svg>`;
     const whole = (v, least, most) => Number.isInteger(v) && v >= least && v <= most;
     const KINDS = ['character', 'person', 'exit', 'hazard', 'place']; // also who gets a label first when space is short
+    // Whose picture to show for a name on the map. "Pim the newsboy" is Pim and "Prewitt" is Lucian Prewitt,
+    // but "Pim's mother" is somebody else.
+    const metAs = name => {
+      const plain = v => String(v).toLowerCase().replace(/^(the|an?|mr|mrs|ms)\.? /, '').trim(), said = plain(name);
+      return met.find(m => {
+        const full = plain(m.name);
+        return said === full || said === full.split(' ').pop() || (!/['’]s\b/.test(said) && [' the ', ', ', ' ('].some(next => said.startsWith(full + next)));
+      });
+    };
     const views = {}; // how far each map is zoomed and what is chosen, so a new turn arriving doesn't reset it
     const mapView = map => {
       if (!map || !whole(map.cols, 3, 40) || !whole(map.rows, 3, 40)) return null;
@@ -282,7 +292,14 @@
 
       const look = t => t.kind === 'place' ? 'spot' : t.kind; // the big map has the class name "place"
       const mark = t => {
-        if (t.kind !== 'character') return el('i', { className: look(t), textContent: t.icon || t.name[0] });
+        if (t.kind !== 'character') {
+          const icon = el('i', { className: look(t), textContent: t.icon || t.name[0] }), known = t.kind === 'person' && metAs(t.name);
+          if (known) {
+            const face = el('img', { src: `art/character/${slug(known.name)}.webp`, alt: '', draggable: false });
+            face.onload = () => icon.replaceChildren(face); // the icon stays if there is no picture
+          }
+          return icon;
+        }
         const c = characters.find(c => c.id === t.who), img = el('img', { src: c.portraitStill || c.portrait, alt: '', draggable: false });
         img.style.borderColor = c.colour;
         return img;
@@ -756,7 +773,7 @@
 
   const start = w => {
     pages(w);
-    play(w.characters);
+    play(w.characters, w.met || []);
     for (const n of document.querySelectorAll('[data-needs]')) n.hidden = !(w[n.dataset.needs] || []).length;
 
     $('heroes').append(...w.characters.map(c => {
@@ -822,7 +839,6 @@
     if (pins.length) show(0);
 
     // Pictures named after a chapter's title or a character's name show up by themselves.
-    const slug = title => String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const art = (kind, name, alt, width, height) => {
       if (!slug(name)) return null;
       const img = el('img', { alt, loading: 'lazy', width, height, src: `art/${kind}/${slug(name)}.webp` });

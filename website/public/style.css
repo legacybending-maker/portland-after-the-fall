@@ -91,7 +91,7 @@ figure{margin:0}figcaption{margin-top:8px;font-weight:500}figure img{width:100%;
 .plan>img,.plan>.person{z-index:4;place-self:center;width:max(94%,28px);height:max(94%,28px);box-shadow:0 1px 4px #0007}
 .minimap i{display:grid;place-items:center;font:700 18px/1 "Alegreya Sans","Segoe UI Emoji","Noto Color Emoji",sans-serif}
 .plan>i{font-size:clamp(15px,calc(var(--cell,30px)*.6),40px)}
-.minimap .person{border-radius:50%;background:#fffaf0;border:3px solid var(--ink)}
+.minimap .person{border-radius:50%;background:#fffaf0;border:3px solid var(--ink)}.minimap .person img{border:0;min-width:0;min-height:0}
 .minimap .spot{background:#f3e3b8e6;color:#3a2a12;border:2px solid #3a2a12;border-radius:4px}
 .minimap .exit{background:#fffaf0e6;border:3px dashed var(--fir);border-radius:4px}.minimap .hazard{background:#ffd9a0b3;border:3px solid #c2310d;border-radius:4px}
 .plan .ring{z-index:5;margin:-3px;border:4px solid var(--rose);border-radius:8px;box-shadow:0 0 0 2px #fff;pointer-events:none}
