@@ -40,7 +40,7 @@ JEFF, MAEGEN = "Jeff Ironwood-Hunt", "Maegen"
 def scene(**changes):
     result = {
         "scene": "The river hums.", "recap": "It began.", "background": [], "party": [],
-        "stat_changes": [], "pack_changes": [], "maps": [],
+        "stat_changes": [], "pack_changes": [], "journal": [], "maps": [],
         "facts_add": [], "facts_retire": [], "secret_notes": "TWIST", "big_moment": False, "chapter": 0,
         "pictures": [], "record": [], "roll_for": [], "chapter_title": "", "chapter_story": "", "places_found": [],
     }
@@ -997,6 +997,48 @@ class StatsAndPacks(Table):
 
 def said(n, to, who, emoji="", text="", gone=False):
     return {"n": n, "to": to, "who": who, "emoji": emoji, "text": text, "gone": gone}
+
+
+class Journals(Table):
+    """What characters write down in the story."""
+
+    def setUp(self):
+        super().setUp()
+        self.config["sheets_key"] = "k"
+
+    def write(self, *notes):
+        self.replies = [scene(journal=[dict(zip(("character", "title", "text"), n)) for n in notes])]
+        self.says("erika", "I write it down")
+        self.discord.posts.clear()
+        self.says("erika", "!go")
+        return self.discord.posts[1:]
+
+    def test_what_a_character_writes_down_is_kept(self):
+        self.begin()
+        self.assertEqual(self.write(("Erika", " Ferry  times ", "Last boat at dusk."), ("Nobody", "x", "y"), ("Erika", "", " ")),
+                         ["📓 **Erika** wrote down *Ferry times*."])
+        kept = {"id": 1, "round": 2, "title": "Ferry times", "text": "Last boat at dusk."}
+        self.game = self.new_game()
+        self.game.tick()
+        self.assertEqual(self.shown[-1]["journal"], {"erika": [kept]})
+        self.assertIn("Last boat at dusk.", self.game.scene_prompt({}, [], False))
+        self.assertEqual(self.write(("Erika", "Again", "last boat at dusk.")), [], "not saved twice")
+        for asked in ("!notes", "!notes Erika"):
+            self.says("erika", asked)
+            self.assertIn("**Ferry times**\nLast boat at dusk.", self.discord.posts[-1])
+        self.says("erika", "!notes William")
+        self.assertIn("William hasn't written anything down yet", self.discord.posts[-1])
+        self.says("visitor", "!notes")
+        self.assertIn("Whose notes?", self.discord.posts[-1])
+
+    def test_long_journals(self):
+        self.begin()
+        self.write(*(("Erika", f"Note {n}", f"Text {n} " + "x" * 600) for n in range(1, 106)))
+        journal = self.shown[-1]["journal"]["erika"]
+        self.assertEqual((len(journal), journal[0]["id"], journal[-1]["id"], len(journal[0]["text"])), (60, 46, 105, 500))
+        self.assertEqual(len(self.game.state["journals"]["Erika"]), 105)
+        self.assertNotIn("Text 90 ", self.game.scene_prompt({}, [], False))
+        self.assertIn("Text 91 ", self.game.scene_prompt({}, [], False))
 
 
 class Talking(Table):

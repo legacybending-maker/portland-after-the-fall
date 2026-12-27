@@ -45,6 +45,7 @@ SCENE_SCHEMA = _object(
     party=_list(character=TEXT, status=TEXT),
     stat_changes=_list(character=TEXT, stat=TEXT, change={"type": "integer"}, why=TEXT),
     pack_changes=_list(character=TEXT, item=TEXT, note=TEXT, carried={"type": "boolean"}, why=TEXT),
+    journal=_list(character=TEXT, title=TEXT, text=TEXT),
     maps=_list(
         name=TEXT,
         same_place={"type": "boolean"},

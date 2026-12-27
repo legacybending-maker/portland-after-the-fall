@@ -14,6 +14,7 @@ from pathlib import Path
 
 import art
 import claude_dm
+import journal
 import minimap
 import record
 import sheets
@@ -70,6 +71,7 @@ Reply or react to another player's message and it's just between the players. It
 **Your character**
 `!sheet` your stats and what you carry, `!sheet Name` someone else's, `!party` everyone's
 The dungeon master keeps these up to date, so there's nothing to write down.
+`!notes` what your character has written down in the story. To add something, write it in a turn, like "I note down the ferry times"
 
 **Anytime**
 `!map` where everyone is, `!recap` the story so far, `!status` who has acted, `!go` move on now, `!start` begin the story"""
@@ -104,6 +106,7 @@ def new_state():
         "shared": {},  # the same for the numbers the whole party has in common
         "shared_last": {},  # and why each of those last changed
         "reasons_kept": True,  # false for a game from before the reasons were saved
+        "journals": {},  # character -> what they have written down in the story
         "facts": [],
         "next_fact": 1,
         "scenes": [],
@@ -518,6 +521,8 @@ class Game:
             self.say(self.status())
         elif word == "map":
             self.show_maps(self.say)
+        elif word in ("notes", "journal"):
+            self.say(self.notes_for(rest, name))
         elif word in ("sheet", "stats", "pack", "inventory", "party"):
             self.say(self.sheet_for("all" if word == "party" else rest, name))
         elif not player:
@@ -605,6 +610,10 @@ class Game:
         if wanted and wanted.casefold() != "all":
             return "I don't know who that is. Try `!party` to see everyone."
         return stats.describe_party(self.state, self.campaign, self.characters)
+
+    def notes_for(self, wanted, name):
+        target = self.match(wanted) if wanted.strip() else name
+        return journal.describe(self.state, target) if target else "Whose notes? Try `!notes` and a character's name."
 
     def status(self):
         if not self.state["started"]:
@@ -722,6 +731,7 @@ class Game:
         changes = stats.apply(
             state, self.campaign, self.characters, absent, result["stat_changes"], result["pack_changes"],
             state["round"] + 1)
+        changes += journal.add(state, self.characters, result["journal"], state["round"] + 1)
         state["maps"] = minimap.tidy(
             result["maps"], state["maps"], state["known_maps"], self.characters, self.campaign.get("map_icons", {}))
         state["known_maps"] = minimap.remember(state["known_maps"], state["maps"])
@@ -792,7 +802,7 @@ class Game:
         turns = self.open_turns if actions else []
         contents = table.view(self.state, turns, self.waiting_on(done) if self.state["started"] else [], writing)
         contents.update(stats.view(self.state, self.campaign, self.characters))
-        contents.update(ground=minimap.key(), talk=self.talk.view())
+        contents.update(ground=minimap.key(), talk=self.talk.view(), journal=journal.view(self.state))
         due = now >= self.table_after
         if not due and (contents == self.table_sent or self.table_trouble):
             return
@@ -1042,6 +1052,7 @@ class Game:
             ("Saved facts", facts),
             ("The party now", party),
             ("Stats and packs now", stats.for_claude(state, self.campaign, self.characters)),
+            ("What characters have written down", journal.for_claude(state)),
             ("The maps you drew for the newest scene", minimap.for_claude(state["maps"])),
             ("Places you have mapped before", minimap.for_claude(
                 [m for m in state["known_maps"] if m["name"] not in [now["name"] for now in state["maps"]]])),
