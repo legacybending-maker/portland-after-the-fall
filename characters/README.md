@@ -60,12 +60,13 @@ The story never has to stop because someone is busy. Any player can miss any num
 
 | Companion | Associated with | Established information |
 | --- | --- | --- |
-| Siosha | [Quinlan](quinlan.md#7-companions) | Cat |
 | Kylie | [William](william.md#7-companions) | Opossum; William's real-life companion |
 | Guivnŭ | TBD | Dog |
 | Deirdre | [Erika](erika.md#7-companions) | Black cat with three legs; rides in Erika's pack and makes excursions of her own; magical |
 
 Do not assign Guivnŭ to a specific character without confirmation.
+
+The cat Siosha was listed with Quinlan until 2026-12-26. Quinlan does not want the cat along, so Siosha is not part of the party.
 
 ## Party design philosophy
 
@@ -149,7 +150,7 @@ The images live in the private campaign Drive folder. **Photographs of real peop
 
 These are generated illustrations. Jeff approved using them on the campaign website on 2026-12-26.
 
-The black cat is named only in *Erika's travel pack*, which shows Deirdre. The other pictures often show a black cat with four legs, so those may be Siosha. The dog is a German shepherd in most pictures and a husky in the cavern scenes. Whether it is Guivnŭ is not confirmed.
+The black cat is named only in *Erika's travel pack*, which shows Deirdre. The other pictures often show a black cat with four legs, and that cat has no name or owner. The dog is a German shepherd in most pictures and a husky in the cavern scenes. Whether it is Guivnŭ is not confirmed.
 
 **Inspiration only:** `file_000000009d7081fd9a1e4f797fcfb8d0.webp` shows a boy walking above a sleeping dragon. It carries an artist's signature, so it must not be published.
 

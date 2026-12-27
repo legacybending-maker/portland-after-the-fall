@@ -27,7 +27,7 @@ Shapeshifting is a defining aspect of her identity and must not be treated as me
 | Species / ancestry | TBD |
 | Background | TBD |
 | Shapeshifting | Can turn into anything she wants; the story sets the limits |
-| Companion | Siosha |
+| Companion | None |
 
 This is all the game needs. Levels, ability scores, and spell lists are [not used](README.md#how-characters-work-in-play).
 
@@ -97,7 +97,7 @@ Other items seen in artwork are visual direction, not inventory.
 
 ## 7. Companions
 
-**Siosha (Established).** Cat; associated with Quinlan as her companion.
+**None (Established).** Quinlan does not travel with a companion. Do not give her the cat Siosha, who was listed here before 2026-12-26.
 
 ## 8. Relationships
 
@@ -140,6 +140,7 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | 2026-12-26 | More artwork and photographs added to Drive and recorded in section 3. No change to established facts. | Awaiting player review |
 | 2026-12-26 | Witch look confirmed as one of her looks. Horned artwork added. Poster title and gear accepted, open to change. | Reported by Jeff |
 | 2026-12-26 | Shapeshifting clarified: she can turn into anything she wants, with limits set by the story. | Reported by Jeff |
+| 2026-12-26 | Quinlan does not want to travel with the cat Siosha or have it listed under her character. Companion removed. | Reported by Jeff |
 
 ## 11. Open questions and unconfirmed information
 
