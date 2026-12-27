@@ -176,7 +176,7 @@
   const play = (characters, met) => {
     const form = $('act'), said = $('said'), words = $('words'), pass = $('pass'), send = $('send');
     const EVERY = 30, ASLEEP = 25 * 60; // seconds; the program checks in at least every 10 minutes
-    let open = false, seated = false, game = null, heard = 0, now = 0, alertKey = '', all = false, asking = false, drawn = '', sent = [], talk = [], shared = [], emoji = [], chat = null, prompted = '';
+    let open = false, seated = false, game = null, heard = 0, now = 0, alertKey = '', all = false, asking = false, drawn = '', sent = [], talk = [], shared = [], mail = {}, chatted = [], emoji = [], chat = null, prompted = '';
     const hereRolls = {}, die = $('roll'), pip = $('pip'), rolled = $('rolled');
     const names = Object.fromEntries(characters.map(c => [c.id, c.name]));
     const list = v => Array.isArray(v) ? v : [];
@@ -572,6 +572,7 @@
       $('more').hidden = !(open && game?.started && me);
       $('alerts').hidden = !(open && seated && alertKey);
       drawNotes();
+      drawChat();
       if (!open) return;
       $('state').hidden = !seated;
       $('scenes').hidden = !seated;
@@ -629,10 +630,10 @@
     };
 
     const seat = yes => {
-      const arrived = yes && !seated && location.hash === '#notes';
+      const arrived = yes && !seated && ['#notes', '#chat'].includes(location.hash);
       seated = yes;
       draw();
-      if (arrived) $('notes').scrollIntoView();
+      if (arrived) $(location.hash.slice(1)).scrollIntoView();
     };
     const refresh = async () => {
       if (asking) return;
@@ -641,7 +642,7 @@
         const r = await call('api/table', {});
         if (r.error) { if (!seated) $('knock').textContent = r.error; }
         else {
-          ({ table: game, heard, now, alertKey, talk = [], notes: shared = [], emoji = [] } = r);
+          ({ table: game, heard, now, alertKey, talk = [], notes: shared = [], mail = {}, chat: chatted = [], emoji = [] } = r);
           $('knock').textContent = '';
           seat(true);
         }
@@ -740,25 +741,38 @@
 
     // Notes. The journal comes from the program and holds what a character wrote down in the story. A player's own
     // notes open with their secret word, which is kept only while the page is open unless they ask for more.
-    const notebook = { word: {}, notes: {}, editing: 0, dirty: false, drafts: {}, tried: {}, drawn: '' };
+    const notebook = { word: {}, notes: {}, received: {}, mail: {}, editing: 0, dirty: false, drafts: {}, tried: {}, drawn: '' };
     const tellNotes = (text, bad) => { $('notesaid').textContent = text; $('notesaid').classList.toggle('bad', !!bad); };
     const day = at => new Date(at * 1000).toLocaleDateString([], { month: 'long', day: 'numeric' });
     const plain = t => String(t || '').split('\n').flatMap((x, i) => i ? [el('br'), x] : [x]);
     const askNotes = async (id, word, body) => {
       const r = await call('api/notes', { character: id, word, ...body }).catch(() => ({ error: 'No connection. Nothing is lost, so try again in a moment.' }));
-      if (r.notes) notebook.notes[id] = r.notes;
+      if (r.notes) {
+        notebook.notes[id] = r.notes;
+        notebook.received[id] = list(r.received);
+        notebook.mail[id] = mail[id];
+        keep.set('mail-' + id, mail[id] || '');
+      }
       return r;
     };
     const compose = note => { // a note to correct, or nothing for a new one
       notebook.editing = note?.id || 0;
       notebook.dirty = false;
       $('notetext').value = note?.text || '';
-      $('noteshare').checked = !!note?.shared;
+      const to = note?.to || [];
+      $('writenote').elements.to.value = to === 'party' ? 'party' : to.length ? 'some' : 'me';
+      $('notereaders').replaceChildren(...characters.filter(c => c.id !== who()).map(c => el('label', { className: 'tick' },
+        el('input', { type: 'checkbox', value: c.id, checked: to.includes(c.id) }), c.name)));
+      $('notereaders').hidden = to === 'party' || !to.length;
       $('notelabel').textContent = notebook.editing ? 'Change your note' : 'New note';
       $('notecancel').hidden = !notebook.editing;
       if (note) $('notetext').focus();
     };
-    const lockNotes = id => { delete notebook.word[id]; delete notebook.notes[id]; keep.set('word-' + id, ''); };
+    const readers = () => {
+      const { value } = $('writenote').elements.to;
+      return value === 'some' ? [...$('notereaders').querySelectorAll(':checked')].map(x => x.value) : value === 'party' ? value : [];
+    };
+    const lockNotes = id => { delete notebook.word[id]; delete notebook.notes[id]; delete notebook.received[id]; keep.set('word-' + id, ''); };
     let writer = who();
     const journalOf = id => list(game?.journal?.[id]).filter(n => n?.text).toReversed();
     const entry = n => el('article', {}, n.title && el('h4', { textContent: n.title }), el('p', {}, ...plain(n.text)),
@@ -766,16 +780,17 @@
         : n.round > 0 && el('small', { textContent: `Round ${n.round}` }));
     const drawNotes = () => {
       const id = who(), shown = open && seated;
-      $('notes').hidden = $('tonotes').hidden = !shown;
+      $('notes').hidden = $('shortcuts').hidden = !shown;
       if (id !== writer) { // someone else is at this device now, so the last player's private notes go away
         if (writer && !keep.get('word-' + writer)) lockNotes(writer);
-        if (notebook.dirty) notebook.drafts[writer] = { id: notebook.editing, text: $('notetext').value, shared: $('noteshare').checked };
+        if (notebook.dirty) notebook.drafts[writer] = { id: notebook.editing, text: $('notetext').value, to: readers() };
         writer = id;
         const draft = notebook.drafts[id];
         delete notebook.drafts[id];
         compose(draft);
         notebook.dirty = !!draft;
         $('noteword').value = '';
+        $('claimnotes').hidden = true;
         tellNotes('');
       }
       if (!shown) return;
@@ -783,15 +798,23 @@
         notebook.tried[id] = true;
         openNotes(id, keep.get('word-' + id));
       }
-      const key = JSON.stringify([id, game?.journal, game?.rounds?.map(r => r?.number), notebook.notes[id], shared]);
+      if (notebook.notes[id] && notebook.mail[id] !== mail[id]) { // someone sent a note while the notebook was open
+        notebook.mail[id] = mail[id];
+        askNotes(id, notebook.word[id], { action: 'list' }).then(drawNotes);
+      }
+      const news = id && !notebook.notes[id] && mail[id] && String(mail[id]) !== keep.get('mail-' + id);
+      $('shortcuts').lastChild.textContent = news ? 'Your notes (someone sent you one)' : 'Your notes';
+      const key = JSON.stringify([id, game?.journal, game?.rounds?.map(r => r?.number), notebook.notes[id], notebook.received[id], news]);
       if (key === notebook.drawn) return;
       notebook.drawn = key;
       const mine = notebook.notes[id], written = journalOf(id);
-      $('notesfor').textContent = id ? `This is ${names[id]}’s notebook.` : 'Choose who you are above to open your notebook.';
+      $('notesfor').textContent = id ? `This is ${names[id]}’s notebook.${news ? ' Someone sent you a note. Open your notes to read it.' : ''}` : 'Choose who you are above to open your notebook.';
       $('journal').replaceChildren(...(written.length ? written.map(entry)
         : [el('p', { textContent: id ? `Nothing yet. When ${names[id]} writes something down in the story, the dungeon master puts it here.` : 'What your character writes down in the story appears here.' })]));
       $('unlocknotes').hidden = !id || !!mine;
       $('writenote').hidden = $('closenotes').hidden = !mine;
+      $('received').replaceChildren(...list(mine && notebook.received[id]).map(n => el('article', { className: 'sent' }, el('h4', { textContent: `From ${names[n.who]}` }),
+        el('p', {}, ...plain(n.text)), el('small', { textContent: `${day(n.at)}. Only you and the players ${names[n.who]} chose can read this.` }))));
       $('mynotes').replaceChildren(...list(mine).map(n => {
         const change = el('button', { type: 'button', className: 'plain', textContent: 'Edit', onclick: () => {
           if (notebook.dirty) return tellNotes('Save or clear what you’re writing first.', true);
@@ -805,30 +828,31 @@
           const r = await askNotes(id, notebook.word[id], { action: 'delete', id: n.id });
           drop.disabled = false;
           tellNotes(r.error || 'Deleted.', r.error);
-          if (!r.error) { shared = shared.filter(x => x.id !== n.id); if (notebook.editing === n.id) compose(); }
+          if (!r.error) { shared = shared.filter(x => x.id !== n.id); drawChat(); if (notebook.editing === n.id) compose(); }
           drawNotes();
         };
         return el('article', {}, el('p', {}, ...(n.lost ? ['This note was locked with an older key, so it can’t be opened.'] : plain(n.text))),
-          el('small', { textContent: `${day(n.at)}. ${n.shared ? 'Shared with the party' : 'Only you see this'}.` }), !n.lost && change, drop);
+          el('small', { textContent: `${day(n.at)}. ${n.to === 'party' ? 'On the party table' : n.to.length ? `You sent this to ${and(n.to)}` : 'Only you can read this'}.` }), !n.lost && change, drop);
       }));
-      const theirs = characters.filter(c => c.id !== id).map(c => [c, journalOf(c.id), shared.filter(n => n.who === c.id)]).filter(([, a, b]) => a.length || b.length);
+      const theirs = characters.filter(c => c.id !== id).map(c => [c, journalOf(c.id)]).filter(([, wrote]) => wrote.length);
       const unfolded = new Set([...$('partynotes').querySelectorAll('details[open]')].map(d => d.dataset.who));
-      $('partynotes').replaceChildren(...(theirs.length ? [el('h3', { textContent: 'From the rest of the party' }), ...theirs.map(([c, wrote, gave]) => {
-        const d = el('details', { open: unfolded.has(c.id) }, el('summary', { textContent: `${c.name} (${wrote.length + gave.length})` }),
-          ...gave.map(n => el('article', {}, el('p', {}, ...plain(n.text)), el('small', { textContent: `${day(n.at)}. Shared by ${c.name}.` }))), ...wrote.map(entry));
+      $('partynotes').replaceChildren(...(theirs.length ? [el('h3', { textContent: 'What the others wrote down in the story' }), ...theirs.map(([c, wrote]) => {
+        const d = el('details', { open: unfolded.has(c.id) }, el('summary', { textContent: `${c.name} (${wrote.length})` }), ...wrote.map(entry));
         d.dataset.who = c.id;
         return d;
       })] : []));
     };
-    const openNotes = async (id, word, remember) => {
-      const r = await askNotes(id, word, { action: 'list' });
+    const openNotes = async (id, word, remember, action = 'list') => {
+      const r = await askNotes(id, word, { action });
       if (id !== who()) { delete notebook.notes[id]; return; }
+      $('claimnotes').hidden = r.claimed !== false;
       if (r.error) tellNotes(r.error, true);
+      else if (!r.claimed) tellNotes(`Nobody has opened ${names[id]}’s notes before. They’ll lock to the word you just made up: “${word}”. Write it down. It opens ${names[id]}’s character page too. Is it right?`);
       else {
         notebook.word[id] = word;
         if (remember) keep.set('word-' + id, word);
         $('noteword').value = '';
-        tellNotes(r.claimed ? '' : `You’re the first to open ${names[id]}’s notes. When you save one, they lock to the word you just made up: “${word}”. Write it down. It opens ${names[id]}’s character page too.`);
+        tellNotes('');
       }
       drawNotes();
     };
@@ -842,20 +866,25 @@
       e.preventDefault();
       holding(e.target, () => openNotes(who(), $('noteword').value.trim(), $('noteremember').checked));
     };
+    $('claimnotes').onclick = () => holding($('unlocknotes'), () => openNotes(who(), $('noteword').value.trim(), $('noteremember').checked, 'claim'));
+    $('noteword').oninput = () => { $('claimnotes').hidden = true; };
+    $('noteto').onchange = () => { $('notereaders').hidden = $('writenote').elements.to.value !== 'some'; };
     $('writenote').onsubmit = e => {
       e.preventDefault();
+      const to = readers();
+      if (!to.length && e.target.elements.to.value === 'some') return tellNotes('Choose at least one player to send it to.', true);
       holding(e.target, async () => {
-        const id = who(), text = $('notetext').value, share = $('noteshare').checked, changed = notebook.editing;
-        const r = await askNotes(id, notebook.word[id], { action: 'save', id: changed, text, shared: share });
+        const id = who(), text = $('notetext').value, changed = notebook.editing;
+        const r = await askNotes(id, notebook.word[id], { action: 'save', id: changed, text, to });
         if (id !== who()) return;
         if (r.error) {
           if (r.status === 404) { notebook.editing = 0; $('notelabel').textContent = 'New note'; $('notecancel').hidden = true; }
           return tellNotes(r.error, true);
         }
         compose();
-        tellNotes(share ? 'Saved and shared with the party.' : 'Saved. Only you see it.');
+        tellNotes(to === 'party' ? 'Saved, and on the party table.' : to.length ? `Saved, and sent to ${and(to)}.` : 'Saved. Only you can read it.');
         drawNotes();
-        if (share || changed) refresh();
+        if (to === 'party' || changed) refresh();
       });
     };
     $('notetext').oninput = () => { notebook.dirty = $('notetext').value.trim() !== ''; };
@@ -868,6 +897,52 @@
       drawNotes();
     };
     addEventListener('beforeunload', e => { if (notebook.dirty) e.preventDefault(); });
+    compose();
+
+    // The party table: chat and the notes shared with everyone, oldest first.
+    const SHOWN = 30;
+    let older = false, chatDrawn = '', atTable = false;
+    const drawChat = () => {
+      const id = who();
+      $('chat').hidden = !(open && seated);
+      if ($('chat').hidden) return;
+      const everything = [...shared.map(n => ({ ...n, note: true })), ...chatted].sort((a, b) => a.at - b.at);
+      const newest = Math.max(0, ...everything.map(x => x.at));
+      if (atTable && !document.hidden) keep.set('table', newest);
+      const fresh = everything.filter(x => x.who !== id && x.at > Number(keep.get('table'))).length;
+      $('shortcuts').firstChild.textContent = fresh ? `Party table (${fresh} new)` : 'Party table';
+      const key = JSON.stringify([id, older, everything]);
+      if (key === chatDrawn) return;
+      chatDrawn = key;
+      $('olderchat').hidden = older || everything.length <= SHOWN;
+      $('chatter').replaceChildren(...(everything.length ? everything.slice(older ? 0 : -SHOWN).map(x => {
+        const c = characters.find(y => y.id === x.who);
+        const drop = x.who === id && !x.note && el('button', { type: 'button', className: 'plain', textContent: 'Delete' });
+        if (drop) drop.onclick = async () => {
+          if (drop.textContent === 'Delete') { drop.textContent = 'Delete it for good?'; return; }
+          drop.disabled = true;
+          await sayChat({ chat: 'remove', id: x.id });
+          drop.disabled = false;
+        };
+        return el('div', { className: x.note ? 'said shared' : 'said' }, c && el('img', { src: c.portraitStill || c.portrait, alt: '' }),
+          el('div', {}, el('b', { textContent: x.note ? `${names[x.who]} shared a note` : names[x.who] || '' }), el('p', {}, ...plain(x.text)),
+            el('small', { textContent: new Date(x.at * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }), drop));
+      }) : [el('p', { textContent: 'Nobody has said anything yet.' })]));
+    };
+    const sayChat = async body => {
+      const r = await call('api/table', { character: who(), ...body }).catch(() => ({ error: 'No connection. Nothing is lost, so try again in a moment.' }));
+      if (r.chat) chatted = r.chat;
+      $('chatsaid').textContent = r.error || '';
+      drawChat();
+      return r;
+    };
+    $('olderchat').onclick = () => { older = true; drawChat(); };
+    $('chatform').onsubmit = e => {
+      e.preventDefault();
+      if (!who()) { $('chatsaid').textContent = 'Choose who you are above first.'; return; }
+      holding(e.target, async () => { if (!(await sayChat({ chat: 'say', text: $('chattext').value })).error) $('chattext').value = ''; });
+    };
+    new IntersectionObserver(([x]) => { atTable = x.isIntersecting; drawChat(); }).observe($('chatform'));
 
     // Alerts use the browser's own push service, so there is no address or number to give.
     const bell = $('bell'), rang = $('rang');
@@ -1014,7 +1089,7 @@
     addEventListener('table', e => { game = e.detail; }, { capture: true });
     const route = () => {
       const c = w.characters.find(x => '#' + x.id === location.hash);
-      const notes = location.hash === '#notes', table = notes || location.hash === '#play', was = $('home').hidden;
+      const spot = ['#notes', '#chat'].find(x => x === location.hash)?.slice(1), table = spot || location.hash === '#play', was = $('home').hidden;
       page.hidden = !c;
       $('play').hidden = !table;
       $('home').hidden = $('top').hidden = !!c || table;
@@ -1022,7 +1097,7 @@
       if (c) {
         page.replaceChildren(...(made[c.id] ||= build(c))); // kept, so going back never loses typing
         scrollTo(0, 0);
-      } else if (notes && !$('notes').hidden) $('notes').scrollIntoView();
+      } else if (spot && !$(spot).hidden) $(spot).scrollIntoView();
       else if (table) scrollTo(0, 0);
       else if (was) $(location.hash.slice(1))?.scrollIntoView();
     };

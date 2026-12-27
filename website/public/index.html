@@ -106,7 +106,7 @@
   <div class="band log">
     <a href="#top">Back to the front page</a>
     <h1>The table</h1>
-    <a href="#notes" id="tonotes" hidden>Go to your notes</a>
+    <p id="shortcuts" hidden><a href="#chat">Party table</a><a href="#notes">Your notes</a></p>
     <form id="door">
       <label for="pass">Family password</label>
       <input id="pass" type="password" autocomplete="current-password" required>
@@ -161,6 +161,18 @@
       </details>
     </form>
   </section>
+  <section class="band notebook partytable" id="chat" tabindex="-1" hidden>
+    <h2>The party table</h2>
+    <p>Talk and shared notes for everyone in the party. The dungeon master doesn’t read this, and nothing here is a turn.</p>
+    <button type="button" class="plain" id="olderchat" hidden>Show earlier messages</button>
+    <div id="chatter"></div>
+    <form id="chatform" class="editor">
+      <label for="chattext">Say something to the party</label>
+      <textarea id="chattext" rows="2" maxlength="1000" required></textarea>
+      <button class="big">Send</button>
+      <p class="note bad" id="chatsaid" role="status"></p>
+    </form>
+  </section>
   <section class="band notebook" id="notes" tabindex="-1" hidden>
     <h2>Notes</h2>
     <p id="notesfor"></p>
@@ -178,14 +190,21 @@
           <input id="noteword" type="password" autocomplete="off" required minlength="6">
           <label class="tick"><input type="checkbox" id="noteremember"> Remember it on this device. Leave this off if you share the device.</label>
           <button class="big">Open my notes</button>
+          <button type="button" class="big" id="claimnotes" hidden>Yes, that’s my word</button>
         </form>
         <form id="writenote" class="editor" hidden>
           <label for="notetext" id="notelabel">New note</label>
           <textarea id="notetext" rows="4" maxlength="2000" required></textarea>
-          <label class="tick"><input type="checkbox" id="noteshare"> Share this note with the party</label>
+          <fieldset id="noteto"><legend>Who can read it?</legend>
+            <label class="tick"><input type="radio" name="to" value="me" checked> Only me</label>
+            <label class="tick"><input type="radio" name="to" value="some"> Only the players I choose</label>
+            <div id="notereaders" hidden></div>
+            <label class="tick"><input type="radio" name="to" value="party"> Everyone, on the party table</label>
+          </fieldset>
           <div class="choices"><button class="big">Save note</button><button type="button" id="notecancel" hidden>Cancel</button></div>
         </form>
         <p class="note" id="notesaid" role="status"></p>
+        <div id="received"></div>
         <div id="mynotes"></div>
         <button type="button" class="plain" id="closenotes" hidden>Lock my notes</button>
       </div>

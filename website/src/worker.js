@@ -1,5 +1,6 @@
 // Serves the site and passes "What do you do?" posts to the family's Discord.
-// Character pages are in sheets.js, players' own notes in notes.js and the play page in table.js. These secrets live only in Cloudflare:
+// Character pages are in sheets.js, players' own notes in notes.js, the party's chat in
+// chat.js and the play page in table.js. These secrets live only in Cloudflare:
 // FAMILY_PASSWORD, DISCORD_WEBHOOK and SHEETS_KEY.
 import world from "../public/data/world.json" with { type: "json" };
 import { answer, familyIsOpen, isFamily, tooFast } from "./shared.js";
