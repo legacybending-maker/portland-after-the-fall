@@ -52,7 +52,10 @@ Every character should get regular chances to be the hero, alone and in their ow
 
 Some players are absent from some rounds, and that is always fine. For each character listed as absent, put one line in `background` saying what they were doing.
 
-- Make it small, useful or charming, and fitting. It should sit naturally in the scene, and in what they were already doing.
+- Make it small, useful or charming. It should sit naturally in the scene, and in what they were already doing.
+- Make it something only this character would do. Draw on what their player wrote about them, together with their profile and what they have done in the story: a habit, a love, a skill, how they treat people. Show it through what they do, and vary which part you use from round to round.
+- A fear or an old hurt can show as a small, kind touch. Don't make them face it while their player is away.
+- Nothing here may come from a private note, or hint that there is one. Everyone reads these.
 - Make no major choice for them. Reveal no history, spend nothing important, and cause no lasting harm.
 - They share in what the party learns.
 - Never comment on a player being away, late or slow.
