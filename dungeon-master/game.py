@@ -16,6 +16,7 @@ import art
 import claude_dm
 import record
 import sheets
+import stats
 import table
 import website
 from claude_dm import ClaudeError
@@ -61,6 +62,10 @@ If the dungeon master asks you to roll, type `!roll` or use the button on the we
 `!around` always plays around you, and `!wait` makes rounds wait for you again
 Your character is safe whenever you're not here, and does something fitting in the background.
 
+**Your character**
+`!sheet` your stats and what you carry, `!sheet Name` someone else's, `!party` everyone's
+The dungeon master keeps these up to date, so there's nothing to write down.
+
 **Anytime**
 `!recap` the story so far, `!status` who has acted, `!go` move on now, `!start` begin the story"""
 
@@ -90,6 +95,8 @@ def new_state():
         "recap": "",
         "background": {},  # character -> what they did while their player was away
         "party": {},
+        "sheets": {},  # character -> the stats and pack the story has changed
+        "shared": {},  # the same for the numbers the whole party has in common
         "facts": [],
         "next_fact": 1,
         "scenes": [],
@@ -474,6 +481,8 @@ class Game:
             self.say(self.recap_for(name))
         elif word == "status":
             self.say(self.status())
+        elif word in ("sheet", "stats", "pack", "inventory", "party"):
+            self.say(self.sheet_for("all" if word == "party" else rest, name))
         elif not player:
             if word in ("start", "go", "roll", "skip", "away", "around", "wait"):
                 self.say(self.free_characters())
@@ -539,6 +548,16 @@ class Game:
         if events:
             text += f"\n\n**What {name} was doing**\n" + "\n".join(f"- {event}" for event in events)
         return text
+
+    def sheet_for(self, wanted, name):
+        """Stats and packs: one character's, or everyone's."""
+        wanted = wanted.strip()
+        target = self.match(wanted) if wanted else name
+        if target:
+            return stats.describe(self.state, self.campaign, target)
+        if wanted and wanted.casefold() != "all":
+            return "I don't know who that is. Try `!party` to see everyone."
+        return stats.describe_party(self.state, self.campaign, self.characters)
 
     def status(self):
         if not self.state["started"]:
@@ -652,6 +671,8 @@ class Game:
         for item in result["party"]:
             if item["character"] in self.characters:
                 state["party"][item["character"]] = item["status"]
+        changes = stats.apply(
+            state, self.campaign, self.characters, absent, result["stat_changes"], result["pack_changes"])
         state["facts"] = [f for f in state["facts"] if f["number"] not in result["facts_retire"]]
         for fact in result["facts_add"]:
             state["facts"].append({"number": state["next_fact"], **fact})
@@ -694,6 +715,8 @@ class Game:
             self.queue("\n".join(f"{TICK} The die rolled **{number}** for {name.split()[0]}."
                                  for name, number in state["rolled_for"].items()))
         self.queue(result["scene"])
+        if changes:
+            self.queue("\n".join(changes))
         self.ask_for_rolls(result["roll_for"])
         self.queue_art(result["pictures"])
         self.save()
@@ -713,6 +736,7 @@ class Game:
         turns = [[name, text] for name, texts in actions.items() for text in texts]
         done = {**actions, **self.state["rolls"]}
         contents = table.view(self.state, turns, self.waiting_on(done) if self.state["started"] else [], writing)
+        contents.update(stats.view(self.state, self.campaign, self.characters))
         due = now >= self.table_after
         if not due and (contents == self.table_sent or self.table_trouble):
             return
@@ -792,7 +816,8 @@ class Game:
                              lambda _: website.publish(self.site, state["story"], state["places"], portraits))
         if self.archive and state["begun"]:
             where = record.path(self.campaign["id"], state["begun"])
-            self.publish_one("record", record.render(self.campaign["name"], state, unscramble(state["secret"])),
+            self.publish_one("record", record.render(self.campaign["name"], state, unscramble(state["secret"]),
+                             stats.describe_party(state, self.campaign, self.characters)),
                              lambda text: self.archive.save(where, text, "Update the record"))
 
     def publish_one(self, what, content, send):
@@ -960,6 +985,7 @@ class Game:
             ("Your secret_notes from last time", unscramble(state["secret"])),
             ("Saved facts", facts),
             ("The party now", party),
+            ("Stats and packs now", stats.for_claude(state, self.campaign, self.characters)),
             ("What absent characters have been doing", background),
             ("Pictures already asked for", ", ".join(state["pictured"])),
             ("The story so far", state["recap"]),

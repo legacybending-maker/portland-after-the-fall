@@ -6,6 +6,53 @@
   "website": "https://portland.ironwoodtribe.com",
   "website_repository": "legacybending-maker/portland-after-the-fall",
   "record_repository": "legacybending-maker/portland-after-the-fall-secrets",
+  "stats": [
+    {
+      "id": "spirit", "name": "Spirit", "max": 5, "start": 5,
+      "about": "How much you have left in you",
+      "guide": "Danger, cold, loss and bad scares wear it down, usually by 1, and by 2 only for something the scene made truly frightening. Rest, good food, laughter and friends bring it back, and that should happen about as often. At 0 a character is out of the action for a while, never dead: worn out, stunned or needing to be carried. They can still speak, notice things and matter. A friend's care, a rest or a meal brings them back to at least 2 within a round or two."
+    },
+    {
+      "id": "sparks", "name": "Sparks", "max": 3, "start": 1,
+      "about": "Earned by brave, kind or ridiculous moments. Say you spend one, and that moment goes your way",
+      "guide": "Give 1 for a brave, kind or gloriously ridiculous moment, to one or two people in a scene at most, and share them fairly over time. A player with at least 1 can say in their turn that they spend it: take 1 away, ignore their roll, even one you asked for, and let that moment go their way in style. It covers one moment, not a whole problem. Only the player decides to spend it. If they have none, treat the turn as an ordinary one, without a scolding."
+    }
+  ],
+  "shared": [
+    {
+      "id": "hearth", "name": "Hearth", "max": 10, "start": 3,
+      "about": "How strong your community is",
+      "guide": "It grows by 1 when the party helps people, mends something or brings someone in, and shrinks by 1 when people are exploited, driven out or let down in a way the party sees. Most scenes don't change it. When it is high, more neighbors turn up when it counts."
+    }
+  ],
+  "packs": {
+    "Erika": [
+      { "name": "Field journal and plant press", "note": "" },
+      { "name": "Herbal satchel", "note": "" },
+      { "name": "Mortar and pestle", "note": "" },
+      { "name": "Foraging tools", "note": "" },
+      { "name": "Charms and talismans", "note": "" },
+      { "name": "Seeds from near and far", "note": "" },
+      { "name": "Travel pack", "note": "Deirdre rides on top" }
+    ],
+    "Quinlan": [
+      { "name": "Grapevine staff", "note": "Wrapped in vines" },
+      { "name": "Spellbook", "note": "Theatre, poetry and forbidden notes" },
+      { "name": "Mask collection and performance kit", "note": "" },
+      { "name": "Token of Dionysus", "note": "" },
+      { "name": "Charms and ritual jewelry", "note": "" },
+      { "name": "Component satchel", "note": "" },
+      { "name": "Eclectic curios", "note": "" }
+    ],
+    "William": [
+      { "name": "The Bottomless Pockets", "note": "" },
+      { "name": "Traveling workshop and repair kit", "note": "" },
+      { "name": "Camp cook kit and recipe journal", "note": "" },
+      { "name": "Mandolin", "note": "" },
+      { "name": "Rope, chain and fasteners", "note": "" },
+      { "name": "Useful bits", "note": "" }
+    ]
+  },
   "art": {
     "setting": "an overgrown, post-collapse Portland, Oregon",
     "style": "detailed ink lines, warm painterly color, mossy greens, autumn leaves and glowing lanterns",
