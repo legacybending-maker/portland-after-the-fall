@@ -82,6 +82,23 @@ class Discord:
             body.update(nonce=nonce, enforce_nonce=True)
         return self.call("POST", f"/channels/{channel}/messages", body)
 
+    def recent(self, channel, count):
+        """The newest messages, oldest first."""
+        return self.call("GET", f"/channels/{channel}/messages?limit={count}")[::-1]
+
+    def edit(self, channel, message_id, text):
+        self.call("PATCH", f"/channels/{channel}/messages/{message_id}",
+                  {"content": text, "allowed_mentions": {"parse": []}})
+
+    def delete(self, channel, message_id):
+        self.call("DELETE", f"/channels/{channel}/messages/{message_id}")
+
+    def sibling(self, channel, name):
+        """The id of the text channel with this name on the same server, or None."""
+        server = self.call("GET", f"/channels/{channel}")["guild_id"]
+        return next((c["id"] for c in self.call("GET", f"/guilds/{server}/channels")
+                     if c["type"] == 0 and c["name"] == name), None)
+
     def react(self, channel, message_id, emoji):
         self.call("PUT", self._reactions(channel, message_id, emoji) + "/@me")
 

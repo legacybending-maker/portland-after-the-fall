@@ -56,6 +56,10 @@ A round closes two minutes after the last awaited player acts, or at the daily c
 
 **Nobody holds up the game.** Rounds never wait for Maegen, but her action counts whenever she posts in time. Anyone who misses two rounds in a row stops being waited for until they post. Characters whose players are away do something small and fitting in the background. When the player returns, the bot tells them what it was, and they can change it.
 
+## The party table
+
+`#table-talk` and the party table on the website's play page are linked. What you write in one shows in the other within about half a minute, and so do edits and deletions. A note shared with the whole party on the website shows there too, marked 📌. Notes kept private or sent to chosen players never do. None of it is a turn, and the dungeon master doesn't read it. In Discord, only messages from people who have picked a character with `!play` go to the website. This needs the website key from setup.
+
 ## Reactions and replies
 
 Players can react to each other's turns and questions, or reply to them, in Discord and on the website's play page. Each side shows what happened on the other. It's only between the players: the dungeon master never sees it, and it never counts as a turn.

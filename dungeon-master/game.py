@@ -16,6 +16,7 @@ import art
 import claude_dm
 import journal
 import minimap
+import party_table
 import record
 import sheets
 import stats
@@ -120,6 +121,7 @@ def new_state():
         "late_edits": [],  # turns changed after the scene that used them was written
         "talk_seen": 0,  # the last reaction or reply taken from the website
         "site_reactions": {},  # message -> emoji -> who chose it on the website
+        "party_table": {},  # chat and notes -> website entry -> its Discord message and a mark of its text
         "story": [],  # for the website: one entry per chapter
         "places": [],  # for the website: where the party has been
         "pictured": [],  # names of what an art prompt has been posted for
@@ -218,7 +220,7 @@ def load_notes(folder="", scrambled=None):
 
 class Game:
     def __init__(self, discord, config, data, characters, campaign, notes=None, site=None, archive=None,
-                 ask=claude_dm.ask, read_sheets=sheets.read, send_table=table.send, read_talk=talk.read,
+                 ask=claude_dm.ask, read_sheets=sheets.read, send_table=table.send, read_talk=talk.read, read_party=party_table.read,
                  now=time.time, log=print):
         self.discord = discord
         self.config = config
@@ -240,6 +242,7 @@ class Game:
         self.table_trouble = None
         self.open_turns = []  # the open round's turns: name, text, message id, from the website
         self.talk = talk.Talk(self, read_talk)
+        self.party_table = party_table.PartyTable(self, read_party)
         self.now = now
         self.log = log
         self.channel = config["channel_id"]
@@ -277,8 +280,11 @@ class Game:
         """Messages from people, whether typed on Discord or sent from the website."""
         return [
             m for m in self.discord.messages_after(self.channel, message_id)
-            if self.sender(m) and m.get("type", 0) in ORDINARY_MESSAGE_TYPES
+            if self.sender(m) and self.is_ordinary(m)
         ]
+
+    def is_ordinary(self, message):
+        return message.get("type", 0) in ORDINARY_MESSAGE_TYPES
 
     def queue(self, text):
         self.state["outbox"] += [
@@ -373,6 +379,7 @@ class Game:
             self.play({}, state["cursor"])
         self.update_words(SHEETS_EVERY_SECONDS)
         self.talk.update()
+        self.party_table.update()
         self.show_table(actions if state["round_start"] == since else {})
         self.update_portraits()
         self.publish()
@@ -823,7 +830,8 @@ class Game:
         turns = self.open_turns if actions else []
         contents = table.view(self.state, turns, self.waiting_on(done) if self.state["started"] else [], writing)
         contents.update(stats.view(self.state, self.campaign, self.characters))
-        contents.update(ground=minimap.key(), talk=self.talk.view(), journal=journal.view(self.state))
+        contents.update(ground=minimap.key(), talk=self.talk.view(), journal=journal.view(self.state),
+                        **self.party_table.view())
         due = now >= self.table_after
         if not due and (contents == self.table_sent or self.table_trouble):
             return
