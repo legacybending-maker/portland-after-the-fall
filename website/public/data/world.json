@@ -14,7 +14,7 @@
     { "name": "Pim", "role": "Newsboy", "about": "Pim ran out onto the bare riverbed after treasure, and a dozen neighbors ran after him. Soon he was stuck in the mud and sinking." },
     { "name": "The Giant Sturgeon", "face": true, "about": "An enormous sturgeon, found thrashing in a shrinking pool on the bare riverbed, right beside Pim the newsboy." },
     { "name": "Rook", "role": "One of Prewitt’s adjusters", "still": true, "about": "One of the Evergreen Surety people in grey raincoats. She asked Prewitt, in front of everyone, whether he really owed William. Then she wrapped the rope round her own fists and helped haul Quinlan and Pim out." },
-    { "name": "Mr. Abelard", "about": "An old man sitting in the mud of the bare riverbed, waiting for his bride. He is afraid to lose the memory of her." }
+    { "name": "Mr. Abelard", "about": "The friends found him sitting in the mud of the bare riverbed, waiting for his bride’s ferry. When the river came back, Quinlan dived in and brought him up alive." }
   ],
   "questions": [
     { "id": "from", "ask": "Where do you come from?", "hint": "A place, a family, a job you had before the Fall, or a mystery." },
@@ -45,7 +45,8 @@
     { "chapter": "The River Stands Still", "title": "Erika Holds Back the Water", "caption": "Erika asked the willows to hold the other wall.", "alt": "Erika, in a red hat covered in autumn leaves, rests one hand on a mossy willow root and lifts the other, smiling. Willow branches weave together overhead and lean against a towering wall of green river water with fish in it." },
     { "chapter": "The River Stands Still", "title": "Erika Holds Back the Water in Motion", "still": true, "caption": "They offered her about one song.", "alt": "Erika raises a hand, and willow roots climb out of the riverbed and branches knit together until they brace the wall of water." },
     { "chapter": "The River Stands Still", "title": "Waltz on the Riverbed", "caption": "The friends played Mr. Abelard his waltz.", "alt": "Mr. Abelard walks across the wet riverbed at dusk, smiling at the sky, arm in arm with Erika. Erika and Jeff play wooden flutes and William plays a thumb piano. Guivnŭ the dog trots in front and Deirdre the black cat looks out of Erika's basket. Willow branches hold back one wall of water and lines of light hold the other, and lantern-lit steps lead up." },
-    { "chapter": "The River Stands Still", "title": "Waltz on the Riverbed in Motion", "still": true, "caption": "He stood, and the memory stayed.", "alt": "Jeff, Erika and William play as they walk through shallow water with Mr. Abelard and Guivnŭ the dog, while willow branches curl and glow behind them." }
+    { "chapter": "The River Stands Still", "title": "Waltz on the Riverbed in Motion", "still": true, "caption": "He stood, and the memory stayed.", "alt": "Jeff, Erika and William play as they walk through shallow water with Mr. Abelard and Guivnŭ the dog, while willow branches curl and glow behind them." },
+    { "chapter": "The River Stands Still", "title": "The Last Ferry Home", "caption": "William floated out in a kayak, Quinlan brought Mr. Abelard up alive, and the whole market sang them home.", "alt": "William plays a guitar in a red and green kayak with a smiling, muddy Mr. Abelard. Quinlan, horned and soaking wet, swims alongside with a hand on the boat. Maegen wades out from the bank and reaches for them, while a crowd with lanterns sings behind her." }
   ],
   "gallery": [
     {"image": "art/party-walking-away.webp", "caption": "The party heads for the old bridge", "wide": true},
