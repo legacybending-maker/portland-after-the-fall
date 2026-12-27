@@ -845,8 +845,8 @@ def stat(character, name, change, why=""):
     return {"character": character, "stat": name, "change": change, "why": why}
 
 
-def thing(character, item, carried=True, note=""):
-    return {"character": character, "item": item, "note": note, "carried": carried}
+def thing(character, item, carried=True, note="", why=""):
+    return {"character": character, "item": item, "note": note, "carried": carried, "why": why}
 
 
 class StatsAndPacks(Table):
@@ -907,10 +907,52 @@ class StatsAndPacks(Table):
         self.game.tick()
         now = self.shown[-1]
         self.assertEqual(sorted(now["party"]), ["erika", "jeff", "maegen", "quinlan", "william"])
-        self.assertEqual(now["party"]["maegen"], {"spirit": 5, "sparks": 1, "pack": CAMPAIGN["packs"]["Maegen"]})
+        self.assertEqual(now["party"]["maegen"], {"spirit": 5, "sparks": 1, "pack": CAMPAIGN["packs"]["Maegen"], "last": {}})
         self.assertEqual([(s["id"], s["name"], s["max"]) for s in now["stats"]], [("spirit", "Spirit", 5), ("sparks", "Sparks", 3)])
         self.assertEqual((now["shared"][0]["name"], now["shared"][0]["value"], now["shared"][0]["max"]), ("Hearth", 3, 10))
         self.assertNotIn("guide", json.dumps(now))
+
+    def test_why_each_last_changed(self):
+        self.config["sheets_key"] = "k"
+        self.begin()
+        self.changes([stat("Erika", "spirit", -2, "the cold river"), stat("Erika", "spirit", 1, "Jeff's blanket"),
+                      stat("", "hearth", 1, "soup (two pots)"), stat("Erika", "sparks", 1, "a joke")],
+                     [thing("Erika", "Brass key", why="under the crane"), thing("Erika", "Herbal satchel", note="Wet", why="the river"),
+                      thing("Erika", "Mortar and pestle", False, why="sank")])
+        said = self.changes([stat("Erika", "sparks", 0, "nothing"), stat("Erika", "spirit", 9, "breakfast")])
+        self.assertEqual(said, ["**Erika:** Spirit 4 → 5 (breakfast)"])
+        now = self.shown[-1]
+        self.assertEqual(now["party"]["erika"]["last"], {
+            "spirit": {"change": 1, "why": "breakfast", "round": 3}, "sparks": {"change": 1, "why": "a joke", "round": 2},
+            "pack": {"round": 2, "changes": [
+                {"name": "Brass key", "change": "gained", "why": "under the crane"},
+                {"name": "Mortar and pestle", "change": "lost", "why": "sank"},
+                {"name": "Herbal satchel", "change": "changed", "why": "the river"}]}})
+        self.assertEqual(now["shared"][0]["last"], {"change": 1, "why": "soup (two pots)", "round": 2})
+        self.assertEqual([r["number"] for r in now["rounds"]], [1, 2, 3])
+        self.says("erika", "!sheet")
+        self.assertIn("5/5  *How much you have left in you*\n-# Last change: +1, breakfast\n", self.discord.posts[-1])
+
+    def test_an_older_game_finds_its_reasons(self):
+        self.config["sheets_key"] = "k"
+        self.begin()
+        self.replies = [scene(scene="The dock floods.\n\n" + "It is cold. " * 200, stat_changes=[
+            stat("Erika", "spirit", -2, "the cold, wet river (again)"), stat("Erika", "sparks", 1), stat("", "hearth", 1, "soup")])]
+        self.says("erika", "I act")
+        self.says("erika", "!go")
+        kept = [self.shown[-1]["party"]["erika"]["last"], self.shown[-1]["shared"][0]["last"]]
+        self.assertEqual(kept[0]["spirit"], {"change": -2, "why": "the cold, wet river (again)", "round": 2})
+        self.says("jeff", "**Erika:** Spirit 5 → 0 (a player typed this)")
+        file = self.data / "state.json"
+        old = json.loads(file.read_text(encoding="utf-8"))
+        del old["reasons_kept"], old["shared_last"], old["sheets"]["Erika"]["last"]
+        file.write_text(json.dumps(old), encoding="utf-8")
+        self.game = self.new_game()
+        self.game.tick()
+        self.assertEqual([self.shown[-1]["party"]["erika"]["last"], self.shown[-1]["shared"][0]["last"]], kept)
+        with mock.patch.object(stats, "recall", side_effect=AssertionError("once is enough")):
+            self.game = self.new_game()
+            self.game.tick()
 
     def test_new_starting_things_reach_a_game_under_way(self):
         def names(who):

@@ -102,6 +102,8 @@ def new_state():
         "party": {},
         "sheets": {},  # character -> the stats and pack the story has changed
         "shared": {},  # the same for the numbers the whole party has in common
+        "shared_last": {},  # and why each of those last changed
+        "reasons_kept": True,  # false for a game from before the reasons were saved
         "facts": [],
         "next_fact": 1,
         "scenes": [],
@@ -238,7 +240,7 @@ class Game:
         self.state = new_state()
         self.state_file = self.data / "state.json"
         if self.state_file.exists():
-            self.state.update(json.loads(self.state_file.read_text(encoding="utf-8")))
+            self.state.update({"reasons_kept": False}, **json.loads(self.state_file.read_text(encoding="utf-8")))
 
         for kept in ("maps", "known_maps"):  # drawn before the grid was made finer
             self.state[kept] = [minimap.finer(one) for one in self.state[kept]]
@@ -342,6 +344,8 @@ class Game:
         if state["cursor"] is None:
             state["cursor"] = self.discord.latest_message_id(self.channel)
             self.save()
+        if not state["reasons_kept"]:
+            self.recall_reasons()
         since = state["round_start"] if state["started"] else state["cursor"]
         messages = self.messages_after(since)
         go = False
@@ -366,6 +370,14 @@ class Game:
         self.show_table(actions if state["round_start"] == since else {})
         self.update_portraits()
         self.publish()
+
+    def recall_reasons(self):
+        """Once, after an update: find why the stats last changed in what was posted at the time."""
+        posts = [m["content"] for m in self.discord.messages_after(self.channel, "0")
+                 if m["author"].get("bot") and not m.get("webhook_id")] if self.state["started"] else []
+        stats.recall(self.state, self.campaign, self.characters, posts)
+        self.state["reasons_kept"] = True
+        self.save()
 
     def is_action(self, message):
         text = message["content"].strip()
@@ -706,7 +718,8 @@ class Game:
             if item["character"] in self.characters:
                 state["party"][item["character"]] = item["status"]
         changes = stats.apply(
-            state, self.campaign, self.characters, absent, result["stat_changes"], result["pack_changes"])
+            state, self.campaign, self.characters, absent, result["stat_changes"], result["pack_changes"],
+            state["round"] + 1)
         state["maps"] = minimap.tidy(
             result["maps"], state["maps"], state["known_maps"], self.characters, self.campaign.get("map_icons", {}))
         state["known_maps"] = minimap.remember(state["known_maps"], state["maps"])

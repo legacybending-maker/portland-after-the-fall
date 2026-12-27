@@ -69,7 +69,7 @@ A map is 18 squares wide and 14 high. Discord shows the 11 columns where everyon
 
 ## Stats and packs
 
-The dungeon master keeps these, and nobody else has to. They show on the website's play page and with `!sheet` or `!party`, and a short line after a scene says what changed.
+The dungeon master keeps these, and nobody else has to. They show on the website's play page and with `!sheet` or `!party`, and a short line after a scene says what changed. `!sheet` also says why each number last changed, and so does the website when you click one.
 
 - **Spirit** (0 to 5) is how much you have left in you. At zero you're out of the action for a while, never dead.
 - **Sparks** (0 to 3) are earned by brave, kind or ridiculous moments. Say in your turn that you spend one, and that moment goes your way whatever the die says.
