@@ -883,7 +883,9 @@
     $('folk').append(...(w.met || []).map(m => el('article', {}, art('character', m.name, `Portrait of ${m.name}`, 720, 960),
       el('div', {}, el('h3', { textContent: m.name }), m.role && el('b', { textContent: m.role }), el('p', { textContent: m.about })))));
     $('chapters').append(...(w.story || []).map(s => el('article', {}, s.title && el('h3', { textContent: s.title }), art('scene', s.title, `An illustration of “${s.title}”`, 1200, 800),
-      ...s.text.split(/\n\s*\n/).map(t => el('p', { textContent: t.trim() })))));
+      ...s.text.split(/\n\s*\n/).map(t => el('p', { textContent: t.trim() })),
+      // More pictures of the same chapter come after its text.
+      ...(w.moments || []).filter(m => slug(m.chapter) === slug(s.title)).map(m => el('figure', {}, art('scene', m.title, m.alt || m.caption, 1200, 800), el('figcaption', { textContent: m.caption }))))));
     $('pics').append(...(w.gallery || []).map(g => el('figure', { className: g.wide ? 'wide' : '' }, picture(g.image, g.still, g.caption), el('figcaption', { textContent: g.caption }))));
   };
 
