@@ -9,7 +9,8 @@
   ],
   "met": [
     { "name": "Odell", "role": "Letter carrier", "about": "Odell brought the friends an envelope with no sender, at the Lantern Market. Inside was a damp map with nothing on it." },
-    { "name": "Lucian Prewitt", "about": "A smiling man at the Lantern Market, with a winch, a stack of small papers and a pen. When Maegen offered her soul for a weapon, he said a signature would do." }
+    { "name": "Lucian Prewitt", "about": "A smiling man at the Lantern Market, with a winch, a stack of small papers and a pen. When Maegen offered her soul for a weapon, he said a signature would do." },
+    { "name": "The Giant Sturgeon", "about": "An enormous sturgeon, found thrashing in a shrinking pool on the bare riverbed, right beside Pim the newsboy." }
   ],
   "questions": [
     { "id": "from", "ask": "Where do you come from?", "hint": "A place, a family, a job you had before the Fall, or a mystery." },
