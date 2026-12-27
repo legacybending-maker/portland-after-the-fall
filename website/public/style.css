@@ -194,3 +194,4 @@ footer a{color:inherit;min-height:44px;display:flex;align-items:center}
   .party figure{margin-inline:calc(-1*max(5vw,18px))}.party figure img{border-radius:0}.party figcaption{padding-inline:max(5vw,18px)}
 }
 @media(prefers-reduced-motion:reduce){.rolling svg{animation:none}.sheet.glide{transition:none}}
+.party .underfoot{max-width:300px;margin-inline:0}.party .underfoot img{border-radius:6px}.party .underfoot figcaption{padding:0}

@@ -7,6 +7,7 @@
     { "id": "quinlan", "name": "Quinlan", "role": "Warlock and shapeshifter", "about": "Horned, tailed and tied to Dionysus. Can turn into anything at all.", "companion": "", "portrait": "art/quinlan.webp", "portraitStill": "art/quinlan-still.webp", "colour": "#a88bd0" },
     { "id": "william", "name": "William", "role": "Bard and hermit machinist", "about": "Hears what old machinery is trying to say, and usually has the right tool to answer it.", "companion": "Travels with Kylie the opossum", "companionArt": { "name": "Kylie", "alt": "Kylie, a grey and white opossum with a pink nose, sits on a mossy branch in the rain, wearing a patched red scarf with a small brass bell." }, "portrait": "art/william.webp", "colour": "#5db3b5" }
   ],
+  "companions": [{ "name": "Guivnŭ" }],
   "met": [
     { "name": "Odell", "role": "Letter carrier", "about": "Odell brought the friends an envelope with no sender, at the Lantern Market. Inside was a damp map with nothing on it." },
     { "name": "Lucian Prewitt", "about": "A smiling man at the Lantern Market, with a winch, a stack of small papers and a pen. When Maegen offered her soul for a weapon, he said a signature would do." },

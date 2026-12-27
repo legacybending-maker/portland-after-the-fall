@@ -314,7 +314,7 @@
     // "Prewitt" is Lucian Prewitt and "Stranded sturgeon in the mud" is The Giant Sturgeon. But "Pim's mother",
     // "Friend of Pim" and "Prewitt's winch" are something else, so what counts is the last word before any detail.
     const metAs = ({ name, kind }) => {
-      const plain = v => String(v).toLowerCase().replace(/^(the|an?) /, '').trim();
+      const plain = v => String(v).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/^(the|an?) /, '').trim();
       const head = plain(name).split(/[,(:;–—]| (?:the|and|with|in|on|at|by|of|from|near|under|who|is) /)[0].trim(), last = head.split(' ').pop();
       return met.find(m => {
         const full = plain(m.name), words = full.split(' ');
@@ -1127,7 +1127,7 @@
 
   const start = w => {
     pages(w);
-    play(w.characters, [...(w.met || []), ...w.characters.map(c => c.companionArt).filter(Boolean)]); // whose pictures the mini-map can use
+    play(w.characters, [...(w.met || []), ...(w.companions || []), ...w.characters.map(c => c.companionArt).filter(Boolean)]); // whose pictures the mini-map can use
     for (const n of document.querySelectorAll('[data-needs]')) n.hidden = !(w[n.dataset.needs] || []).length;
 
     $('heroes').append(...w.characters.map(c => {

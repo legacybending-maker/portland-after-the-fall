@@ -39,7 +39,7 @@ Everything else lives in [`public/data/world.json`](public/data/world.json). Kee
 
 The page asks search engines not to list it (`noindex` in `index.html`).
 
-A character can also have an `action` picture, shown on their page: `{ "image": "", "still": "", "alt": "" }`. An animal companion can have a picture there too: run the tool with `character "Name"` and add `"companionArt": { "name": "", "alt": "" }` to their player's character. The mini-map uses it as well.
+A character can also have an `action` picture, shown on their page: `{ "image": "", "still": "", "alt": "" }`. An animal companion can have a picture there too: run the tool with `character "Name"` and add `"companionArt": { "name": "", "alt": "" }` to their player's character. The mini-map uses it as well. One that belongs to the whole party goes in `companions` in `world.json` instead, as `{ "name": "" }`, and shows only on the mini-map.
 
 For an animated WebP, also save one frame and name it in `portraitStill` (character) or `still` (gallery). People who prefer less motion see that instead.
 
