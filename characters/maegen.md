@@ -31,7 +31,7 @@ Maegen's concept is centered on turning difficult living conditions into a susta
 | Background | TBD |
 | Companions | TBD |
 
-This is all the game needs. Levels, ability scores, and spell lists are [not used](README.md#how-characters-work-in-play).
+The Dungeon Master keeps the Spirit, Sparks, and pack during play. Levels, ability scores, and spell lists are [not used](README.md#how-characters-work-in-play).
 
 ## 3. Visual references
 

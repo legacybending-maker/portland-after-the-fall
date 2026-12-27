@@ -31,6 +31,7 @@ This campaign is led by story and the rule of cool. Players say what their chara
 - **Classes are identity, not mechanics.** They describe who a character is and what they are good at.
 - **The concept decides what is plausible.** If something fits the character, they can try it. The Dungeon Master rolls occasional dice when a surprise would be fun.
 - **Not used:** levels, experience, ability scores, alignment, subclasses, skill and proficiency lists, spell lists, and class feature lists.
+- **A few things are counted, all by the Dungeon Master:** each character's Spirit (what they have left in them), Sparks (earned for brave, kind, or ridiculous moments, and spent to make a moment go their way), and pack, plus one shared number, Hearth (how strong the community is). Players see them on the website and Discord and never have to update them.
 - **Items matter when the story makes them matter.** Notable items are recorded. Everyday gear is assumed.
 - **The Dungeon Master keeps the records.** Players only need to speak up when something about their character looks wrong.
 

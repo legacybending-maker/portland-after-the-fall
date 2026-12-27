@@ -36,7 +36,7 @@ He is particularly suited to a setting where abandoned industrial infrastructure
 | Background | Hermit concept; details TBD |
 | Companion | Kylie |
 
-This is all the game needs. Levels, ability scores, and spell lists are [not used](README.md#how-characters-work-in-play).
+The Dungeon Master keeps the Spirit, Sparks, and pack during play. Levels, ability scores, and spell lists are [not used](README.md#how-characters-work-in-play).
 
 ## 3. Visual references
 

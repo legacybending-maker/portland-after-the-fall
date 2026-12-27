@@ -61,6 +61,7 @@ Everything needed to play without Discord is at `#play`, behind the family passw
 - Posts arrive under the character's first name, which is how the program in `dungeon-master` knows whose turn it is.
 - **The die:** the Worker makes the number, posts `🎲 rolled **17** on a d20` as the character, and only then shows it to the player. The program in `dungeon-master` relies on that exact wording and decides which rolls count.
 - **Scenes:** the program sends the state of the game to `PUT /api/table` after every change and at least every 10 minutes (`dungeon-master/table.py` describes it). Only the latest is kept, in the `portland-sheets` database. It never goes in this repository, because this repository is public.
+- **Stats and packs:** the program keeps them and sends their names, limits and meanings, so the page has none of its own. They show on the play page, and on a character's page once the device has the family password. Nothing about them is in this repository's files for the site.
 - **Buttons:** joining, starting, skipping, being away and moving on post exact texts that the program knows. They are listed as `BUTTONS` in `worker.js`.
 - **Alerts:** a player can turn on alerts for their device. They use the browser's own push service, so nobody gives an email or phone number. The alert says only that there is news. The site makes its own signing key and keeps it in the database. On an iPhone, the page must be added to the Home Screen first.
 - Tests: run `npm test` in this folder.

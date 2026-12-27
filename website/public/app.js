@@ -102,6 +102,24 @@
     };
   })();
 
+  // Stats and packs are kept by the dungeon master program, which also names them and says what they mean.
+  const array = v => Array.isArray(v) ? v : [];
+  const meter = (name, value, max) => {
+    max = Math.min(20, Math.max(1, Math.round(max) || 1));
+    value = Math.min(max, Math.max(0, Math.round(value) || 0));
+    return el('div', { className: 'meter' }, el('b', { textContent: name }),
+      el('span', { className: 'pips' }, ...Array.from({ length: max }, (_, i) => el('i', { className: i < value ? 'full' : '' }))),
+      el('span', { textContent: `${value} of ${max}` }));
+  };
+  const metersOf = (game, id) => {
+    const mine = game?.party?.[id];
+    return mine ? array(game.stats).filter(s => s?.id in mine).map(s => meter(s.name, mine[s.id], s.max)) : [];
+  };
+  const packOf = (game, id) => {
+    const pack = array(game?.party?.[id]?.pack).filter(x => x?.name);
+    return pack.length ? el('ul', { className: 'pack' }, ...pack.map(x => el('li', {}, el('strong', { textContent: x.name }), x.note ? `: ${x.note}` : ''))) : el('p', { textContent: 'Nothing worth noting yet.' });
+  };
+
   // What the visitor typed or chose stays on this device only.
   const keep = {
     get(k) { try { return localStorage.getItem('portland-' + k) || ''; } catch { return ''; } },
@@ -197,14 +215,29 @@
         waiting = null;
         say('The dungeon master has your turn.');
       }
-      if (!seated || key === drawn) return;
+      if (key === drawn) return;
       drawn = key;
+      board();
+      dispatchEvent(new CustomEvent('table', { detail: seated ? game : null }));
+      if (!seated) return;
       const busy = list(game?.background?.[id]);
       $('scenes').replaceChildren(...[
         game?.recap && (all || !rounds.length) && el('section', { className: 'round' }, el('h2', { textContent: 'The story so far' }), ...prose(game.recap)),
         ...(all ? rounds : rounds.slice(-1)).map(roundView),
         busy.length && el('section', { className: 'round' }, el('h2', { textContent: `While ${names[id]} was busy` }), el('ul', {}, ...busy.map(t => el('li', {}, ...rich(t)))))
       ].filter(Boolean));
+    };
+
+    // Everyone's stats, with this device's own character first.
+    const board = () => {
+      const has = c => game?.party?.[c.id], mine = who();
+      const cards = characters.filter(has).sort((a, b) => (b.id === mine) - (a.id === mine));
+      $('board').hidden = !(open && seated && cards.length);
+      $('mine').replaceChildren(...(open && seated && mine ? metersOf(game, mine) : []));
+      $('shared').replaceChildren(...array(game?.shared).map(s => el('div', {}, meter(s?.name, s?.value, s?.max), el('p', { textContent: s?.about || '' }))));
+      $('cards').replaceChildren(...cards.map(c => el('article', {}, el('img', { src: c.portraitStill || c.portrait, alt: '' }),
+        el('div', {}, el('h3', { textContent: c.name }), ...metersOf(game, c.id), el('h4', { textContent: 'Pack' }), packOf(game, c.id)))));
+      $('meaning').replaceChildren(...array(game?.stats).flatMap(s => [el('dt', { textContent: s?.name || '' }), el('dd', { textContent: s?.about || '' })]));
     };
 
     const seat = yes => { seated = yes; draw(); };
@@ -340,7 +373,7 @@
 
   const pages = w => {
     const page = $('page'), title = document.title, made = {};
-    let sheets = {}, open = false, dirty = false;
+    let sheets = {}, open = false, dirty = false, game = null;
     const loaded = fetch('api/sheets').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(r => { sheets = r.sheets || {}; open = !!r.open; });
 
     const words = (c, box) => {
@@ -409,6 +442,16 @@
       const art = el('div', { className: 'art' });
       art.style.setProperty('--c', c.colour);
       if (c.portrait) art.append(picture(c.portrait, c.portraitStill, `Portrait of ${c.name}`));
+      // Stats show only on a device that has given the family password.
+      const carried = el('div', { className: 'band carried', hidden: true });
+      const carry = () => {
+        const meters = metersOf(game, c.id);
+        carried.hidden = !game?.party?.[c.id];
+        if (!carried.hidden) carried.replaceChildren(el('h2', { textContent: 'Right now' }), ...meters, el('h3', { textContent: 'Pack' }), packOf(game, c.id),
+          el('p', { className: 'small', textContent: 'The dungeon master keeps this up to date. Only people with the family password see it.' }));
+      };
+      addEventListener('table', carry);
+      carry();
       const you = w.portraits[c.id], box = el('div', { className: 'words' });
       const change = el('button', { type: 'button', className: 'big', textContent: `I play ${c.name}: write or change this` });
       change.onclick = async () => {
@@ -424,10 +467,12 @@
           el('h2', { textContent: 'Who you are in this world' }),
           ...(you ? paragraphs(you) : [el('p', { textContent: c.about }), el('p', { textContent: 'The dungeon master will write more here as the story gets to know you.' })]),
           c.companion && el('p', { className: 'pal', textContent: c.companion }))),
+        carried,
         el('div', { className: 'band inwords' }, el('h2', { textContent: 'In your words' }), box, change)
       ];
     };
 
+    addEventListener('table', e => { game = e.detail; }, { capture: true });
     const route = () => {
       const c = w.characters.find(x => '#' + x.id === location.hash);
       const table = location.hash === '#play', was = $('home').hidden;
@@ -447,6 +492,7 @@
   };
 
   const start = w => {
+    pages(w);
     play(w.characters);
     for (const n of document.querySelectorAll('[data-needs]')) n.hidden = !(w[n.dataset.needs] || []).length;
 
@@ -511,7 +557,6 @@
     };
     const step = (d, id) => { show(now + d); $(id).focus({ preventScroll: true }); };
     if (pins.length) show(0);
-    pages(w);
 
     $('chapters').append(...(w.story || []).map(s => el('article', {}, s.title && el('h3', { textContent: s.title }),
       ...s.text.split(/\n\s*\n/).map(t => el('p', { textContent: t.trim() })))));
