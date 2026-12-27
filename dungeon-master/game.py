@@ -692,7 +692,8 @@ class Game:
         for kind, name, looks in new[:PICTURES_PER_ROUND]:
             self.state["pictured"].append(name)
             self.state["outbox"].append(
-                {"text": art.prompt(kind, name, looks, self.campaign["art"]), "nonce": secrets.token_hex(8), "channel": channel})
+                {"text": art.prompt(kind, name, self.first_names(looks), self.campaign["art"],
+                                    [n.split()[0] for n in self.characters]), "nonce": secrets.token_hex(8), "channel": channel})
 
     # The website
 
