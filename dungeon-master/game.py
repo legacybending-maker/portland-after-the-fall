@@ -872,13 +872,11 @@ class Game:
         state, now = self.state, self.now()
         if not self.site or now < self.portraits_after:
             return
-        marks = {name: json.dumps(words, sort_keys=True) if words else ""
-                 for name, words in state["words"].items()}
         due = [
             name for name in self.characters
             if name in state["portraits_due"]
-            or marks.get(name, "") != state["portrait_of"].get(name, "")
-            and now - state["words_since"][name] >= SHEETS_SETTLE_SECONDS
+            or self.portrait_source(name) != state["portrait_of"].get(name, "")
+            and now - state["words_since"].get(name, 0) >= SHEETS_SETTLE_SECONDS
         ]
         if not due or not self.may_call() or len(state["calls"]) >= self.config["max_calls_per_day"] / 2:
             return
@@ -894,9 +892,17 @@ class Game:
             if item["character"] in due and text:
                 state["portraits"][item["character"]] = text
         for name in due:
-            state["portrait_of"][name] = marks.get(name, "")
+            state["portrait_of"][name] = self.portrait_source(name)
         state["portraits_due"] = []
         self.save()
+
+    def portrait_source(self, name):
+        """Changes when the player's words or the character's profile do, so the portrait follows."""
+        words = self.state["words"].get(name)
+        if not words and name not in self.state["portraits"]:
+            return ""
+        source = json.dumps(words or {}, sort_keys=True) + self.characters[name]
+        return hashlib.sha256(source.encode("utf-8")).hexdigest()
 
     def words_for_claude(self, names):
         """As JSON, so nothing a player types can pass for part of the request."""

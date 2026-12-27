@@ -636,6 +636,21 @@ class Words(Table):
         self.later(60)
         self.assertEqual(len(self.prompts), 2)
 
+    def test_portrait_follows_a_changed_profile(self):
+        self.sheets = {"quinlan": sheet(love="ferries")}
+        self.game.tick()
+        self.replies = [{"portraits": [{"character": "Quinlan", "text": "You have a cat."}]},
+                        {"portraits": [{"character": "Quinlan", "text": "You travel light."}]}]
+        self.later(6)
+        self.game = self.new_game()
+        self.later(6)
+        self.assertEqual(self.portraits(), {"quinlan": "You have a cat."})
+        self.game.characters = dict(PARTY, Quinlan="# Quinlan\n\nNo cat.")
+        self.later(6)
+        self.assertEqual(self.portraits(), {"quinlan": "You travel light."})
+        self.later(60)
+        self.assertEqual(len(self.prompts), 2)
+
     def test_portraits_never_get_in_the_way(self):
         self.begin()
         self.sheets = {"erika": sheet(love="old maps")}
