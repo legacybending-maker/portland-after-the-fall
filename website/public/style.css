@@ -143,7 +143,7 @@ textarea:focus-visible,#pass:focus-visible,.editor input:focus-visible{outline:3
 #said{min-height:1.5em;font-weight:500}#said.bad{color:#ffb3c1}
 .story{background:var(--mist)}
 #chapters article{max-width:68ch;margin-top:30px}
-#chapters h3{font-size:30px}#chapters p{margin-top:8px}
+#chapters img{display:block;width:100%;height:auto;border-radius:6px;margin:14px 0 18px}#chapters h3{font-size:30px}#chapters p{margin-top:8px}
 .gallery{background:var(--fir);color:#e8f3ea}
 .pics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:26px 18px;margin-top:28px}
 .pics figure{grid-column:span 2}.pics .wide{grid-column:span 3}

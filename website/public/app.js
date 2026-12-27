@@ -683,7 +683,15 @@
     const step = (d, id) => { show(now + d); $(id).focus({ preventScroll: true }); };
     if (pins.length) show(0);
 
-    $('chapters').append(...(w.story || []).map(s => el('article', {}, s.title && el('h3', { textContent: s.title }),
+    // A picture named after a chapter's title shows up by itself.
+    const slug = title => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const sceneArt = title => {
+      if (!slug(title || '')) return null;
+      const img = el('img', { alt: `An illustration of “${title}”`, loading: 'lazy', width: 1200, height: 800, src: `art/scene/${slug(title)}.webp` });
+      img.onerror = () => img.remove();
+      return img;
+    };
+    $('chapters').append(...(w.story || []).map(s => el('article', {}, s.title && el('h3', { textContent: s.title }), sceneArt(s.title),
       ...s.text.split(/\n\s*\n/).map(t => el('p', { textContent: t.trim() })))));
     $('pics').append(...(w.gallery || []).map(g => el('figure', { className: g.wide ? 'wide' : '' }, picture(g.image, g.still, g.caption), el('figcaption', { textContent: g.caption }))));
   };

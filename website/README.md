@@ -8,6 +8,8 @@ The dungeon master program writes `public/data/progress.json` after each round: 
 
 To give a new place from `progress.json` a picture, run `tools/prepare_map_art.py picture.png ID` with the place's `id`. The page finds `art/map/ID.webp` by itself.
 
+To give a chapter a picture, run `tools/prepare_scene_art.py picture.png "Chapter title"`. The page finds `art/scene/chapter-title.webp` by itself.
+
 Everything else lives in [`public/data/world.json`](public/data/world.json). Keep each place's `id` as it is, because the program refers to places by id.
 
 | To do this | Change this |
