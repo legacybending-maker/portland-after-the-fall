@@ -1,9 +1,10 @@
 // Serves the site and passes "What do you do?" posts to the family's Discord.
-// Character pages are in sheets.js and the play page in table.js. These secrets live only in Cloudflare:
+// Character pages are in sheets.js, players' own notes in notes.js and the play page in table.js. These secrets live only in Cloudflare:
 // FAMILY_PASSWORD, DISCORD_WEBHOOK and SHEETS_KEY.
 import world from "../public/data/world.json" with { type: "json" };
 import { answer, familyIsOpen, isFamily, tooFast } from "./shared.js";
 import * as sheets from "./sheets.js";
+import * as notes from "./notes.js";
 import * as table from "./table.js";
 
 const MAX_TEXT = 1500; // Discord allows 2000 characters
@@ -113,6 +114,7 @@ export default {
     if (route === "POST /api/act") return act(request, env);
     if (route === "GET /api/sheets") return sheets.list(request, env);
     if (route === "POST /api/sheet") return sheets.edit(request, env);
+    if (route === "POST /api/notes") return notes.handle(request, env);
     if (route === "PUT /api/table") return table.put(request, env, ctx);
     if (route === "POST /api/table") return table.read(request, env);
     if (route === "GET /api/talk") return table.talkFor(request, env);

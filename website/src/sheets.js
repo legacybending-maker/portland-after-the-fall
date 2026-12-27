@@ -7,13 +7,13 @@ import { answer, familyIsOpen, isFamily, isProgram, programKey, same, tooFast } 
 const MAX_WORDS = 1200;
 const MAX_SECRET = 2000;
 const MIN_WORD = 6;
-const TABLE = "CREATE TABLE IF NOT EXISTS sheets (id TEXT PRIMARY KEY, words TEXT, secret TEXT, updated INTEGER, salt TEXT, hash TEXT)";
+export const TABLE = "CREATE TABLE IF NOT EXISTS sheets (id TEXT PRIMARY KEY, words TEXT, secret TEXT, updated INTEGER, salt TEXT, hash TEXT)";
 
 const bytes = text => new TextEncoder().encode(text);
 const hex = buffer => [...new Uint8Array(buffer)].map(b => b.toString(16).padStart(2, "0")).join("");
 const unhex = text => Uint8Array.from(text.match(/../g) || [], pair => parseInt(pair, 16));
 const random = size => crypto.getRandomValues(new Uint8Array(size));
-const clean = (value, most) => (typeof value === "string" ? value.trim().slice(0, most) : "");
+export const clean = (value, most) => (typeof value === "string" ? value.trim().slice(0, most) : "");
 
 async function hash(word, salt) {
   const key = await crypto.subtle.importKey("raw", bytes(word), "PBKDF2", false, ["deriveBits"]);
@@ -23,14 +23,14 @@ async function hash(word, salt) {
 
 const noteKey = async env => crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", bytes(`note ${programKey(env)}`)), "AES-GCM", false, ["encrypt", "decrypt"]);
 
-async function lockNote(env, id, text) {
+export async function lockNote(env, id, text) {
   if (!text) return "";
   const iv = random(12);
   return `${hex(iv)}.${hex(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: bytes(id) }, await noteKey(env), bytes(text)))}`;
 }
 
 /** The note as text, or undefined when it was locked with an older key. */
-async function openNote(env, id, stored) {
+export async function openNote(env, id, stored) {
   if (!stored) return "";
   const [iv, data] = stored.split(".").map(unhex);
   try {
@@ -54,6 +54,19 @@ export async function list(request, env) {
   return answer(200, { open: Boolean(env.SHEETS) && familyIsOpen(env), sheets });
 }
 
+/** Checks a player's own secret word. A character without one yet gets a fresh salt, ready to be claimed. */
+export async function enter(env, who, given) {
+  const word = clean(given, 200);
+  if (word.length < MIN_WORD) return { refused: answer(400, { error: `Your own secret word needs at least ${MIN_WORD} characters.` }) };
+  await env.SHEETS.prepare(TABLE).run();
+  const row = await env.SHEETS.prepare("SELECT * FROM sheets WHERE id = ?").bind(who.id).first();
+  const salt = row?.hash ? row.salt : hex(random(16));
+  const hashed = await hash(word, salt);
+  if (row?.hash && !(await same(hashed, row.hash))) return { refused: wrongWord(who) };
+  return { row, salt, hashed };
+}
+export const wrongWord = who => answer(403, { error: `That isn’t ${who.name}’s secret word.` });
+
 /** Opens a page for editing, or saves it. The first save locks the page to that player's own word. */
 export async function edit(request, env) {
   if (!env.SHEETS || !familyIsOpen(env)) return answer(503, { error: "Character pages can’t be changed yet." });
@@ -64,15 +77,8 @@ export async function edit(request, env) {
   if (!(await isFamily(body.password, env))) return answer(401, { error: "That isn’t the family password." });
   const who = world.characters.find(c => c.id === body.character);
   if (!who) return answer(400, { error: "There’s no such character." });
-  const word = clean(body.word, 200);
-  if (word.length < MIN_WORD) return answer(400, { error: `Your own secret word needs at least ${MIN_WORD} characters.` });
-
-  const refused = () => answer(403, { error: `That isn’t the secret word for ${who.name}’s page.` });
-  await env.SHEETS.prepare(TABLE).run();
-  const row = await env.SHEETS.prepare("SELECT * FROM sheets WHERE id = ?").bind(who.id).first();
-  const salt = row?.hash ? row.salt : hex(random(16));
-  const hashed = await hash(word, salt);
-  if (row?.hash && !(await same(hashed, row.hash))) return refused();
+  const { refused, row, salt, hashed } = await enter(env, who, body.word);
+  if (refused) return refused;
   const notes = programKey(env) !== "";
 
   if (body.action !== "save") {
@@ -89,5 +95,5 @@ export async function edit(request, env) {
     ON CONFLICT (id) DO UPDATE SET words = excluded.words, secret = excluded.secret, updated = excluded.updated, salt = excluded.salt, hash = excluded.hash
     WHERE sheets.hash IS NULL OR sheets.hash = excluded.hash RETURNING id`)
     .bind(who.id, JSON.stringify(words), secret, Math.floor(Date.now() / 1000), salt, hashed).first();
-  return saved ? answer(200, { ok: true, words }) : refused();
+  return saved ? answer(200, { ok: true, words }) : wrongWord(who);
 }

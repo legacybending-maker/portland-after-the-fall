@@ -73,6 +73,8 @@ Everything needed to play without Discord is at `#play`, behind the family passw
 - **Buttons:** joining, starting, skipping, being away and moving on post exact texts that the program knows. They are listed as `BUTTONS` in `worker.js`.
 - **Editing a turn:** players can correct their own action until the scene that uses it is being written. The site edits its own message in Discord, which the program reads afresh, so nothing else needs to know. It can't change turns typed in Discord, questions or rolls.
 - **Reactions and replies:** players can react to each other's turns and questions with an emoji or a short reply. This is talk between players, so it never goes through the webhook and never counts as a turn. The site keeps it in its own database. The program copies it to Discord from `GET /api/talk`, and sends Discord's reactions and replies back as `talk` in the table.
+- **Notes:** the notebook at `#notes` is part of the play page. What a character writes down in the story comes from the program, as `journal` in the table, and everyone can read it. Notes a player types themselves (`src/notes.js`) are private unless shared with the party. They open with the player's own secret word, the same one as on the character page, and private ones are encrypted with `SHEETS_KEY`, so they can't be opened after a change of key. The program and Discord never get them.
+- **Item pictures:** `public/data/items.json` lists the pictures of things in a pack, which are in `public/art/item`. An item whose slug is in `painted` uses the picture in `art/item/painted`. Otherwise it uses its own from `pictures`, then the first match in `words`, then `other`. Without the file, packs show only words.
 - **Alerts:** a player can turn on alerts for their device. They use the browser's own push service, so nobody gives an email or phone number. The alert says only that there is news. The site makes its own signing key and keeps it in the database. On an iPhone, the page must be added to the Home Screen first.
 - Tests: run `npm test` in this folder.
 
@@ -93,7 +95,7 @@ Players can also leave a private note for the dungeon master. That needs one mor
 UPDATE sheets SET hash = NULL WHERE id = 'erika';
 ```
 
-The next save sets a new word. Their public words stay, but the private note has to be written again.
+The next save sets a new word. Their public words and their own notes stay, but the private note to the dungeon master has to be written again. Until the player sets a new word, anyone with the family password could set one, so do this when they're ready to.
 
 ## Using this for another campaign
 

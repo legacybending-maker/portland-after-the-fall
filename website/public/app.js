@@ -134,12 +134,35 @@
     const mine = game?.party?.[id];
     return mine ? array(game.stats).filter(s => s?.id in mine).map(s => meter(`${spot} ${id} ${s.id}`, game, s.name, mine[s.id], s.max, mine.last?.[s.id])) : [];
   };
+  // Pictures of what's in a pack. data/items.json says which there are; without it, a pack is words alone.
+  let items = null;
+  const large = new Set(); // paintings someone tapped to see larger
+  const itemPicture = name => {
+    if (!items) return null;
+    const id = slug(name), words = id.split('-');
+    if (array(items.painted).includes(id)) {
+      const b = el('button', { type: 'button', className: 'painted' }, el('img', { src: `art/item/painted/${id}.webp`, alt: '' }));
+      const show = () => {
+        b.classList.toggle('large', large.has(id));
+        b.setAttribute('aria-label', `${large.has(id) ? 'Shrink' : 'Enlarge'} the picture of ${name}`);
+      };
+      b.onclick = () => { if (!large.delete(id)) large.add(id); show(); };
+      b.firstChild.onerror = () => b.remove();
+      show();
+      return b;
+    }
+    const drawn = array(items.pictures).includes(id) ? id : array(items.words).find(([word]) => words.includes(word))?.[1] || items.other;
+    if (!drawn) return null;
+    const img = el('img', { src: `art/item/${drawn}.webp`, alt: '', width: 64, height: 64 });
+    img.onerror = () => img.remove();
+    return img;
+  };
   const packOf = (game, id, spot, heading) => {
     const last = game?.party?.[id]?.last?.pack, when = last?.round > 0 ? ` in round ${last.round}` : '';
     const lines = array(last?.changes).filter(x => x?.name).map(x => `${x.change === 'gained' ? `Gained ${x.name}` : x.change === 'lost' ? `Lost ${x.name}` : `${x.name} changed`}${when}${because(x.why)}`);
     const title = el(heading, {}, why(`${spot} ${id} pack`, 'packed', ['Pack'], game || {}, lines.length ? lines : [NEVER], lines.length ? last.round : 0));
     const pack = array(game?.party?.[id]?.pack).filter(x => x?.name);
-    return [title, pack.length ? el('ul', { className: 'pack' }, ...pack.map(x => el('li', {}, el('strong', { textContent: x.name }), x.note ? `: ${x.note}` : ''))) : el('p', { textContent: 'Nothing worth noting yet.' })];
+    return [title, pack.length ? el('ul', { className: items ? 'pack drawn' : 'pack' }, ...pack.map(x => el('li', {}, itemPicture(x.name), el('span', {}, el('strong', { textContent: x.name }), x.note ? `: ${x.note}` : '')))) : el('p', { textContent: 'Nothing worth noting yet.' })];
   };
 
   // What the visitor typed or chose stays on this device only.
@@ -153,7 +176,7 @@
   const play = (characters, met) => {
     const form = $('act'), said = $('said'), words = $('words'), pass = $('pass'), send = $('send');
     const EVERY = 30, ASLEEP = 25 * 60; // seconds; the program checks in at least every 10 minutes
-    let open = false, seated = false, game = null, heard = 0, now = 0, alertKey = '', all = false, asking = false, drawn = '', sent = [], talk = [], emoji = [], chat = null, prompted = '';
+    let open = false, seated = false, game = null, heard = 0, now = 0, alertKey = '', all = false, asking = false, drawn = '', sent = [], talk = [], shared = [], emoji = [], chat = null, prompted = '';
     const hereRolls = {}, die = $('roll'), pip = $('pip'), rolled = $('rolled');
     const names = Object.fromEntries(characters.map(c => [c.id, c.name]));
     const list = v => Array.isArray(v) ? v : [];
@@ -184,7 +207,7 @@
       const reply = await r.json();
       if (r.ok) keep.set('password', pass.value);
       else if (r.status === 401) { keep.set('password', ''); seat(false); }
-      return r.ok ? reply : { error: reply.error || 'That didn’t work. Try again in a minute.' };
+      return r.ok ? reply : { status: r.status, error: reply.error || 'That didn’t work. Try again in a minute.' };
     };
     const post = body => call('api/act', { character: who(), ...body });
 
@@ -548,6 +571,7 @@
       $('begin').hidden = !(open && game && !game.started && me);
       $('more').hidden = !(open && game?.started && me);
       $('alerts').hidden = !(open && seated && alertKey);
+      drawNotes();
       if (!open) return;
       $('state').hidden = !seated;
       $('scenes').hidden = !seated;
@@ -604,7 +628,12 @@
       $('meaning').replaceChildren(...array(game?.stats).flatMap(s => [el('dt', { textContent: s?.name || '' }), el('dd', { textContent: s?.about || '' })]));
     };
 
-    const seat = yes => { seated = yes; draw(); };
+    const seat = yes => {
+      const arrived = yes && !seated && location.hash === '#notes';
+      seated = yes;
+      draw();
+      if (arrived) $('notes').scrollIntoView();
+    };
     const refresh = async () => {
       if (asking) return;
       asking = true;
@@ -612,7 +641,7 @@
         const r = await call('api/table', {});
         if (r.error) { if (!seated) $('knock').textContent = r.error; }
         else {
-          ({ table: game, heard, now, alertKey, talk = [], emoji = [] } = r);
+          ({ table: game, heard, now, alertKey, talk = [], notes: shared = [], emoji = [] } = r);
           $('knock').textContent = '';
           seat(true);
         }
@@ -708,6 +737,137 @@
     $('join').onclick = e => press(e.target, 'join');
     $('begin').onclick = e => press(e.target, 'start');
     for (const b of $('more').querySelectorAll('button')) b.onclick = () => press(b, b.dataset.kind);
+
+    // Notes. The journal comes from the program and holds what a character wrote down in the story. A player's own
+    // notes open with their secret word, which is kept only while the page is open unless they ask for more.
+    const notebook = { word: {}, notes: {}, editing: 0, dirty: false, drafts: {}, tried: {}, drawn: '' };
+    const tellNotes = (text, bad) => { $('notesaid').textContent = text; $('notesaid').classList.toggle('bad', !!bad); };
+    const day = at => new Date(at * 1000).toLocaleDateString([], { month: 'long', day: 'numeric' });
+    const plain = t => String(t || '').split('\n').flatMap((x, i) => i ? [el('br'), x] : [x]);
+    const askNotes = async (id, word, body) => {
+      const r = await call('api/notes', { character: id, word, ...body }).catch(() => ({ error: 'No connection. Nothing is lost, so try again in a moment.' }));
+      if (r.notes) notebook.notes[id] = r.notes;
+      return r;
+    };
+    const compose = note => { // a note to correct, or nothing for a new one
+      notebook.editing = note?.id || 0;
+      notebook.dirty = false;
+      $('notetext').value = note?.text || '';
+      $('noteshare').checked = !!note?.shared;
+      $('notelabel').textContent = notebook.editing ? 'Change your note' : 'New note';
+      $('notecancel').hidden = !notebook.editing;
+      if (note) $('notetext').focus();
+    };
+    const lockNotes = id => { delete notebook.word[id]; delete notebook.notes[id]; keep.set('word-' + id, ''); };
+    let writer = who();
+    const journalOf = id => list(game?.journal?.[id]).filter(n => n?.text).toReversed();
+    const entry = n => el('article', {}, n.title && el('h4', { textContent: n.title }), el('p', {}, ...plain(n.text)),
+      list(game?.rounds).some(r => r?.number === n.round) ? el('button', { type: 'button', className: 'plain', textContent: `Go to round ${n.round}`, onclick: () => dispatchEvent(new CustomEvent('scene', { detail: n.round })) })
+        : n.round > 0 && el('small', { textContent: `Round ${n.round}` }));
+    const drawNotes = () => {
+      const id = who(), shown = open && seated;
+      $('notes').hidden = $('tonotes').hidden = !shown;
+      if (id !== writer) { // someone else is at this device now, so the last player's private notes go away
+        if (writer && !keep.get('word-' + writer)) lockNotes(writer);
+        if (notebook.dirty) notebook.drafts[writer] = { id: notebook.editing, text: $('notetext').value, shared: $('noteshare').checked };
+        writer = id;
+        const draft = notebook.drafts[id];
+        delete notebook.drafts[id];
+        compose(draft);
+        notebook.dirty = !!draft;
+        $('noteword').value = '';
+        tellNotes('');
+      }
+      if (!shown) return;
+      if (id && !notebook.tried[id] && keep.get('word-' + id)) {
+        notebook.tried[id] = true;
+        openNotes(id, keep.get('word-' + id));
+      }
+      const key = JSON.stringify([id, game?.journal, game?.rounds?.map(r => r?.number), notebook.notes[id], shared]);
+      if (key === notebook.drawn) return;
+      notebook.drawn = key;
+      const mine = notebook.notes[id], written = journalOf(id);
+      $('notesfor').textContent = id ? `This is ${names[id]}’s notebook.` : 'Choose who you are above to open your notebook.';
+      $('journal').replaceChildren(...(written.length ? written.map(entry)
+        : [el('p', { textContent: id ? `Nothing yet. When ${names[id]} writes something down in the story, the dungeon master puts it here.` : 'What your character writes down in the story appears here.' })]));
+      $('unlocknotes').hidden = !id || !!mine;
+      $('writenote').hidden = $('closenotes').hidden = !mine;
+      $('mynotes').replaceChildren(...list(mine).map(n => {
+        const change = el('button', { type: 'button', className: 'plain', textContent: 'Edit', onclick: () => {
+          if (notebook.dirty) return tellNotes('Save or clear what you’re writing first.', true);
+          tellNotes('');
+          compose(n);
+        } });
+        const drop = el('button', { type: 'button', className: 'plain', textContent: 'Delete' });
+        drop.onclick = async () => {
+          if (drop.textContent === 'Delete') { drop.textContent = 'Delete it for good?'; return; }
+          drop.disabled = true;
+          const r = await askNotes(id, notebook.word[id], { action: 'delete', id: n.id });
+          drop.disabled = false;
+          tellNotes(r.error || 'Deleted.', r.error);
+          if (!r.error) { shared = shared.filter(x => x.id !== n.id); if (notebook.editing === n.id) compose(); }
+          drawNotes();
+        };
+        return el('article', {}, el('p', {}, ...(n.lost ? ['This note was locked with an older key, so it can’t be opened.'] : plain(n.text))),
+          el('small', { textContent: `${day(n.at)}. ${n.shared ? 'Shared with the party' : 'Only you see this'}.` }), !n.lost && change, drop);
+      }));
+      const theirs = characters.filter(c => c.id !== id).map(c => [c, journalOf(c.id), shared.filter(n => n.who === c.id)]).filter(([, a, b]) => a.length || b.length);
+      const unfolded = new Set([...$('partynotes').querySelectorAll('details[open]')].map(d => d.dataset.who));
+      $('partynotes').replaceChildren(...(theirs.length ? [el('h3', { textContent: 'From the rest of the party' }), ...theirs.map(([c, wrote, gave]) => {
+        const d = el('details', { open: unfolded.has(c.id) }, el('summary', { textContent: `${c.name} (${wrote.length + gave.length})` }),
+          ...gave.map(n => el('article', {}, el('p', {}, ...plain(n.text)), el('small', { textContent: `${day(n.at)}. Shared by ${c.name}.` }))), ...wrote.map(entry));
+        d.dataset.who = c.id;
+        return d;
+      })] : []));
+    };
+    const openNotes = async (id, word, remember) => {
+      const r = await askNotes(id, word, { action: 'list' });
+      if (id !== who()) { delete notebook.notes[id]; return; }
+      if (r.error) tellNotes(r.error, true);
+      else {
+        notebook.word[id] = word;
+        if (remember) keep.set('word-' + id, word);
+        $('noteword').value = '';
+        tellNotes(r.claimed ? '' : `You’re the first to open ${names[id]}’s notes. When you save one, they lock to the word you just made up: “${word}”. Write it down. It opens ${names[id]}’s character page too.`);
+      }
+      drawNotes();
+    };
+    const holding = async (form, work) => {
+      const button = form.querySelector('button');
+      button.disabled = true;
+      await work();
+      button.disabled = false;
+    };
+    $('unlocknotes').onsubmit = e => {
+      e.preventDefault();
+      holding(e.target, () => openNotes(who(), $('noteword').value.trim(), $('noteremember').checked));
+    };
+    $('writenote').onsubmit = e => {
+      e.preventDefault();
+      holding(e.target, async () => {
+        const id = who(), text = $('notetext').value, share = $('noteshare').checked, changed = notebook.editing;
+        const r = await askNotes(id, notebook.word[id], { action: 'save', id: changed, text, shared: share });
+        if (id !== who()) return;
+        if (r.error) {
+          if (r.status === 404) { notebook.editing = 0; $('notelabel').textContent = 'New note'; $('notecancel').hidden = true; }
+          return tellNotes(r.error, true);
+        }
+        compose();
+        tellNotes(share ? 'Saved and shared with the party.' : 'Saved. Only you see it.');
+        drawNotes();
+        if (share || changed) refresh();
+      });
+    };
+    $('notetext').oninput = () => { notebook.dirty = $('notetext').value.trim() !== ''; };
+    $('notecancel').onclick = () => { compose(); tellNotes(''); };
+    $('closenotes').onclick = () => {
+      if (notebook.dirty) return tellNotes('Save or clear what you’re writing first.', true);
+      lockNotes(who());
+      compose();
+      tellNotes('Locked. You’ll need your secret word to open them again.');
+      drawNotes();
+    };
+    addEventListener('beforeunload', e => { if (notebook.dirty) e.preventDefault(); });
 
     // Alerts use the browser's own push service, so there is no address or number to give.
     const bell = $('bell'), rang = $('rang');
@@ -854,7 +1014,7 @@
     addEventListener('table', e => { game = e.detail; }, { capture: true });
     const route = () => {
       const c = w.characters.find(x => '#' + x.id === location.hash);
-      const table = location.hash === '#play', was = $('home').hidden;
+      const notes = location.hash === '#notes', table = notes || location.hash === '#play', was = $('home').hidden;
       page.hidden = !c;
       $('play').hidden = !table;
       $('home').hidden = $('top').hidden = !!c || table;
@@ -862,7 +1022,8 @@
       if (c) {
         page.replaceChildren(...(made[c.id] ||= build(c))); // kept, so going back never loses typing
         scrollTo(0, 0);
-      } else if (table) scrollTo(0, 0);
+      } else if (notes && !$('notes').hidden) $('notes').scrollIntoView();
+      else if (table) scrollTo(0, 0);
       else if (was) $(location.hash.slice(1))?.scrollIntoView();
     };
     addEventListener('hashchange', route);
@@ -979,6 +1140,6 @@
   };
 
   const load = file => fetch(file, { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject(r.status));
-  Promise.all([load('data/world.json'), load('data/progress.json').catch(() => null)])
-    .then(([w, p]) => start(merge(w, p))).catch(e => { console.error(e); fail(); });
+  Promise.all([load('data/world.json'), load('data/progress.json').catch(() => null), load('data/items.json').catch(() => null)])
+    .then(([w, p, i]) => { items = i; return start(merge(w, p)); }).catch(e => { console.error(e); fail(); });
 }

@@ -18,7 +18,7 @@
 <body>
 <header class="hero" id="top">
   <nav aria-label="Sections">
-    <a href="#world">World</a><a href="#map">Map</a><a href="#party">Party</a><a href="#play">Play</a><a href="#story" data-needs="story">Story</a><a href="#gallery" data-needs="gallery">Gallery</a>
+    <a href="#world">World</a><a href="#map">Map</a><a href="#party">Party</a><a href="#play">Play</a><a href="#notes">Notes</a><a href="#story" data-needs="story">Story</a><a href="#gallery" data-needs="gallery">Gallery</a>
   </nav>
   <div class="title">
     <h1>Portland After the Fall</h1>
@@ -106,6 +106,7 @@
   <div class="band log">
     <a href="#top">Back to the front page</a>
     <h1>The table</h1>
+    <a href="#notes" id="tonotes" hidden>Go to your notes</a>
     <form id="door">
       <label for="pass">Family password</label>
       <input id="pass" type="password" autocomplete="current-password" required>
@@ -159,6 +160,37 @@
         </div>
       </details>
     </form>
+  </section>
+  <section class="band notebook" id="notes" tabindex="-1" hidden>
+    <h2>Notes</h2>
+    <p id="notesfor"></p>
+    <div class="twopages">
+      <div>
+        <h3>Written down in the story</h3>
+        <div id="journal"></div>
+      </div>
+      <div>
+        <h3>Your own notes</h3>
+        <p>The dungeon master doesn’t read these. To write something down in the story, say so in a turn: “I write down what the bell says.”</p>
+        <form id="unlocknotes" class="editor">
+          <label for="noteword">Your own secret word</label>
+          <small>The same word as on your character page. If you haven’t made one yet, make one up now, with at least 6 characters.</small>
+          <input id="noteword" type="password" autocomplete="off" required minlength="6">
+          <label class="tick"><input type="checkbox" id="noteremember"> Remember it on this device. Leave this off if you share the device.</label>
+          <button class="big">Open my notes</button>
+        </form>
+        <form id="writenote" class="editor" hidden>
+          <label for="notetext" id="notelabel">New note</label>
+          <textarea id="notetext" rows="4" maxlength="2000" required></textarea>
+          <label class="tick"><input type="checkbox" id="noteshare"> Share this note with the party</label>
+          <div class="choices"><button class="big">Save note</button><button type="button" id="notecancel" hidden>Cancel</button></div>
+        </form>
+        <p class="note" id="notesaid" role="status"></p>
+        <div id="mynotes"></div>
+        <button type="button" class="plain" id="closenotes" hidden>Lock my notes</button>
+      </div>
+    </div>
+    <div id="partynotes"></div>
   </section>
   <section class="band board" id="board" hidden>
     <h2>How everyone’s doing</h2>
