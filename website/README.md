@@ -14,6 +14,8 @@ That tool puts one picture above each chapter. For another from the same chapter
 
 To add a character the party has met, add `{ "name": "", "role": "", "about": "" }` to `met` in `world.json`, then run `tools/prepare_story_art.py picture.png character "Name"`. The mini-map uses the same picture for a person of that name. Say only what the players have already seen.
 
+Pictures of the things in the packs are drawn by `tools/draw_item_art.py`, which also writes `public/data/items.json`. A picture belongs to a thing by its exact name. Anything found in play without one of its own gets a general picture (a key, a letter, a wrapped parcel) from the words in its name. For a painting instead, run `tools/draw_item_art.py --painted picture.png "The Understudy"`.
+
 Everything else lives in [`public/data/world.json`](public/data/world.json). Keep each place's `id` as it is, because the program refers to places by id.
 
 | To do this | Change this |
