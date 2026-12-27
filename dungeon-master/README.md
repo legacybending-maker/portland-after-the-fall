@@ -42,6 +42,7 @@ Type `!play` and a name in `#story` to take a character, such as `!play Erika`. 
 | `!around` or `!wait` | Always plays around you, or waits for you again |
 | `!go` | Moves on now with whoever has acted |
 | `!sheet`, `!sheet Erika`, `!party` | Your stats and pack, someone else's, or everyone's |
+| `!map` | The newest map of where everyone is |
 | `!recap`, `!status`, `!help` | The story so far, who has acted, and these commands |
 
 Turns sent from the campaign website count too. They arrive in `#story` through a Discord webhook named after the character. Someone who has only played there can still type `!play` later and keep their character.
@@ -53,6 +54,10 @@ A round closes two minutes after the last awaited player acts, or at the daily c
 **Dice** come up now and then, when a surprise would be fun. The dungeon master asks someone by name, and their first roll after that counts. Bold or funny ideas improve the odds, and there are no modifiers to add up. If someone doesn't roll before the round closes, it's rolled for them.
 
 **Nobody holds up the game.** Rounds never wait for Maegen, but her action counts whenever she posts in time. Anyone who misses two rounds in a row stops being waited for until they post. Characters whose players are away do something small and fitting in the background. When the player returns, the bot tells them what it was, and they can change it.
+
+## Maps
+
+Each new scene comes with a small map, or one for each place if the party is split. It shows every character, the people who matter, the main structures, the ways out and the known dangers, and nothing the players haven't seen. The dungeon master is told to match it to the scene and keep it steady from round to round. The program draws it from emoji, and the website draws its own from the same positions. Each character's icon is set under `map_icons` in `campaign.json`.
 
 ## Stats and packs
 
@@ -110,7 +115,7 @@ Everything about this campaign is in [campaigns/portland-after-the-fall](campaig
 
 | File | What it holds |
 | --- | --- |
-| `campaign.json` | Where the characters are, who rounds never wait for, channel names, the stats and starting packs, the art style, and the GitHub repositories for the website and the record. Leave a repository out to go without it. |
+| `campaign.json` | Where the characters are, who rounds never wait for, channel names, the stats and starting packs, the map icons, the art style, and the GitHub repositories for the website and the record. Leave a repository out to go without it. |
 | `guidance.md` | The tone and house rules for the dungeon master |
 | `world.md` | What everyone knows about the setting |
 

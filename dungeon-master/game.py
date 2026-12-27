@@ -14,6 +14,7 @@ from pathlib import Path
 
 import art
 import claude_dm
+import minimap
 import record
 import sheets
 import stats
@@ -67,7 +68,7 @@ Your character is safe whenever you're not here, and does something fitting in t
 The dungeon master keeps these up to date, so there's nothing to write down.
 
 **Anytime**
-`!recap` the story so far, `!status` who has acted, `!go` move on now, `!start` begin the story"""
+`!map` where everyone is, `!recap` the story so far, `!status` who has acted, `!go` move on now, `!start` begin the story"""
 
 
 def new_state():
@@ -100,6 +101,8 @@ def new_state():
         "facts": [],
         "next_fact": 1,
         "scenes": [],
+        "maps": [],  # where everyone is in the newest scene
+        "known_maps": [],  # what stays put in places mapped lately
         "rounds": [],  # for the website's play page: recent rounds as the players saw them
         "story": [],  # for the website: one entry per chapter
         "places": [],  # for the website: where the party has been
@@ -481,6 +484,8 @@ class Game:
             self.say(self.recap_for(name))
         elif word == "status":
             self.say(self.status())
+        elif word == "map":
+            self.show_maps(self.say)
         elif word in ("sheet", "stats", "pack", "inventory", "party"):
             self.say(self.sheet_for("all" if word == "party" else rest, name))
         elif not player:
@@ -548,6 +553,16 @@ class Game:
         if events:
             text += f"\n\n**What {name} was doing**\n" + "\n".join(f"- {event}" for event in events)
         return text
+
+    def show_maps(self, post):
+        maps = self.state["maps"]
+        for one in maps:
+            post(minimap.draw(one))
+        left_out = minimap.elsewhere(maps, self.characters)
+        if left_out:
+            post(left_out)
+        if not maps and post == self.say:
+            post("There's no map yet. The next scene brings one.")
 
     def sheet_for(self, wanted, name):
         """Stats and packs: one character's, or everyone's."""
@@ -673,6 +688,8 @@ class Game:
                 state["party"][item["character"]] = item["status"]
         changes = stats.apply(
             state, self.campaign, self.characters, absent, result["stat_changes"], result["pack_changes"])
+        state["maps"] = minimap.tidy(result["maps"], self.characters, self.campaign.get("map_icons", {}))
+        state["known_maps"] = minimap.remember(state["known_maps"], state["maps"])
         state["facts"] = [f for f in state["facts"] if f["number"] not in result["facts_retire"]]
         for fact in result["facts_add"]:
             state["facts"].append({"number": state["next_fact"], **fact})
@@ -715,6 +732,7 @@ class Game:
             self.queue("\n".join(f"{TICK} The die rolled **{number}** for {name.split()[0]}."
                                  for name, number in state["rolled_for"].items()))
         self.queue(result["scene"])
+        self.show_maps(self.queue)
         if changes:
             self.queue("\n".join(changes))
         self.ask_for_rolls(result["roll_for"])
@@ -726,6 +744,8 @@ class Game:
 
     def add_round(self, scene):
         new = {"number": self.state["round"], "scene": scene, "turns": [], "rolls": {}, "answers": []}
+        if self.state["maps"]:
+            new["maps"] = minimap.for_website(self.state["maps"])
         self.state["rounds"] = (self.state["rounds"] + [new])[-table.ROUNDS_SHOWN:]
 
     def show_table(self, actions, writing=False):
@@ -736,7 +756,7 @@ class Game:
         turns = [[name, text] for name, texts in actions.items() for text in texts]
         done = {**actions, **self.state["rolls"]}
         contents = table.view(self.state, turns, self.waiting_on(done) if self.state["started"] else [], writing)
-        contents.update(stats.view(self.state, self.campaign, self.characters))
+        contents.update(stats.view(self.state, self.campaign, self.characters), ground=minimap.key())
         due = now >= self.table_after
         if not due and (contents == self.table_sent or self.table_trouble):
             return
@@ -986,6 +1006,9 @@ class Game:
             ("Saved facts", facts),
             ("The party now", party),
             ("Stats and packs now", stats.for_claude(state, self.campaign, self.characters)),
+            ("The maps you drew for the newest scene", minimap.for_claude(state["maps"])),
+            ("Places you have mapped before", minimap.for_claude(
+                [m for m in state["known_maps"] if m["name"] not in [now["name"] for now in state["maps"]]])),
             ("What absent characters have been doing", background),
             ("Pictures already asked for", ", ".join(state["pictured"])),
             ("The story so far", state["recap"]),

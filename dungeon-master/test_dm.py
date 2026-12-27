@@ -18,6 +18,7 @@ import art
 import background
 import claude_dm
 import dm
+import minimap
 import sheets
 import stats
 import table
@@ -38,7 +39,7 @@ JEFF, MAEGEN = "Jeff Ironwood-Hunt", "Maegen"
 def scene(**changes):
     result = {
         "scene": "The river hums.", "recap": "It began.", "background": [], "party": [],
-        "stat_changes": [], "pack_changes": [],
+        "stat_changes": [], "pack_changes": [], "maps": [],
         "facts_add": [], "facts_retire": [], "secret_notes": "TWIST", "big_moment": False, "chapter": 0,
         "pictures": [], "record": [], "roll_for": [], "chapter_title": "", "chapter_story": "", "places_found": [],
     }
@@ -931,6 +932,78 @@ class StatsAndPacks(Table):
         self.assertEqual(self.changes([stat("Erika", "spirit", -1)], [thing("Erika", "Rope")]), ["**Erika:** now has Rope"])
         self.says("erika", "!sheet")
         self.assertIn("- Rope", self.discord.posts[-1])
+
+
+def mark(kind, name, x, y, icon="", w=1, h=1):
+    return {"kind": kind, "name": name, "x": x, "y": y, "icon": icon, "w": w, "h": h}
+
+
+class Maps(Table):
+    LANDING = {"name": "The ferry landing", "scale": "One square is about 10 feet", "ground": ["gggggwwww"] * 7, "things": [
+        mark("character", "Erika", 1, 1), mark("character", JEFF, 1, 1), mark("place", "Old crane", 3, 0, "🏗️", 2, 2),
+        mark("person", "The ferryman", 4, 1, "🧔"),
+        mark("exit", "Path to town", 0, 6, "🚪"), mark("hazard", "Loose cable", 1, 1), mark("hazard", "Fast current", 7, 2, "🌀", 2, 5)]}
+
+    def test_comes_with_the_scene(self):
+        self.config["sheets_key"] = "k"
+        self.game.tick()
+        self.says("erika", "!play erika")
+        self.says("erika", "!map")
+        self.assertIn("no map yet", self.discord.posts[-1])
+        self.replies = [scene(maps=[self.LANDING])]
+        self.says("erika", "!start")
+        drawn, left_out = self.discord.posts[-2:]
+        self.assertEqual(self.discord.posts[-3], "The river hums.")
+        self.assertEqual(drawn, "\n".join([
+            "🗺️ **The ferry landing**",
+            "🟩🧭🟩🏗️🏗️🟦🟦🟦🟦",
+            "🟩🍂🟩🏗️🧔🟦🟦🟦🟦",
+            *["🟩🟩🟩🟩🟩🟦🟦🌀🌀"] * 4,
+            "🚪🟩🟩🟩🟩🟦🟦🌀🌀",
+            "🍂 Erika · 🧭 Jeff",
+            "🧔 The ferryman · 🏗️ Old crane",
+            "Ways out: 🚪 Path to town",
+            "Dangers: ⚠️ Loose cable (Erika there) · 🌀 Fast current",
+            "-# 🟩 grass · 🟦 water · north is up · One square is about 10 feet"]))
+        self.assertEqual(left_out, "Elsewhere: William, Quinlan, Maegen")
+        shown = self.shown[-1]
+        self.assertEqual(shown["ground"]["w"], {"name": "water", "icon": "🟦"})
+        one = shown["rounds"][-1]["maps"][0]
+        self.assertEqual((one["cols"], one["rows"], one["ground"][0]), (9, 7, "gggggwwww"))
+        self.assertEqual(one["things"][0], {"kind": "character", "who": "erika", "icon": "🍂", "x": 1, "y": 1})
+        self.assertIn({"kind": "place", "name": "Old crane", "icon": "🏗️", "x": 3, "y": 0, "w": 2, "h": 2}, one["things"])
+        self.game = self.new_game()  # as after a restart
+        self.says("erika", "!map")
+        self.assertEqual(self.discord.posts[-2:], [drawn, left_out])
+        self.assertIn("The ferry landing", self.game.scene_prompt({}, [], False))
+        self.says("erika", "I wave")
+        self.says("erika", "!go")  # a scene without a map
+        self.assertEqual(self.discord.posts[-1], "The river hums.")
+        self.assertNotIn("maps", self.shown[-1]["rounds"][-1])
+        remembered = self.game.scene_prompt({}, [], False).split("# Places you have mapped before")[1]
+        self.assertIn("Old crane", remembered.split("\n\n")[1])
+        self.assertNotIn("ferryman", remembered.split("\n\n")[1])
+
+    def test_a_messy_map_still_draws(self):
+        messy = {"name": "@everyone **here**", "scale": "", "ground": ["gx", "wwwwwwwwwwwwwwwwww", ""], "things": [
+            mark("character", "Nobody", 1, 1), mark("character", "Erika", -4, 99), mark("person", "", 2, 2),
+            mark("person", "Ann", 2, 2, "not an emoji"), mark("person", "Bo", 2, 2, "🍂"),
+            mark("place", "Barn", 8, 6, "🟩", 50, -3)]}
+        maps = minimap.tidy([messy, dict(messy), dict(messy, things=[])], PARTY, CAMPAIGN["map_icons"])
+        self.assertEqual([t["name"] for t in maps[0]["things"]], ["Erika", "Ann", "Bo", "Barn"])
+        self.assertEqual([t["name"] for t in maps[1]["things"]], ["Ann", "Bo", "Barn"], "Erika is in one place")
+        self.assertEqual(maps[0]["ground"], ["ggggggggg", "wwwwwwwww"] + ["ggggggggg"] * 5)
+        icons = [t["icon"] for t in maps[0]["things"]]
+        self.assertEqual(len(set(icons)), 4)
+        drawn = minimap.draw(maps[0])
+        self.assertNotIn("@", drawn)
+        self.assertEqual(len(drawn.splitlines()), 11)
+        self.assertEqual(len(maps), 2)
+
+    def test_every_icon_is_a_plain_emoji(self):
+        for icon in [*CAMPAIGN["map_icons"].values(), *minimap.USUAL_ICON.values(), *minimap.SPARE_ICONS]:
+            self.assertRegex(icon, minimap.ONE_EMOJI)
+        self.assertEqual(set(CAMPAIGN["map_icons"]), {name.split()[0] for name in PARTY})
 
 
 class WebsiteOnly(Table):
