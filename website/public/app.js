@@ -781,7 +781,8 @@
           el('a', { href: '#party', textContent: 'Back to the party' }), el('h1', { textContent: c.name }), el('b', { textContent: c.role }),
           el('h2', { textContent: 'Who you are in this world' }),
           ...(you ? paragraphs(you) : [el('p', { textContent: c.about }), el('p', { textContent: 'The dungeon master will write more here as the story gets to know you.' })]),
-          c.companion && el('p', { className: 'pal', textContent: c.companion }))),
+          c.companion && el('p', { className: 'pal', textContent: c.companion }),
+          c.action && el('figure', {}, picture(c.action.image, c.action.still, c.action.alt)))),
         carried,
         el('div', { className: 'band inwords' }, el('h2', { textContent: 'In your words' }), box, change)
       ];

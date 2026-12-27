@@ -37,6 +37,8 @@ Everything else lives in [`public/data/world.json`](public/data/world.json). Kee
 
 The page asks search engines not to list it (`noindex` in `index.html`).
 
+A character can also have an `action` picture, shown on their page: `{ "image": "", "still": "", "alt": "" }`.
+
 For an animated WebP, also save one frame and name it in `portraitStill` (character) or `still` (gallery). People who prefer less motion see that instead.
 
 ## Preview and artwork
