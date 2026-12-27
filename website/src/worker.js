@@ -41,6 +41,7 @@ async function act(request, env) {
   if (!body || typeof body !== "object") return answer(400, { error: "That didn’t arrive in one piece. Try again." });
   if (!(await isFamily(body.password, env))) return answer(401, { error: "That isn’t the family password." });
   const who = world.characters.find(c => c.id === body.character);
+  if (who && body.kind === "edit") return edit(body, who, env);
   const roll = body.kind === "roll" ? d20() : 0;
   const button = Object.hasOwn(BUTTONS, body.kind) ? BUTTONS[body.kind] : "";
   const text = roll ? rollMessage(roll) : button || String(body.text || "").trim();
@@ -67,7 +68,41 @@ async function act(request, env) {
     return answer(502, { error: roll ? "Discord didn’t take the roll, so it doesn’t count. Try again in a minute."
       : "Discord didn’t take it. Your words are still here, so try again in a minute." });
   }
-  return answer(200, roll ? { ok: true, roll } : { ok: true });
+  if (roll) return answer(200, { ok: true, roll });
+  const { id } = await sent.json().catch(() => ({})); // lets the page offer to correct it straight away
+  return answer(200, { ok: true, id });
+}
+
+const DISCORD_DOWN = "Discord didn’t take the change. Try again in a minute.";
+const TOO_LATE = "The scene that uses this turn is already being written, so it can’t change now. Put the correction in your next turn.";
+
+/** Corrects a turn by editing its Discord message, which the program reads afresh until it writes the scene. */
+async function edit({ id, text }, who, env) {
+  const words = typeof text === "string" ? text.trim() : "";
+  if (!/^\d{15,20}$/.test(id)) return answer(400, { error: "That turn can’t be changed." });
+  if (!words) return answer(400, { error: "Write something first." });
+  if (words.length > MAX_TEXT) return answer(400, { error: `That’s too long. Keep it under ${MAX_TEXT} characters.` });
+  const message = `${webhook(env)}/messages/${id}`;
+  // A webhook only finds its own messages, and each carries the character's name.
+  const found = await fetch(message).catch(() => null);
+  if (found?.status === 404) return answer(400, { error: "This turn was typed in Discord, so change it there." });
+  const old = found?.ok ? await found.json().catch(() => null) : null;
+  if (!old) return answer(502, { error: DISCORD_DOWN });
+  if (old.author?.username !== who.name) return answer(403, { error: `Only ${old.author?.username || "its player"} can change that turn.` });
+  // Anything an action can't start with is a question, a roll or a button.
+  if (old.content !== toMessage("do", old.content) || Object.values(BUTTONS).includes(old.content)) return answer(400, { error: "Only actions can be changed." });
+  if (!(await table.stillOpen(env, id))) return answer(409, { error: TOO_LATE });
+  const content = toMessage("do", words);
+  const sent = await fetch(message, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+  }).catch(() => null);
+  if (!sent?.ok) {
+    console.error("Discord answered an edit with", sent ? sent.status : "nothing");
+    return answer(502, { error: DISCORD_DOWN });
+  }
+  return answer(200, { ok: true, text: content });
 }
 
 export default {

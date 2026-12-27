@@ -61,6 +61,45 @@ test("messages can't be mistaken for commands or table talk", () => {
   assert.equal(toMessage("ask", "?? is it raining"), "? is it raining");
 });
 
+const TURN = String((BigInt(Date.now()) - 1420070400000n) << 22n);
+function editing(message, table) {
+  const s = setup({ env: table && { SHEETS: { batch: async () => {}, prepare: () => ({ bind: () => ({ first: async () => ({ value: JSON.stringify(table) }) }) }) } } });
+  globalThis.fetch = async (url, options) => {
+    if (!options) return message ? Response.json(message) : new Response("", { status: 404 });
+    s.posts.push({ url, method: options.method, body: JSON.parse(options.body) });
+    return Response.json({});
+  };
+  return { ...s, fix: change => s.send({ ...good, kind: "edit", id: TURN, text: "I follow the fox north.", ...change }) };
+}
+const mine = { author: { username: "Erika" }, content: "I follow the box." };
+
+test("a player can correct their own turn until the scene is being written", async () => {
+  const round = { number: 2, turns: [{ who: "erika", text: mine.content, id: TURN }] };
+  for (const [table, status] of [[null, 200], [{ rounds: [round] }, 200], [{ rounds: [{ number: 1, turns: [] }] }, 200], [{ writing: true, rounds: [{ number: 1, turns: [] }] }, 200],
+    [{ writing: true, rounds: [round] }, 409], [{ rounds: [round, { number: 3, turns: [] }] }, 409]]) {
+    const { posts, fix } = editing(mine, table);
+    assert.equal((await fix()).status, status, JSON.stringify(table));
+    assert.equal(posts.length, status === 200 ? 1 : 0);
+    if (posts.length) assert.deepEqual(posts[0], { url: `${HOOK}/messages/${TURN}`, method: "PATCH", body: { content: "I follow the fox north.", allowed_mentions: { parse: [] } } });
+  }
+  const old = String((BigInt(Date.now()) - 1420070400000n - 7200000n) << 22n);
+  assert.equal((await editing(mine, { rounds: [{ turns: [] }] }).fix({ id: old })).status, 409);
+  const command = editing(mine);
+  await command.fix({ text: "!go" });
+  assert.equal(command.posts[0].body.content, "– !go");
+});
+
+test("other people's turns, rolls, questions and Discord's own messages can't be changed", async () => {
+  const as = content => ({ ...mine, content });
+  for (const [message, change, status] of [[{ ...mine, author: { username: "Jeff" } }, {}, 403], [null, {}, 400], [as("🎲 rolled **3** on a d20"), {}, 400],
+    [as("? is it raining"), {}, 400], [as("👋 joined the game"), {}, 400], [as("!skip"), {}, 400], [mine, { id: "1/../2" }, 400], [mine, { id: undefined }, 400],
+    [mine, { text: " " }, 400], [mine, { text: "x".repeat(1501) }, 400], [mine, { password: "guess" }, 401]]) {
+    const { posts, fix } = editing(message);
+    assert.equal((await fix(change)).status, status, JSON.stringify([message, change]).slice(0, 90));
+    assert.equal(posts.length, 0);
+  }
+});
+
 test("a roll is made here, posted, and returned", async () => {
   const { posts, send } = setup();
   const reply = await (await send({ character: "quinlan", kind: "roll", text: "20", roll: 20, password: PASSWORD })).json();

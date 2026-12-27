@@ -53,6 +53,19 @@ export async function put(request, env, ctx) {
   return answer(200, { ok: true });
 }
 
+const UNREAD = 3600; // seconds a turn may take to show up on the table
+
+/** Whether a turn can still change: not once the scene that uses it is being written. */
+export async function stillOpen(env, id) {
+  if (!env.SHEETS) return true;
+  await prepare(env);
+  const table = JSON.parse((await recall(env, "table"))?.value || "null");
+  const has = round => list(round?.turns).some(t => t?.id === id);
+  if (has(last(table))) return !table.writing;
+  // One the program hasn't read yet counts for the next scene. Discord's ids hold the time a message was sent.
+  return !list(table?.rounds).some(has) && Date.now() - Number((BigInt(id) >> 22n) + 1420070400000n) < UNREAD * 1000;
+}
+
 /** The players' side. */
 export async function read(request, env) {
   if (!env.SHEETS || !familyIsOpen(env)) return answer(503, { error: "The table isn’t open yet." });

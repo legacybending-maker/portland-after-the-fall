@@ -153,7 +153,7 @@
   const play = (characters, met) => {
     const form = $('act'), said = $('said'), words = $('words'), pass = $('pass'), send = $('send');
     const EVERY = 30, ASLEEP = 25 * 60; // seconds; the program checks in at least every 10 minutes
-    let open = false, seated = false, game = null, heard = 0, now = 0, alertKey = '', all = false, asking = false, drawn = '', waiting = null, talk = [], emoji = [], chat = null;
+    let open = false, seated = false, game = null, heard = 0, now = 0, alertKey = '', all = false, asking = false, drawn = '', sent = [], talk = [], emoji = [], chat = null;
     const names = Object.fromEntries(characters.map(c => [c.id, c.name]));
     const list = v => Array.isArray(v) ? v : [];
     const who = () => form.elements.who.value;
@@ -187,6 +187,13 @@
     };
     const post = body => call('api/act', { character: who(), ...body });
 
+    // A turn can be corrected until the scene is being written. `sent` holds this device's turns that the program
+    // hasn't read yet, and `fixed` the corrections it hasn't. The program marks turns typed in Discord with web: false, since only Discord can change those.
+    const fixed = {};
+    const unread = t => !game?.writing && list(list(game?.rounds).at(-1)?.turns).includes(t);
+    const canEdit = t => t.who === who() && t.web !== false && (sent.includes(t) || unread(t));
+    const textOf = t => fixed[t.id]?.from === t.text && unread(t) ? fixed[t.id].text : t.text;
+
     const turnOf = (round, id) => list(round.turns).filter(t => t?.who === id);
 
     // Reactions and replies under a turn or question: the website's own, and Discord's from the program.
@@ -214,12 +221,12 @@
         return b;
       };
       const opened = chat?.to === t.id ? chat.kind : '';
-      const turnTo = kind => () => { chat = opened === kind ? null : { to: t.id, kind, text: '', focus: true }; draw(); };
+      const turnTo = kind => () => { chat = opened === kind ? null : { to: t.id, kind, text: kind === 'edit' ? textOf(t) : '', focus: true }; draw(); };
       const toggle = (kind, label) => { const b = chip('', label, turnTo(kind)); b.setAttribute('aria-expanded', opened === kind); return b; };
       const parts = [
         ...[...here.filter(x => x.text), ...list(away.replies)].map(x => el('p', { className: 'reply' }, el('b', { textContent: `${names[x?.who] || 'Someone'}: ` }), String(x?.text || ''))),
         el('div', { className: 'chips' }, ...[...given].map(([sign, ids]) => chip(sign, `${sign} ${ids.size}`, () => react(sign, !mine(sign)), mine(sign))),
-          toggle('react', 'React'), toggle('reply', 'Reply'))
+          ...(sent.includes(t) ? [] : [toggle('react', 'React'), toggle('reply', 'Reply')]), canEdit(t) && toggle('edit', 'Edit'))
       ];
       if (opened === 'react') parts.push(el('div', { className: 'chips' }, ...list(emoji).map(sign => chip(sign, sign, () => react(sign, !mine(sign)), mine(sign)))));
       if (opened === 'reply') {
@@ -231,6 +238,24 @@
           e.preventDefault();
           go.disabled = true;
           show(await tell(t.id, { talk: 'reply', text: box.value }));
+          go.disabled = false;
+        };
+        parts.push(f);
+      }
+      if (opened === 'edit') {
+        const box = el('textarea', { rows: 4, maxLength: 1500, required: true, value: chat.text, id: 'edit' });
+        box.oninput = () => { chat.text = box.value; };
+        const go = el('button', { textContent: 'Save' });
+        const f = el('form', { className: 'answerback' }, el('label', { htmlFor: 'edit', textContent: 'Correct your turn' }), box, el('div', {}, go));
+        f.onsubmit = async e => {
+          e.preventDefault();
+          go.disabled = true;
+          const r = await post({ kind: 'edit', id: t.id, text: box.value }).catch(() => ({ error: 'No connection. Try again in a moment.' }));
+          if (r.text) {
+            if (sent.includes(t)) Object.assign(t, { text: r.text, fixed: true }); else fixed[t.id] = { from: t.text, text: r.text };
+            drawn = '';
+          }
+          show(r);
           go.disabled = false;
         };
         parts.push(f);
@@ -474,7 +499,8 @@
       el('h2', { textContent: `Round ${r.number}`, id: `round-${r.number}`, tabIndex: -1 }), ...mapsView(r), ...prose(r.scene),
       ...list(r.answers).flatMap(a => [...list(a?.asked).map(q => line(q?.who, q?.text, `${names[q?.who] || 'Someone'} asked`, q)),
         a?.answer ? el('div', { className: 'answer' }, el('b', { textContent: 'The dungeon master answered' }), ...prose(a.answer)) : null].filter(Boolean)),
-      ...list(r.turns).map(t => line(t?.who, t?.text, '', t)),
+      ...list(r.turns).filter(t => t).map(t => line(t.who, textOf(t), '', t)),
+      ...(r === list(game.rounds).at(-1) ? sent.map(t => line(t.who, t.text, `${names[t.who]} (just sent)`, t)) : []),
       ...Object.entries(r.rolls || {}).map(([id, n]) => line(id, `rolled **${n}**`)));
 
     // One plain sentence on what is needed, for whoever this device plays.
@@ -508,24 +534,38 @@
       $('state').hidden = !seated;
       $('scenes').hidden = !seated;
       $('state').textContent = need();
-      const rounds = list(game?.rounds), key = JSON.stringify([game, all, id, seated, talk, chat && [chat.to, chat.kind]]);
+      const rounds = list(game?.rounds);
       $('earlier').hidden = !seated || all || rounds.length < 2;
-      if (waiting && turnOf(rounds.at(-1) || {}, waiting.who).some(t => String(t.text).includes(waiting.text))) {
-        waiting = null;
+      const read = rounds.flatMap(r => list(r.turns)).filter(t => t?.id), here = sent.filter(t => read.some(x => x.id === t.id));
+      for (const t of here) { // a correction may take the program another moment
+        const { text } = read.find(x => x.id === t.id);
+        if (t.fixed && text !== t.text) fixed[t.id] = { from: text, text: t.text };
+      }
+      if (here.length) {
+        sent = sent.filter(t => !here.includes(t));
         say('The dungeon master has your turn.');
       }
+      // Someone may be correcting a turn at the very moment its scene gets written.
+      const turns = [...read, ...sent];
+      if (chat?.kind === 'edit' && !turns.some(t => t.id === chat.to && canEdit(t))) {
+        chat = null;
+        say('The dungeon master started on the scene before you saved your correction. Put it in your next turn.', true);
+      }
+      const key = JSON.stringify([game, all, id, seated, talk, sent, chat && [chat.to, chat.kind]]);
       if (key === drawn) return;
       drawn = key;
       board();
       dispatchEvent(new CustomEvent('table', { detail: seated ? game : null }));
       if (!seated) return;
-      const busy = list(game?.background?.[id]), typing = document.activeElement?.id === 'reply';
+      const busy = list(game?.background?.[id]), box = document.activeElement, typing = ['reply', 'edit'].includes(box?.id) && [box.id, box.selectionStart, box.selectionEnd];
       $('scenes').replaceChildren(...[
         game?.recap && (all || !rounds.length) && el('section', { className: 'round' }, el('h2', { textContent: 'The story so far' }), ...prose(game.recap)),
         ...(all ? rounds : rounds.slice(-1)).map(roundView),
         busy.length && el('section', { className: 'round' }, el('h2', { textContent: `While ${names[id]} was busy` }), el('ul', {}, ...busy.map(t => el('li', {}, ...rich(t)))))
       ].filter(Boolean));
-      if ($('reply') && (typing || chat?.focus)) $('reply').focus(); // new talk arriving must not interrupt someone writing
+      const field = $('reply') || $('edit');
+      if (field && (typing || chat?.focus)) field.focus();
+      if (field && typing && typing[0] === field.id) field.setSelectionRange(typing[1], typing[2]); // new talk arriving must not interrupt someone writing
       if (chat) chat.focus = false;
     };
 
@@ -622,8 +662,8 @@
         else {
           keep.set('draft', '');
           words.value = '';
-          waiting = asked ? null : { who: who(), text };
-          say(asked ? 'Asked. The answer will appear above in a few minutes.' : 'Sent. This will say so when the dungeon master has it.');
+          if (!asked && reply.id) { sent.push({ id: reply.id, who: who(), text }); draw(); }
+          say(asked ? 'Asked. The answer will appear above in a few minutes.' : reply.id && list(game?.rounds).length ? 'Sent. You can still edit it above until the next scene is being written.' : 'Sent. This will say so when the dungeon master has it.');
           setTimeout(refresh, 25000);
         }
       } catch { say('No connection. Your words are still here, so try again in a moment.', true); }
