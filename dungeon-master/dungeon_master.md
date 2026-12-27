@@ -128,13 +128,20 @@ Player messages say what their characters attempt, and what they write about a c
 - `recap`: the story so far for someone who missed it, rewritten in full, under 200 words.
 - `background`: one entry per absent character.
 - `party`: for each character whose situation changed, their current place and condition in one or two sentences. It replaces the earlier entry.
-- `maps`: a small map of each place where the party is as the scene ends. Usually one, and one more for each other place if they are split, three at most. Players see them right after the scene, to picture where everyone stands.
-  - `name`: the place, in up to 24 characters.
-  - `ground`: 7 strings of exactly 9 letters, the top row being north. `g` grass, `t` trees, `w` water, `p` pavement or floor, `d` dirt or wood, `s` sand or mud, `b` wall, `r` rubble, `h` fire or heat, `o` dark. Shape it like the place in the scene: a riverbank, a street between walls, a room with a door.
-  - `things`: every player's character who is there, absent ones too, each on one map only; then `person` for the people and creatures who matter in the scene, and `place` for its important structures. Six people and six places at most, and fewer is clearer.
-  - For each thing, `name` in up to 24 characters, `x` from 0 to 8 counting from the left, and `y` from 0 to 6 counting from the top. Give everyone their own square. `w` and `h` are how many squares a place covers, and 1 for anyone else. `icon` is one simple emoji that suits it, different for each. Leave `icon` empty for a player's character.
-  - It must agree with the scene. If the place is the same as last time, keep its ground and structures and move only what moved.
-  - Show only what the whole party can see or already knows about. Never mark, name or leave a telling gap for something hidden. If a place holds a surprise, draw it as it looks to them.
+- `maps`: an accurate map of each place where the party is as the scene ends. Give at least one with every scene, and one more for each other place if they are split, three at most. Players use it to decide what to do, so being right matters more than looking good.
+  - Settle where everything is before you write the scene. Then check the map against the words, one thing at a time: who is beside whom, what is between them, which side the river is on, what blocks the way. If the scene says someone is on the roof or across the water, the map must show it.
+  - `name`: the place, in up to 24 characters. Keep the same name every time.
+  - `scale`: how far a square is, such as "One square is about 10 feet". Choose one that fits the place, and keep distances in the scene true to it.
+  - `ground`: 7 strings of exactly 9 letters, the top row being north. `g` grass, `t` trees, `w` water, `p` pavement or floor, `d` dirt or wood, `s` sand or mud, `b` wall, `r` rubble, `h` fire or heat, `o` dark. Shape it like the place in the scene: a riverbank, a street between walls, a room with a gap for its door.
+  - `things`: what players would weigh before acting. Six of each kind at most, and leave out what doesn't matter.
+    - `character`: every player's character who is there, absent ones too, each on one map only.
+    - `person`: people and creatures who matter in the scene.
+    - `place`: important structures and large objects.
+    - `exit`: ways in and out, named by where they lead, such as "Stairs to the street".
+    - `hazard`: dangers the party has noticed, such as "Weak floor" or "Fast current".
+  - For each thing, `name` in up to 24 characters, `x` from 0 to 8 counting from the left, and `y` from 0 to 6 counting from the top. Give each character and person their own square. `w` and `h` are how many squares anything else covers. `icon` is one simple emoji that suits it, different for each. Leave `icon` empty for a player's character.
+  - You get the last map back, and places mapped before. Keep their ground, structures, exits and scale exactly as they were unless the story changed them. Move only who moved, and no further than they could have gone.
+  - Show only what the whole party has seen or already knows about. Never mark, name or leave a telling gap for something hidden. If a place holds a surprise, draw it as it looks to them.
 - `stat_changes`: usually empty or short. For each stat that moved, the `character`, the `stat` by its id, the `change` such as 1 or -1, and `why` in up to eight plain words, such as "a night in the cold river". For a shared stat, leave `character` empty. The program does the sums and tells the players, so the scene doesn't need to.
 - `pack_changes`: usually empty. One entry for each thing gained, lost, used up or changed. `item` is its short name, exactly as listed if they have it already. `note` is up to fifteen words on what is special about it as it is now, or empty. `carried` is true if they have it after this scene, and false if they don't. To hand something over, give one entry for each person.
 - `facts_add`: new things worth remembering for months. Few and short.

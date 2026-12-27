@@ -939,9 +939,10 @@ def mark(kind, name, x, y, icon="", w=1, h=1):
 
 
 class Maps(Table):
-    LANDING = {"name": "The ferry landing", "ground": ["gggggwwww"] * 7, "things": [
+    LANDING = {"name": "The ferry landing", "scale": "One square is about 10 feet", "ground": ["gggggwwww"] * 7, "things": [
         mark("character", "Erika", 1, 1), mark("character", JEFF, 1, 1), mark("place", "Old crane", 3, 0, "🏗️", 2, 2),
-        mark("person", "The ferryman", 4, 1, "🧔")]}
+        mark("person", "The ferryman", 4, 1, "🧔"),
+        mark("exit", "Path to town", 0, 6, "🚪"), mark("hazard", "Loose cable", 1, 1), mark("hazard", "Fast current", 7, 2, "🌀", 2, 5)]}
 
     def test_comes_with_the_scene(self):
         self.config["sheets_key"] = "k"
@@ -957,10 +958,13 @@ class Maps(Table):
             "🗺️ **The ferry landing**",
             "🟩🧭🟩🏗️🏗️🟦🟦🟦🟦",
             "🟩🍂🟩🏗️🧔🟦🟦🟦🟦",
-            *["🟩🟩🟩🟩🟩🟦🟦🟦🟦"] * 5,
+            *["🟩🟩🟩🟩🟩🟦🟦🌀🌀"] * 4,
+            "🚪🟩🟩🟩🟩🟦🟦🌀🌀",
             "🍂 Erika · 🧭 Jeff",
             "🧔 The ferryman · 🏗️ Old crane",
-            "-# 🟩 grass · 🟦 water · north is up"]))
+            "Ways out: 🚪 Path to town",
+            "Dangers: ⚠️ Loose cable (Erika there) · 🌀 Fast current",
+            "-# 🟩 grass · 🟦 water · north is up · One square is about 10 feet"]))
         self.assertEqual(left_out, "Elsewhere: William, Quinlan, Maegen")
         shown = self.shown[-1]
         self.assertEqual(shown["ground"]["w"], {"name": "water", "icon": "🟦"})
@@ -976,9 +980,12 @@ class Maps(Table):
         self.says("erika", "!go")  # a scene without a map
         self.assertEqual(self.discord.posts[-1], "The river hums.")
         self.assertNotIn("maps", self.shown[-1]["rounds"][-1])
+        remembered = self.game.scene_prompt({}, [], False).split("# Places you have mapped before")[1]
+        self.assertIn("Old crane", remembered.split("\n\n")[1])
+        self.assertNotIn("ferryman", remembered.split("\n\n")[1])
 
     def test_a_messy_map_still_draws(self):
-        messy = {"name": "@everyone **here**", "ground": ["gx", "wwwwwwwwwwwwwwwwww", ""], "things": [
+        messy = {"name": "@everyone **here**", "scale": "", "ground": ["gx", "wwwwwwwwwwwwwwwwww", ""], "things": [
             mark("character", "Nobody", 1, 1), mark("character", "Erika", -4, 99), mark("person", "", 2, 2),
             mark("person", "Ann", 2, 2, "not an emoji"), mark("person", "Bo", 2, 2, "🍂"),
             mark("place", "Barn", 8, 6, "🟩", 50, -3)]}

@@ -11,8 +11,13 @@ from website import character_id
 
 COLUMNS, ROWS = 9, 7
 MOST_MAPS = 3
+MAPS_REMEMBERED = 8
 MOST_THINGS = 6  # of each kind, so the key stays short
 LONGEST_NAME = 24
+LONGEST_SCALE = 60
+BEINGS = ("character", "person")
+# In drawing order, so a danger or a way out inside a building stays visible, and people come on top.
+KINDS = ("place", "hazard", "exit", "person", "character")
 
 # Letter -> what it is, and how Discord shows it.
 GROUND = {
@@ -27,14 +32,14 @@ GROUND = {
     "h": ("fire or heat", "🟥"),
     "o": ("dark", "⬛"),
 }
-USUAL_ICON = {"character": "🙂", "person": "🧑", "place": "🏠"}
+USUAL_ICON = {"character": "🙂", "person": "🧑", "place": "🏠", "exit": "🚪", "hazard": "⚠️"}
 SPARE_ICONS = ("🔵", "🟣", "🟠", "🔶", "🔷", "⭐", "🔺", "🔻", "💠", "🔴", "🟢", "🟡", "⚪", "💜", "🧡", "💙", "💚", "💛")
 # One plain emoji. Joined-up ones and flags come apart on some phones.
 ONE_EMOJI = re.compile("[\u2300-\u27bf\u2b00-\u2bff\U0001f300-\U0001f64f\U0001f680-\U0001faff]\ufe0f?")
 
 
-def _name(text):
-    return re.sub(r"[*_`~|<>@#\\]", "", " ".join(str(text).split()))[:LONGEST_NAME].strip()
+def _name(text, longest=LONGEST_NAME):
+    return re.sub(r"[*_`~|<>@#\\]", "", " ".join(str(text).split()))[:longest].strip()
 
 
 def _on(number, size):
@@ -66,7 +71,7 @@ def tidy(given, characters, icons):
             used.add(icon)
             return icon
 
-        for kind in ("character", "person", "place"):
+        for kind in reversed(KINDS):
             for item in [i for i in one["things"] if i["kind"] == kind]:
                 x, y = _on(item["x"], COLUMNS), _on(item["y"], ROWS)
                 name = _name(item["name"])
@@ -82,7 +87,7 @@ def tidy(given, characters, icons):
                     continue
                 else:
                     thing.update(name=name, icon=icon_for(kind, item["icon"].strip()))
-                if kind == "place":
+                if kind not in BEINGS:
                     thing.update(w=max(1, min(COLUMNS - x, int(item["w"]))), h=max(1, min(ROWS - y, int(item["h"]))))
                 else:
                     x, y = _free_square(taken, x, y)
@@ -90,25 +95,42 @@ def tidy(given, characters, icons):
                 things.append({**thing, "x": x, "y": y})
         if things:
             maps.append({"name": _name(one["name"]) or "Here", "cols": COLUMNS, "rows": ROWS,
+                         "scale": _name(one["scale"], LONGEST_SCALE),
                          "ground": _ground(one["ground"]), "things": things})
     return maps
+
+
+def _squares(thing):
+    return [(x, y) for y in range(thing["y"], thing["y"] + thing.get("h", 1))
+            for x in range(thing["x"], thing["x"] + thing.get("w", 1))]
+
+
+def remember(known, maps):
+    """What stays put in each place, newest last, so it looks the same when the party comes back."""
+    lasting = [dict(one, things=[t for t in one["things"] if t["kind"] not in BEINGS]) for one in maps]
+    names = {one["name"].casefold() for one in lasting}
+    return ([one for one in known if one["name"].casefold() not in names] + lasting)[-MAPS_REMEMBERED:]
 
 
 def draw(one):
     """One map as a Discord message."""
     grid = [[GROUND[letter][1] for letter in row] for row in one["ground"]]
-    # Places first, so whoever stands in one shows on top of it.
-    for thing in sorted(one["things"], key=lambda t: t["kind"] != "place"):
-        for y in range(thing["y"], thing["y"] + thing.get("h", 1)):
-            for x in range(thing["x"], thing["x"] + thing.get("w", 1)):
-                grid[y][x] = thing["icon"]
+    for thing in sorted(one["things"], key=lambda t: KINDS.index(t["kind"])):
+        for x, y in _squares(thing):
+            grid[y][x] = thing["icon"]
     shown = {square for row in grid for square in row}
     lines = [f"🗺️ **{one['name']}**", *("".join(row) for row in grid)]
-    for kinds in (("character",), ("person", "place")):
-        key = [f"{t['icon']} {t['name']}" for t in one["things"] if t["kind"] in kinds and t["icon"] in shown]
+    standing = {(t["x"], t["y"]): t["name"] for t in one["things"] if t["kind"] in BEINGS}
+    for title, kinds in (("", ("character",)), ("", ("person", "place")), ("Ways out: ", ("exit",)), ("Dangers: ", ("hazard",))):
+        key = []
+        for thing in (t for t in one["things"] if t["kind"] in kinds):
+            here = [standing[s] for s in _squares(thing) if s in standing]
+            covered = f" ({' and '.join(here)} there)" if thing["icon"] not in shown and here else ""
+            key.append(f"{thing['icon']} {thing['name']}{covered}")
         if key:
-            lines.append(" · ".join(key))
-    lines.append("-# " + " · ".join(f"{icon} {name}" for name, icon in GROUND.values() if icon in shown) + " · north is up")
+            lines.append(title + " · ".join(key))
+    ground = [f"{icon} {name}" for name, icon in GROUND.values() if icon in shown]
+    lines.append("-# " + " · ".join([*ground, "north is up", *([one["scale"]] if one["scale"] else [])]))
     return "\n".join(lines)
 
 

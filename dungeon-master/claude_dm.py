@@ -47,9 +47,10 @@ SCENE_SCHEMA = _object(
     pack_changes=_list(character=TEXT, item=TEXT, note=TEXT, carried={"type": "boolean"}),
     maps=_list(
         name=TEXT,
+        scale=TEXT,
         ground={"type": "array", "items": TEXT},
         things=_list(
-            kind={"type": "string", "enum": ["character", "person", "place"]}, name=TEXT, icon=TEXT,
+            kind={"type": "string", "enum": ["character", "person", "place", "exit", "hazard"]}, name=TEXT, icon=TEXT,
             x={"type": "integer"}, y={"type": "integer"}, w={"type": "integer"}, h={"type": "integer"},
         ),
     ),

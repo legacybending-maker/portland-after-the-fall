@@ -102,6 +102,7 @@ def new_state():
         "next_fact": 1,
         "scenes": [],
         "maps": [],  # where everyone is in the newest scene
+        "known_maps": [],  # what stays put in places mapped lately
         "rounds": [],  # for the website's play page: recent rounds as the players saw them
         "story": [],  # for the website: one entry per chapter
         "places": [],  # for the website: where the party has been
@@ -688,6 +689,7 @@ class Game:
         changes = stats.apply(
             state, self.campaign, self.characters, absent, result["stat_changes"], result["pack_changes"])
         state["maps"] = minimap.tidy(result["maps"], self.characters, self.campaign.get("map_icons", {}))
+        state["known_maps"] = minimap.remember(state["known_maps"], state["maps"])
         state["facts"] = [f for f in state["facts"] if f["number"] not in result["facts_retire"]]
         for fact in result["facts_add"]:
             state["facts"].append({"number": state["next_fact"], **fact})
@@ -1005,6 +1007,8 @@ class Game:
             ("The party now", party),
             ("Stats and packs now", stats.for_claude(state, self.campaign, self.characters)),
             ("The maps you drew for the newest scene", minimap.for_claude(state["maps"])),
+            ("Places you have mapped before", minimap.for_claude(
+                [m for m in state["known_maps"] if m["name"] not in [now["name"] for now in state["maps"]]])),
             ("What absent characters have been doing", background),
             ("Pictures already asked for", ", ".join(state["pictured"])),
             ("The story so far", state["recap"]),
