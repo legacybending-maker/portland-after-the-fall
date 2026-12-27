@@ -2,6 +2,8 @@
 // read it with the family password. Only the latest state is kept, in the D1 database.
 import world from "../public/data/world.json" with { type: "json" };
 import { answer, familyIsOpen, isFamily, isProgram } from "./shared.js";
+import { CHAT, addChat, recentChat } from "./chat.js";
+import { NOTES, SENT, mail, sharedNotes } from "./notes.js";
 
 const MAX_TABLE = 400_000;
 const MAX_ALERTS = 8; // devices for each character
@@ -13,6 +15,9 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS kept (id TEXT PRIMARY KEY, value TEXT, at INTEGER)",
   "CREATE TABLE IF NOT EXISTS alerts (endpoint TEXT PRIMARY KEY, who TEXT, at INTEGER)",
   "CREATE TABLE IF NOT EXISTS talk (n INTEGER PRIMARY KEY AUTOINCREMENT, target TEXT, who TEXT, emoji TEXT, text TEXT, gone INTEGER, at INTEGER)",
+  NOTES,
+  SENT,
+  CHAT,
 ];
 // Alerts are only ever sent to the browser makers' own push services.
 const PUSH = /^https:\/\/(?:fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|(?:[\w-]+\.)*push\.apple\.com|(?:[\w-]+\.)*notify\.windows\.com)\//;
@@ -77,8 +82,9 @@ export async function read(request, env) {
   await prepare(env);
   if (body.alerts) return subscribe(body, env);
   if (body.talk) return addTalk(body, env);
-  const [kept, keys, talk] = await Promise.all([recall(env, "table"), alertKeys(env), shownTalk(env)]);
-  return answer(200, { now: seconds(), heard: kept?.at || 0, table: kept ? JSON.parse(kept.value) : null, talk, emoji: EMOJI, alertKey: keys.public });
+  if (body.chat) return addChat(body, env);
+  const [kept, keys, talk, notes, sent, chat] = await Promise.all([recall(env, "table"), alertKeys(env), shownTalk(env), sharedNotes(env), mail(env), recentChat(env)]);
+  return answer(200, { now: seconds(), heard: kept?.at || 0, table: kept ? JSON.parse(kept.value) : null, talk, notes, mail: sent, chat, emoji: EMOJI, alertKey: keys.public });
 }
 
 /** Reactions and replies between players. They are table talk: they never go through the webhook, so they are never turns. */
@@ -116,6 +122,15 @@ export async function talkFor(request, env) {
   const after = Number(new URL(request.url).searchParams.get("after")) || 0;
   const { results } = await env.SHEETS.prepare("SELECT n, target AS \"to\", who, emoji, text, gone FROM talk WHERE n > ? ORDER BY n LIMIT 200").bind(after).all();
   return answer(200, { talk: results.map(t => ({ ...t, gone: Boolean(t.gone) })) });
+}
+
+/** What's on the party table now. The program compares it with what it has already put in Discord. */
+export async function chatFor(request, env) {
+  if (!env.SHEETS) return answer(503, { error: "No database." });
+  if (!(await isProgram(request, env))) return answer(401, { error: "Wrong key." });
+  await prepare(env);
+  const [chat, notes] = await Promise.all([recentChat(env), sharedNotes(env)]);
+  return answer(200, { chat, notes: notes.slice(0, 100).reverse() }); // a list under 100 is complete
 }
 
 async function subscribe({ alerts, endpoint, character }, env) {
