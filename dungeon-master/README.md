@@ -95,7 +95,7 @@ Players can also leave the dungeon master a private note. It is never sent to Di
 
 ## Pictures
 
-When the party meets someone who matters or finds a new place, a ready-made prompt appears in `#art-prompts`. Attach the reference sheet it names (both are in the "Dnd media" Drive folder, and worth saving to your phone), paste the prompt into ChatGPT, and save the result to the Drive folder under the file name it gives. Then tell Claude in the project, who can put it on the website. A prompt describes only what the party has already seen, and there are at most two per round. It's fine to skip any of them.
+When the party meets someone who matters or finds a new place, a ready-made prompt appears in `#art-prompts`. Attach the reference sheets it names (they are all in the "Dnd media" Drive folder, and worth saving to your phone), paste the prompt into ChatGPT, and save the result to the Drive folder under the file name it gives. Then tell Claude in the project, who can put it on the website. A prompt describes only what the party has already seen, and there are at most two per round. It's fine to skip any of them.
 
 ## Good to know
 

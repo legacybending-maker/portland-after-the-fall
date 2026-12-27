@@ -38,11 +38,14 @@ def prompt(kind, name, looks, look_and_feel, party=()):
     looks = " ".join(looks.replace("`", "'").split())[:600]
     heroes = kind == "scene" and named(party, looks)
     companions = kind == "scene" and named(look_and_feel["companions"], looks)
+    people = kind == "scene" and named(look_and_feel.get("story_people", []), looks)
     sheets = [look_and_feel["party_sheet"]] if heroes else []
-    if companions or not heroes:
+    if people:
+        sheets.append(look_and_feel["story_people_sheet"])
+    if companions or not sheets:
         sheets.append(look_and_feel["companion_sheet"])
     style = f"Match the attached style: {look_and_feel['style']}. "
-    if heroes or companions:
+    if heroes or companions or people:
         style += ("Match the face, hair, clothing and gear of each character named below, unless I describe them "
                   f"differently. {look_and_feel['party_note']} Draw only the characters I name, and copy no panels.")
     else:
