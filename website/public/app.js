@@ -237,52 +237,190 @@
     };
     const terrain = rows => `<svg viewBox="0 0 ${rows[0].length * 20} ${rows.length * 20}" fill="none" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">${
       rows.flatMap((row, y) => row.map((letter, x) => `<g transform="translate(${x * 20} ${y * 20})"><path fill="${GROUND[letter][0]}" d="M0 0H20.5V20.5H0Z"/>${GROUND[letter][1]}</g>`)).join('')}</svg>`;
+    const whole = (v, least, most) => Number.isInteger(v) && v >= least && v <= most;
+    const KINDS = ['character', 'person', 'exit', 'hazard', 'place']; // also who gets a label first when space is short
+    const views = {}; // how far each map is zoomed and what is chosen, so a new turn arriving doesn't reset it
     const mapView = map => {
-      const whole = (v, least, most) => Number.isInteger(v) && v >= least && v <= most;
-      if (!map || !whole(map.cols, 3, 16) || !whole(map.rows, 3, 16)) return null;
-      const { cols, rows } = map, plan = el('div', { className: 'plan' }), key = el('ul');
-      const order = ['character', 'person', 'exit', 'hazard', 'place'];
-      const things = list(map.things).filter(t => order.includes(t?.kind) && whole(t?.x, 0, cols - 1) && whole(t?.y, 0, rows - 1) && (t.kind === 'character' ? names[t.who] : t.name));
+      if (!map || !whole(map.cols, 3, 40) || !whole(map.rows, 3, 40)) return null;
+      const { cols, rows } = map;
+      const stands = t => t.kind === 'character' || t.kind === 'person';
+      const span = (v, room) => Math.min(whole(v, 1, 40) ? v : 1, room);
+      const things = list(map.things)
+        .filter(t => KINDS.includes(t?.kind) && whole(t.x, 0, cols - 1) && whole(t.y, 0, rows - 1) && (t.kind === 'character' ? names[t.who] : t.name))
+        .map(t => ({ ...t, name: names[t.who] || String(t.name), w: stands(t) ? 1 : span(t.w, cols - t.x), h: stands(t) ? 1 : span(t.h, rows - t.y) }))
+        .sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind));
       if (!things.length) return null;
       const ground = Array.from({ length: rows }, (_, y) => Array.from({ length: cols }, (_, x) => {
         const letter = String(list(map.ground)[y] || '')[x];
         return Object.hasOwn(GROUND, letter || '') ? letter : 'g';
       }));
-      plan.style.setProperty('--cols', cols);
-      plan.style.setProperty('--rows', rows);
-      plan.innerHTML = terrain(ground); // only the fixed drawings above, never the program's text
-      const third = (at, of, words) => words[Math.min(2, Math.floor(at / of * 3))];
-      const spot = t => [third(t.y, rows, ['north', '', 'south']) + third(t.x, cols, ['west', '', 'east'])].map(w => w ? `in the ${w}` : 'in the middle')[0];
-      const span = (v, room) => Math.min(whole(v, 1, 16) ? v : 1, room);
+      const me = things.find(t => t.kind === 'character' && t.who === who());
+
+      // How far something is from this player's character, to its nearest square. The program's own numbers
+      // come first, so Discord and this page always agree. Bare ground and older maps are worked out here.
+      const feet = map.feet > 0 ? map.feet : Number(/(\d+)\s*(?:feet|foot|ft)\b/i.exec(map.scale || '')?.[1]) || 0;
+      const from = t => {
+        const gap = (at, start, size) => at < start ? start - at : at >= start + size ? start + size - 1 - at : 0;
+        const dx = gap(me.x, t.x, t.w), dy = gap(me.y, t.y, t.h), far = Math.hypot(dx, dy);
+        const way = ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'][(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
+        const told = list(me.near).find(n => n?.name === t.name && n.kind === t.kind)?.feet;
+        if (Number.isFinite(told)) return { far: told && Math.max(far, 1), way, length: `${told} feet` };
+        const length = feet ? Math.max(feet, Math.round(far * feet / 5) * 5) : Math.round(far);
+        return { far, way, length: `${length} ${feet ? 'feet' : length === 1 ? 'square' : 'squares'}` };
+      };
+      const near = t => {
+        if (!me || t === me) return '';
+        const { far, way, length } = from(t);
+        return !far ? 'where you are' : `${length} ${way}`;
+      };
+      const tell = t => {
+        if (t === me) return `${t.name}. This is you.`;
+        if (!me) return `${t.name}.`;
+        const { far, way, length } = from(t);
+        return !far ? `${t.name}, right where you are.` : `${t.name}. About ${length} ${way} of you${far < 1.5 ? ', right next to you' : ''}.`;
+      };
+
       const look = t => t.kind === 'place' ? 'spot' : t.kind; // the big map has the class name "place"
       const mark = t => {
         if (t.kind !== 'character') return el('i', { className: look(t), textContent: t.icon || t.name[0] });
-        const c = characters.find(c => c.id === t.who), img = el('img', { src: c.portraitStill || c.portrait, alt: '' });
+        const c = characters.find(c => c.id === t.who), img = el('img', { src: c.portraitStill || c.portrait, alt: '', draggable: false });
         img.style.borderColor = c.colour;
         return img;
       };
-      const stands = t => t.kind === 'character' || t.kind === 'person';
+      const plan = el('div', { className: 'plan' });
+      plan.style.setProperty('--cols', cols);
+      plan.style.setProperty('--rows', rows);
+      plan.innerHTML = terrain(ground); // only the fixed drawings above, never the program's text
+      const put = (node, x, y, w = 1, h = 1) => { node.style.gridArea = `${y + 1} / ${x + 1} / span ${h} / span ${w}`; plan.append(node); return node; };
       const taken = new Set(things.filter(stands).map(t => `${t.x},${t.y}`));
-      things.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).forEach(t => {
-        const wide = stands(t) ? 1 : span(t.w, cols - t.x), tall = stands(t) ? 1 : span(t.h, rows - t.y);
-        const place = (node, x, y, w, h) => { node.style.gridArea = `${y + 1} / ${x + 1} / span ${h} / span ${w}`; plan.append(node); };
-        if (stands(t)) return place(mark(t), t.x, t.y, 1, 1);
+      const icons = []; // the squares that labels must keep clear of
+      for (const t of things) {
+        if (stands(t)) { put(mark(t), t.x, t.y); icons.push([t.x, t.y]); continue; }
         // The outline covers the whole thing. Its icon goes where nobody stands, so neither hides the other.
-        const squares = Array.from({ length: wide * tall }, (_, i) => [t.x + i % wide, t.y + Math.floor(i / wide)]);
+        const squares = Array.from({ length: t.w * t.h }, (_, i) => [t.x + i % t.w, t.y + Math.floor(i / t.w)]);
         const free = squares.find(([x, y]) => !taken.has(`${x},${y}`));
-        place(el('b', { className: `area ${look(t)}` }), t.x, t.y, wide, tall);
-        if (!free) return;
+        put(el('b', { className: `area ${look(t)}` }), t.x, t.y, t.w, t.h);
+        if (!free) continue;
         taken.add(String(free));
-        place(el('i', { textContent: t.icon || t.name[0] }), ...free, 1, 1);
-      });
-      things.forEach(t => {
-        key.append(el('li', {}, mark(t), el('span', { textContent: names[t.who] || t.name })));
-      });
+        icons.push(free);
+        put(el('i', { textContent: t.icon || t.name[0] }), ...free);
+      }
+      const ring = put(el('b', { className: 'ring', hidden: true }), 0, 0), labels = el('div', { className: 'labels' });
+      plan.append(labels);
       plan.setAttribute('role', 'img');
-      plan.setAttribute('aria-label', `Map, north at the top. ${things.map(t => `${names[t.who] || t.name} is ${spot(t)}.`).join(' ')}`);
+      plan.setAttribute('aria-label', `Map, north at the top. The list below says who and what is on it${me ? ' and how far each is from you' : ''}.`);
+
+      const view = views[map.name] ||= { z: 1, left: 0, top: 0, x: -1, y: -1 };
+      const pane = el('div', { className: 'pane', tabIndex: 0 }, plan), told = el('p', { className: 'told' });
+      pane.setAttribute('aria-label', 'Map. Scroll to move around when zoomed in.');
+      pane.setAttribute('role', 'group');
+      pane.style.aspectRatio = `${cols} / ${rows}`;
+      told.setAttribute('role', 'status');
+
+      // Names go on the map wherever they fit without covering anything. Zooming in makes room for more.
+      const label = cell => {
+        labels.replaceChildren();
+        const size = Math.max(cell, 28), width = cols * cell, height = rows * cell;
+        const full = icons.map(([x, y]) => [(x + .5) * cell - size / 2, (y + .5) * cell - size / 2, size, size]);
+        for (const t of things) {
+          const n = el('span', { textContent: t.name });
+          labels.append(n);
+          const w = n.offsetWidth, h = n.offsetHeight, x = t.x * cell, y = t.y * cell, tw = t.w * cell, th = t.h * cell;
+          const out = stands(t) ? (size - cell) / 2 : 0, across = Math.min(width - w, Math.max(0, x + tw / 2 - w / 2)), middle = y + th / 2 - h / 2;
+          const spots = [[across, y + th + out], [across, y - h - out], [x + tw + out, middle], [x - w - out, middle]];
+          if (!stands(t)) spots.unshift([across, middle], [across, y + th - h - 3], [across, y + 3]);
+          const spot = spots.find(([l, u]) => l >= 0 && u >= 0 && l + w <= width && u + h <= height && !full.some(([a, b, c, d]) => l < a + c && a < l + w && u < b + d && b < u + h));
+          if (!spot) { n.remove(); continue; }
+          n.style.left = `${spot[0]}px`;
+          n.style.top = `${spot[1]}px`;
+          full.push([...spot, w, h]);
+        }
+      };
+      const most = () => Math.max(2, 76 * cols / (pane.clientWidth || 1));
+      const buttons = {};
+      const lay = () => {
+        if (!pane.clientWidth) return;
+        view.z = Math.min(most(), Math.max(1, view.z));
+        const { left, top } = view, cell = pane.clientWidth * view.z / cols;
+        plan.style.width = `${view.z * 100}%`;
+        plan.style.setProperty('--cell', `${cell}px`);
+        label(cell);
+        pane.scrollTo(left, top);
+        buttons.out.disabled = view.z <= 1;
+        buttons.in.disabled = view.z >= most() - .01;
+      };
+      const zoomTo = (z, x = pane.clientWidth / 2, y = pane.clientHeight / 2) => {
+        const to = Math.min(most(), Math.max(1, z)), by = to / view.z;
+        Object.assign(view, { z: to, left: (pane.scrollLeft + x) * by - x, top: (pane.scrollTop + y) * by - y });
+        lay();
+      };
+      const centre = t => {
+        const cell = pane.clientWidth * view.z / cols;
+        Object.assign(view, { left: (t.x + t.w / 2) * cell - pane.clientWidth / 2, top: (t.y + t.h / 2) * cell - pane.clientHeight / 2 });
+        lay();
+      };
+      const choose = (t, x = t.x, y = t.y) => {
+        Object.assign(view, { x, y, name: t.name });
+        ring.hidden = false;
+        put(ring, t.x, t.y, t.w, t.h);
+        told.textContent = tell(t);
+      };
+      const button = (id, text, name, onclick) => {
+        buttons[id] = el('button', { type: 'button', textContent: text, onclick });
+        if (name) buttons[id].setAttribute('aria-label', name);
+        return buttons[id];
+      };
+      const tools = el('div', { className: 'chips' }, button('in', '+', 'Zoom in', () => zoomTo(view.z * 1.6)), button('out', '−', 'Zoom out', () => zoomTo(view.z / 1.6)),
+        me && button('me', 'Find me', '', () => { view.z = Math.max(view.z, Math.min(most(), 48 * cols / pane.clientWidth)); centre(me); choose(me); }));
+
+      const at = e => { const b = plan.getBoundingClientRect(); return [(e.clientX - b.left - plan.clientLeft) / b.width * cols, (e.clientY - b.top - plan.clientTop) / b.height * rows, b.width / cols]; };
+      let dragged = false, drag = null, pinch = null;
+      plan.addEventListener('click', e => {
+        if (dragged) return;
+        const [x, y, cell] = at(e), reach = Math.max(.5, 16 / cell); // small faces get a finger-sized target
+        const off = t => Math.hypot(t.x + .5 - x, t.y + .5 - y);
+        const square = { x: Math.min(cols - 1, Math.floor(x)), y: Math.min(rows - 1, Math.floor(y)), w: 1, h: 1 };
+        const someone = things.filter(t => stands(t) && off(t) <= reach).sort((a, b) => off(a) - off(b))[0];
+        const something = things.find(t => !stands(t) && square.x >= t.x && square.x < t.x + t.w && square.y >= t.y && square.y < t.y + t.h);
+        const name = String(game?.ground?.[ground[square.y][square.x]]?.name || 'open ground');
+        choose(someone || something || { ...square, name: name[0].toUpperCase() + name.slice(1) });
+      });
+      // Touch scrolls by itself. A mouse drags, and two fingers zoom.
+      pane.addEventListener('scroll', () => Object.assign(view, { left: pane.scrollLeft, top: pane.scrollTop }));
+      pane.addEventListener('pointerdown', e => { dragged = false; if (e.pointerType === 'mouse' && e.button === 0) drag = [e.clientX, e.clientY, pane.scrollLeft, pane.scrollTop]; });
+      pane.addEventListener('pointermove', e => {
+        if (!drag || !e.buttons) { drag = null; return; }
+        const dx = e.clientX - drag[0], dy = e.clientY - drag[1];
+        if (Math.hypot(dx, dy) > 4) dragged = true;
+        if (dragged) pane.scrollTo(drag[2] - dx, drag[3] - dy);
+      });
+      const spread = ([a, b]) => {
+        const box = pane.getBoundingClientRect();
+        return [Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), (a.clientX + b.clientX) / 2 - box.left, (a.clientY + b.clientY) / 2 - box.top];
+      };
+      pane.addEventListener('touchstart', e => { pinch = e.touches.length === 2 ? [spread([...e.touches])[0], view.z] : null; }, { passive: true });
+      pane.addEventListener('touchmove', e => {
+        if (!pinch || e.touches.length !== 2) return;
+        e.preventDefault();
+        const [size, x, y] = spread([...e.touches]);
+        zoomTo(pinch[1] * size / pinch[0], x, y);
+      }, { passive: false });
+      pane.addEventListener('wheel', e => {
+        if (!e.ctrlKey) return; // a laptop's pinch arrives like this
+        e.preventDefault();
+        const box = pane.getBoundingClientRect();
+        zoomTo(view.z * Math.exp(-e.deltaY / 200), e.clientX - box.left, e.clientY - box.top);
+      }, { passive: false });
+      new ResizeObserver(lay).observe(pane);
+
+      const was = things.find(t => t.name === view.name);
+      if (was) choose(was);
+      else told.textContent = me ? 'Tap anything to see how far it is from you.' : 'Tap anything to see what it is.';
+      const key = el('ul', {}, ...things.map(t => el('li', {}, el('button', { type: 'button', onclick: () => { choose(t); if (view.z > 1) centre(t); } },
+        mark(t), el('span', {}, t === me ? `${t.name} (you)` : t.name, near(t) && el('small', { textContent: near(t) }))))));
       const used = [...new Set(ground.flat())].map(letter => [letter, game?.ground?.[letter]?.name]).filter(([, name]) => name);
       return el('figure', { className: 'minimap' }, map.name && el('figcaption', { textContent: map.name }),
-        el('p', { className: 'compass', textContent: `North is up. ${map.scale || ''}`.trim() }), plan, key,
+        el('p', { className: 'compass', textContent: `North is up. ${map.scale || ''}`.trim() }), pane, tools, told, key,
         used.length && el('ul', { className: 'grounds' }, ...used.map(([letter, name]) => {
           const swatch = el('i', { innerHTML: terrain([[letter]]) });
           return el('li', {}, swatch, el('span', { textContent: name }));
