@@ -1711,20 +1711,23 @@ class Pictures(Table):
 
     def test_prompts_fit_in_one_message(self):
         for kind in art.KINDS:
-            looks = "Jeff and Kylie. " + "long words " * 200
+            looks = "Jeff, Rook and Kylie. " + "long words " * 200
             self.assertLess(len(art.prompt(kind, "N" * 40, looks, CAMPAIGN["art"], ["Jeff"])), 2000)
 
     def test_names_the_sheets_to_attach(self):
         party, companions = "portland-party-reference.jpg", "portland-companions-reference.jpg"
+        people = "portland-story-people-reference.jpg"
         for kind, looks, sheets in (
             ("scene", "Jeff Ironwood-Hunt lifts the bell.", [party]),
             ("scene", "Erika and Deirdre on the roof.", [party, companions]),
             ("scene", "A drowned street at dusk.", [companions]),
             ("character", "She looks like Erika.", [companions]),
+            ("scene", "Rook watches the river.", [people]),
+            ("scene", "Pim hands Jeff a lantern while Guivnú sleeps.", [party, companions, people]),
             ("place", "A tower.", [companions]),
         ):
             text = art.prompt(kind, "Name", looks, CAMPAIGN["art"], ["Jeff", "Erika"])
-            self.assertEqual([s for s in (party, companions) if s in text], sheets, looks)
+            self.assertEqual([s for s in (party, companions, people) if s in text], sheets, looks)
 
 
 class Trouble(Table):
