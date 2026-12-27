@@ -1114,11 +1114,17 @@ def mark(kind, name, x, y, icon="", w=1, h=1):
     return {"kind": kind, "name": name, "x": x, "y": y, "icon": icon, "w": w, "h": h}
 
 
+def drawn_map(name, things, ground=("gggggwwww",) * 7, feet=5, same=False, details=(), gone=()):
+    return {"name": name, "same_place": same, "feet": feet, "ground": list(ground), "details": list(details),
+            "gone": list(gone), "things": things}
+
+
 class Maps(Table):
-    LANDING = {"name": "The ferry landing", "scale": "One square is about 10 feet", "ground": ["gggggwwww"] * 7, "things": [
-        mark("character", "Erika", 1, 1), mark("character", JEFF, 1, 1), mark("place", "Old crane", 3, 0, "🏗️", 2, 2),
-        mark("person", "The ferryman", 4, 1, "🧔"),
-        mark("exit", "Path to town", 0, 6, "🚪"), mark("hazard", "Loose cable", 1, 1), mark("hazard", "Fast current", 7, 2, "🌀", 2, 5)]}
+    LANDING = drawn_map("The ferry landing", [
+        mark("character", "Erika", 2, 2), mark("character", JEFF, 2, 2), mark("place", "Old crane", 6, 0, "🏗️", 3, 3),
+        mark("person", "The ferryman", 8, 2, "🧔"), mark("exit", "Path to town", 0, 13, "🚪"),
+        mark("hazard", "Loose cable", 2, 2), mark("hazard", "Fast current", 14, 4, "🌀", 4, 10)],
+        details=[{"ground": "d", "x": 9, "y": 6, "w": 3, "h": 1}])
 
     def test_comes_with_the_scene(self):
         self.config["sheets_key"] = "k"
@@ -1132,26 +1138,34 @@ class Maps(Table):
         self.assertEqual(self.discord.posts[-3], "The river hums.")
         self.assertEqual(drawn, "\n".join([
             "🗺️ **The ferry landing**",
-            "🟩🧭🟩🏗️🏗️🟦🟦🟦🟦",
-            "🟩🍂🟩🏗️🧔🟦🟦🟦🟦",
-            *["🟩🟩🟩🟩🟩🟦🟦🌀🌀"] * 4,
-            "🚪🟩🟩🟩🟩🟦🟦🌀🌀",
+            "🟩🟩🟩🟩🟩🟩🏗️🏗️🏗️🟩🟦",
+            "🟩🟩🧭🟩🟩🟩🏗️🏗️🏗️🟩🟦",
+            "🟩🟩🍂🟩🟩🟩🏗️🏗️🧔🟩🟦",
+            *["🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟦"] * 3,
+            "🟩🟩🟩🟩🟩🟩🟩🟩🟩🟫🟫",
+            *["🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟦"] * 6,
+            "🚪🟩🟩🟩🟩🟩🟩🟩🟩🟩🟦",
             "🍂 Erika · 🧭 Jeff",
             "🧔 The ferryman · 🏗️ Old crane",
             "Ways out: 🚪 Path to town",
-            "Dangers: ⚠️ Loose cable (Erika there) · 🌀 Fast current",
-            "-# 🟩 grass · 🟦 water · north is up · One square is about 10 feet"]))
+            "Dangers: ⚠️ Loose cable (Erika there) · 🌀 Fast current (off to the east)",
+            "**Distances in feet**",
+            "🍂 Jeff 5 · The ferryman 30 · Loose cable here · Old crane 20 · Path to town 55",
+            "🧭 Erika 5 · The ferryman 30 · Loose cable 5 · Old crane 20 · Path to town 60",
+            "-# 🟩 grass · 🟦 water · 🟫 dirt or wood · north is up · One square is about 5 feet"]))
         self.assertEqual(left_out, "Elsewhere: William, Quinlan, Maegen")
         shown = self.shown[-1]
         self.assertEqual(shown["ground"]["w"], {"name": "water", "icon": "🟦"})
         one = shown["rounds"][-1]["maps"][0]
-        self.assertEqual((one["cols"], one["rows"], one["ground"][0]), (9, 7, "gggggwwww"))
-        self.assertEqual(one["things"][0], {"kind": "character", "who": "erika", "icon": "🍂", "x": 1, "y": 1})
-        self.assertIn({"kind": "place", "name": "Old crane", "icon": "🏗️", "x": 3, "y": 0, "w": 2, "h": 2}, one["things"])
+        self.assertEqual((one["cols"], one["rows"], one["feet"], one["ground"][0]), (18, 14, 5, "ggggggggggwwwwwwww"))
+        erika = one["things"][0]
+        self.assertEqual(erika.pop("near")[-1], {"name": "Fast current", "kind": "hazard", "feet": 60})
+        self.assertEqual(erika, {"kind": "character", "who": "erika", "icon": "🍂", "x": 2, "y": 2})
+        self.assertIn({"kind": "place", "name": "Old crane", "icon": "🏗️", "x": 6, "y": 0, "w": 3, "h": 3}, one["things"])
         self.game = self.new_game()  # as after a restart
         self.says("erika", "!map")
         self.assertEqual(self.discord.posts[-2:], [drawn, left_out])
-        self.assertIn("The ferry landing", self.game.scene_prompt({}, [], False))
+        self.assertIn('"near": [{"name": "Loose cable"', self.game.scene_prompt({}, [], False))
         self.says("erika", "I wave")
         self.says("erika", "!go")  # a scene without a map
         self.assertEqual(self.discord.posts[-1], "The river hums.")
@@ -1160,20 +1174,76 @@ class Maps(Table):
         self.assertIn("Old crane", remembered.split("\n\n")[1])
         self.assertNotIn("ferryman", remembered.split("\n\n")[1])
 
+    def tidy(self, given, last=(), known=()):
+        return minimap.tidy(given, list(last), list(known), PARTY, CAMPAIGN["map_icons"])
+
+    def test_what_did_not_move_stays_put(self):
+        first = self.tidy([self.LANDING])
+        moved = drawn_map("The ferry landing", [mark("character", JEFF, 9, 9), mark("person", "A heron", 12, 1, "🐦")],
+                          ground=[], feet=99, same=True, gone=["Loose cable", "The ferryman"])
+        second = self.tidy([moved], first)
+        self.assertEqual([second[0][k] for k in ("ground", "feet", "scale")], [first[0][k] for k in ("ground", "feet", "scale")])
+        before, after = ({t["name"]: t for t in maps[0]["things"]} for maps in (first, second))
+        self.assertEqual(set(after), {"Erika", "Jeff", "A heron", "Old crane", "Path to town", "Fast current"})
+        self.assertEqual((after["Jeff"]["x"], after["Jeff"]["y"]), (9, 9))
+        for name in ("Erika", "Old crane", "Path to town", "Fast current"):
+            self.assertEqual(after[name], before[name])
+        # Erika walks into the shed, so the landing no longer has her.
+        shed = drawn_map("Net shed", [mark("character", "Erika", 1, 1)], ground=["ddddddddd"] * 7)
+        third = self.tidy([dict(moved, things=[]), shed], second)
+        self.assertEqual([[t["name"] for t in m["things"] if t["kind"] == "character"] for m in third], [["Jeff"], ["Erika"]])
+        # Back after a while: the place is the same, and whoever was there isn't assumed to be.
+        known = minimap.remember([], third)
+        back = self.tidy([drawn_map("the ferry landing", [mark("character", "Maegen", 3, 3)], ground=[], same=True)], [], known)
+        self.assertEqual({t["name"] for t in back[0]["things"]}, {"Maegen", "Old crane", "Path to town", "Fast current"})
+        self.assertEqual(back[0]["ground"], first[0]["ground"])
+
+    def test_a_game_under_way_keeps_its_map(self):
+        self.begin()
+        old = {"name": "Yard", "cols": 9, "rows": 7, "scale": "One square is about 10 feet", "ground": ["gggggwwww"] * 7,
+               "things": [{"kind": "character", "who": "erika", "name": "Erika", "icon": "🍂", "x": 1, "y": 3},
+                          {"kind": "place", "name": "Barn", "icon": "🏠", "x": 4, "y": 3, "w": 2, "h": 1}]}
+        self.game.state.update(maps=[old], known_maps=[dict(old, things=old["things"][1:])])
+        self.game.save()
+        for _ in range(2):  # once is enough
+            self.game = self.new_game()
+            self.game.save()
+        one = self.game.state["maps"][0]
+        self.assertEqual((one["cols"], one["rows"], one["feet"], one["ground"][13]), (18, 14, 5, "ggggggggggwwwwwwww"))
+        self.assertEqual([(t["x"], t["y"], t.get("w"), t.get("h")) for t in one["things"]], [(2, 6, None, None), (8, 6, 4, 2)])
+        self.assertIn("Barn 30", minimap.draw(one))
+        self.assertNotIn("Distances", minimap.draw(minimap.finer(dict(old, scale=""))))
+
+    def test_fits_a_phone(self):
+        def rows(maps):
+            text = minimap.draw(maps[0]).splitlines()
+            return text, [sum(line.count(icon) for icon in ("🟩", "🟦", "🍂", "🧭", "🏠")) for line in text[1:15]]
+
+        text, wide = rows(self.tidy([drawn_map("Bank", [mark("character", "Erika", 17, 0), mark("place", "Barn", 0, 0)])]))
+        self.assertEqual(wide, [11] * 14)
+        self.assertTrue(text[1].endswith("🍂"))
+        self.assertIn("🏠 Barn (off to the west)", text)
+        text, wide = rows(self.tidy([drawn_map("Bank", [mark("character", "Erika", 17, 0), mark("character", JEFF, 0, 0)])]))
+        self.assertEqual(wide[:7], [9] * 7)
+        self.assertTrue(text[1].startswith("🧭") and text[1].endswith("🍂"))
+        self.assertIn("🍂 Jeff 85", text)
+        self.assertIn("half size", text[-1])
+
     def test_a_messy_map_still_draws(self):
-        messy = {"name": "@everyone **here**", "scale": "", "ground": ["gx", "wwwwwwwwwwwwwwwwww", ""], "things": [
+        messy = drawn_map("@everyone **here**", [
             mark("character", "Nobody", 1, 1), mark("character", "Erika", -4, 99), mark("person", "", 2, 2),
             mark("person", "Ann", 2, 2, "not an emoji"), mark("person", "Bo", 2, 2, "🍂"),
-            mark("place", "Barn", 8, 6, "🟩", 50, -3)]}
-        maps = minimap.tidy([messy, dict(messy), dict(messy, things=[])], PARTY, CAMPAIGN["map_icons"])
+            mark("place", "Barn", 17, 13, "🟩", 50, -3)], ground=["gx", "wwwwwwwwwwwwwwwwww", ""], feet=-3,
+            details=[{"ground": "?", "x": 0, "y": 0, "w": 9, "h": 9}, {"ground": "b", "x": 16, "y": -1, "w": 40, "h": 0}])
+        maps = self.tidy([messy, dict(messy, same_place=True), dict(messy, things=[])])
         self.assertEqual([t["name"] for t in maps[0]["things"]], ["Erika", "Ann", "Bo", "Barn"])
         self.assertEqual([t["name"] for t in maps[1]["things"]], ["Ann", "Bo", "Barn"], "Erika is in one place")
-        self.assertEqual(maps[0]["ground"], ["ggggggggg", "wwwwwwwww"] + ["ggggggggg"] * 5)
+        self.assertEqual(maps[0]["ground"], ["g" * 16 + "bb", "g" * 18] + ["w" * 18] * 2 + ["g" * 18] * 10)
         icons = [t["icon"] for t in maps[0]["things"]]
         self.assertEqual(len(set(icons)), 4)
         drawn = minimap.draw(maps[0])
         self.assertNotIn("@", drawn)
-        self.assertEqual(len(drawn.splitlines()), 11)
+        self.assertNotIn("Distances", drawn)
         self.assertEqual(len(maps), 2)
 
     def test_every_icon_is_a_plain_emoji(self):
