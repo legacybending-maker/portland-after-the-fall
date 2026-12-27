@@ -17,3 +17,11 @@ export async function tooFast(request, env) {
   const { success } = await env.LIMIT.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
   return !success;
 }
+
+const MIN_KEY = 20;
+/** The key the dungeon master program shows, or "" while none is set. */
+export const programKey = env => {
+  const key = (env.SHEETS_KEY || "").trim();
+  return key.length >= MIN_KEY ? key : "";
+};
+export const isProgram = async (request, env) => programKey(env) !== "" && same(request.headers.get("Authorization") || "", `Bearer ${programKey(env)}`);

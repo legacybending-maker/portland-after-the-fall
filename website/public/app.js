@@ -108,8 +108,22 @@
     set(k, value) { try { localStorage.setItem('portland-' + k, value); } catch { /* private window */ } }
   };
 
-  const turn = characters => {
+  // The play page: the scenes so far, whose turn it is, the box, the die and alerts.
+  // The dungeon master program sends the state of the game. Its words go in as plain text.
+  const play = characters => {
     const form = $('act'), said = $('said'), words = $('words'), pass = $('pass'), send = $('send');
+    const EVERY = 30, ASLEEP = 25 * 60; // seconds; the program checks in at least every 10 minutes
+    let open = false, seated = false, game = null, heard = 0, now = 0, alertKey = '', all = false, asking = false, drawn = '', waiting = null;
+    const names = Object.fromEntries(characters.map(c => [c.id, c.name]));
+    const list = v => Array.isArray(v) ? v : [];
+    const who = () => form.elements.who.value;
+    const and = ids => { const n = ids.map(id => names[id]).filter(Boolean); return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : n[0] || ''; };
+
+    // Discord's **bold** and *slanted* text, and nothing else.
+    const rich = t => String(t).split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/).map(x =>
+      /^\*\*.+\*\*$/s.test(x) ? el('strong', { textContent: x.slice(2, -2) }) : /^\*[^*]+\*$/s.test(x) ? el('em', { textContent: x.slice(1, -1) }) : x);
+    const prose = t => String(t || '').split(/\n\s*\n/).filter(x => x.trim()).map(x => el('p', {}, ...rich(x.trim())));
+
     $('faces').append(...characters.map(c => el('label', {},
       el('input', { type: 'radio', name: 'who', value: c.id, id: 'who-' + c.id, required: true, checked: keep.get('who') === c.id }),
       el('img', { src: c.portraitStill || c.portrait, alt: '' }), el('span', { textContent: c.name }))));
@@ -117,43 +131,126 @@
     pass.value = keep.get('password');
     const say = (text, bad) => { said.textContent = text; said.className = bad ? 'bad' : ''; };
     const ask = () => form.elements.kind.value === 'ask';
-    const relabel = () => { $('wordslabel').textContent = ask() ? 'What do you want to know?' : 'What happens next?'; };
-    form.addEventListener('change', () => { keep.set('who', form.elements.who.value); relabel(); });
+    form.addEventListener('change', () => {
+      keep.set('who', who());
+      $('wordslabel').textContent = ask() ? 'What do you want to know?' : 'What happens next?';
+      draw();
+    });
     words.addEventListener('input', () => keep.set('draft', words.value));
 
-    let open = false;
-    const closed = 'This box opens once the website is connected to Discord.';
-    fetch('api/act').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(r => {
-      open = !!r.ready;
-      if (!open) say(closed);
-    });
-    // One request for both the box and the die. Remembers a good password, forgets a bad one.
-    const post = async body => {
-      const r = await fetch('api/act', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ character: form.elements.who.value, password: pass.value, ...body })
-      });
+    const call = async (path, body) => {
+      const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pass.value, ...body }) });
       const reply = await r.json();
       if (r.ok) keep.set('password', pass.value);
-      else if (r.status === 401) keep.set('password', '');
-      return r.ok ? reply : { error: reply.error };
+      else if (r.status === 401) { keep.set('password', ''); seat(false); }
+      return r.ok ? reply : { error: reply.error || 'That didn’t work. Try again in a minute.' };
     };
+    const post = body => call('api/act', { character: who(), ...body });
+
+    const turnOf = (round, id) => list(round.turns).filter(t => t?.who === id);
+    const line = (id, text, label) => {
+      const c = characters.find(x => x.id === id);
+      return el('div', { className: 'said' }, c && el('img', { src: c.portraitStill || c.portrait, alt: '' }),
+        el('div', {}, el('b', { textContent: label || names[id] || '' }), ...prose(text)));
+    };
+    const roundView = r => el('section', { className: 'round' },
+      el('h2', { textContent: `Round ${r.number}` }), ...prose(r.scene),
+      ...list(r.answers).flatMap(a => [...list(a?.asked).map(q => line(q?.who, q?.text, `${names[q?.who] || 'Someone'} asked`)),
+        a?.answer ? el('div', { className: 'answer' }, el('b', { textContent: 'The dungeon master answered' }), ...prose(a.answer)) : null].filter(Boolean)),
+      ...list(r.turns).map(t => line(t?.who, t?.text)),
+      ...Object.entries(r.rolls || {}).map(([id, n]) => line(id, `rolled **${n}**`)));
+
+    // One plain sentence on what is needed, for whoever this device plays.
+    const need = () => {
+      if (!game) return 'The story will appear here once the dungeon master’s program connects.';
+      if (now - heard > ASLEEP) return 'The dungeon master’s computer seems to be off. You can still send your turn, and it will count when the computer is back on.';
+      const id = who(), round = list(game.rounds).at(-1) || {}, me = game.players?.[id];
+      if (game.resting) return 'The dungeon master needs a breather. The story carries on by itself in a while.';
+      if (game.writing) return 'The dungeon master is writing the next scene. It takes a minute or two.';
+      if (!game.started) return id && !me ? 'The story hasn’t started yet. Join the game below.' : 'The story hasn’t started yet.';
+      const others = list(game.waiting).filter(x => x !== id);
+      const rest = [others.length ? `Still waiting for ${and(others)}.` : '', game.closes ? `The round closes by ${new Date(game.closes * 1000).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.` : ''].filter(Boolean).join(' ');
+      const mine = !id ? 'Choose who you are below.'
+        : !me ? `${names[id]} hasn’t joined yet. Join below, or just take a turn.`
+        : id in (game.to_roll || {}) ? `${names[id]}, the dungeon master wants a roll ${game.to_roll[id] || ''}`.trim().replace(/[.!]*$/, '') + '. Tap the die.'
+        : turnOf(round, id).length ? `Your turn is in, ${names[id]}. You can add more until the round closes.`
+        : me.skipping || me.away ? `${names[id]} is busy in the background. Take a turn whenever you’re back.`
+        : `It’s your turn, ${names[id]}.`;
+      return `${mine} ${rest}`.trim();
+    };
+
+    const draw = () => {
+      $('door').hidden = !open || seated;
+      form.hidden = $('turn').hidden = open && !seated;
+      const id = who(), me = game?.players?.[id];
+      $('join').hidden = !(open && game && id && !me);
+      $('begin').hidden = !(open && game && !game.started && me);
+      $('more').hidden = !(open && game?.started && me);
+      $('alerts').hidden = !(open && seated && alertKey);
+      if (!open) return;
+      $('state').hidden = !seated;
+      $('scenes').hidden = !seated;
+      $('state').textContent = need();
+      const rounds = list(game?.rounds), key = JSON.stringify([game, all, id, seated]);
+      $('earlier').hidden = !seated || all || rounds.length < 2;
+      if (waiting && turnOf(rounds.at(-1) || {}, waiting.who).some(t => String(t.text).includes(waiting.text))) {
+        waiting = null;
+        say('The dungeon master has your turn.');
+      }
+      if (!seated || key === drawn) return;
+      drawn = key;
+      const busy = list(game?.background?.[id]);
+      $('scenes').replaceChildren(...[
+        game?.recap && (all || !rounds.length) && el('section', { className: 'round' }, el('h2', { textContent: 'The story so far' }), ...prose(game.recap)),
+        ...(all ? rounds : rounds.slice(-1)).map(roundView),
+        busy.length && el('section', { className: 'round' }, el('h2', { textContent: `While ${names[id]} was busy` }), el('ul', {}, ...busy.map(t => el('li', {}, ...rich(t)))))
+      ].filter(Boolean));
+    };
+
+    const seat = yes => { seated = yes; draw(); };
+    const refresh = async () => {
+      if (asking) return;
+      asking = true;
+      try {
+        const r = await call('api/table', {});
+        if (r.error) { if (!seated) $('knock').textContent = r.error; }
+        else {
+          ({ table: game, heard, now, alertKey } = r);
+          $('knock').textContent = '';
+          seat(true);
+        }
+      } catch { if (!seated) $('knock').textContent = 'No connection. Try again in a moment.'; }
+      asking = false;
+    };
+    const visiting = () => open && seated && !$('play').hidden && !document.hidden;
+    $('door').onsubmit = e => { e.preventDefault(); refresh(); };
+    $('earlier').onclick = () => { all = true; draw(); };
+    setInterval(() => { if (visiting()) refresh(); }, EVERY * 1000);
+    document.addEventListener('visibilitychange', () => { if (visiting()) refresh(); });
+    addEventListener('hashchange', () => setTimeout(() => { if (visiting()) refresh(); }));
+    fetch('api/act').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(r => {
+      open = !!r.ready;
+      draw();
+      if (!open) say('This box opens once the website is connected to the game.');
+      else if (pass.value) refresh();
+    });
 
     // The real number comes from the server. The browser only spins the die.
     const die = $('roll'), pip = $('pip'), rolled = $('rolled');
     const any = () => 1 + Math.floor(Math.random() * 20);
     die.addEventListener('click', async () => {
-      if (open && (!form.elements.who.value || !pass.value)) {
-        rolled.textContent = !form.elements.who.value ? 'Choose who you are first, then roll.' : 'Enter the family password first, then roll.';
-        (form.elements.who.value ? pass : form.elements.who[0]).focus();
+      if (open && !who()) {
+        rolled.textContent = 'Choose who you are first, then roll.';
+        form.elements.who[0].focus();
         return;
       }
       die.disabled = true;
       die.classList.add('rolling');
       rolled.textContent = 'Rolling…';
+      const wanted = who() in (game?.to_roll || {});
       const spin = setInterval(() => { pip.textContent = any(); }, 70);
       const [reply] = await Promise.all([
-        open ? post({ kind: 'roll' }).catch(() => ({ error: 'No connection, so that roll may not have counted. Check #story before you try again.' })) : { roll: any() },
+        open ? post({ kind: 'roll' }).catch(() => ({ error: 'No connection, so that roll may not have counted. Look for it above in a minute before you try again.' })) : { roll: any() },
         new Promise(r => setTimeout(r, 1100))
       ]);
       clearInterval(spin);
@@ -162,25 +259,79 @@
       const n = reply.roll;
       pip.textContent = n || '?';
       const cheer = n === 20 ? 'A natural 20! ' : n === 1 ? 'A natural 1. Oh dear. ' : n ? `You rolled ${n}. ` : '';
-      rolled.textContent = cheer + (reply.error || (open ? 'It’s in #story.' : 'Just for practice: rolls count once the website is connected to Discord.'));
+      rolled.textContent = cheer + (reply.error || (!open ? 'Just for practice: rolls count once the website is connected to the game.' : wanted ? 'The dungeon master will use it.' : 'Nobody asked for a roll, so this one is just for fun.'));
     });
 
     form.addEventListener('submit', async e => {
       e.preventDefault();
-      if (!open) return say(closed, true);
+      if (!open) return say('This box opens once the website is connected to the game.', true);
       send.disabled = true;
       say('Sending…');
       try {
-        const reply = await post({ kind: form.elements.kind.value, text: words.value });
+        const text = words.value.trim(), asked = ask();
+        const reply = await post({ kind: form.elements.kind.value, text });
         if (reply.error) say(reply.error, true);
         else {
           keep.set('draft', '');
           words.value = '';
-          say(ask() ? 'Asked. The answer will appear in #story.' : 'Sent to #story. You can add more until the round closes.');
+          waiting = asked ? null : { who: who(), text };
+          say(asked ? 'Asked. The answer will appear above in a few minutes.' : 'Sent. This will say so when the dungeon master has it.');
+          setTimeout(refresh, 25000);
         }
       } catch { say('No connection. Your words are still here, so try again in a moment.', true); }
       send.disabled = false;
     });
+
+    const DONE = {
+      join: 'You’re in. This page will catch up in a minute.', start: 'The dungeon master is setting the scene. Give it a few minutes.',
+      skip: 'You’ll sit this round out.', away: 'Take your time. Send a turn when you’re back.', around: 'Rounds won’t wait for you now, but you can always join in.',
+      wait: 'Rounds will wait for you again.', go: 'Asked to move on with whoever has taken a turn.'
+    };
+    const press = async (button, kind) => {
+      button.disabled = true;
+      const r = await post({ kind }).catch(() => ({ error: 'No connection. Try again in a moment.' }));
+      say(r.error || DONE[kind], r.error);
+      button.disabled = false;
+      if (!r.error) setTimeout(refresh, 25000);
+    };
+    $('join').onclick = e => press(e.target, 'join');
+    $('begin').onclick = e => press(e.target, 'start');
+    for (const b of $('more').querySelectorAll('button')) b.onclick = () => press(b, b.dataset.kind);
+
+    // Alerts use the browser's own push service, so there is no address or number to give.
+    const bell = $('bell'), rang = $('rang');
+    const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    const current = async () => (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+    const label = on => { bell.textContent = on ? 'Turn off alerts' : 'Turn on alerts'; };
+    if (can) current().then(s => label(!!s)).catch(() => {});
+    else {
+      bell.hidden = true;
+      rang.textContent = /iPhone|iPad/.test(navigator.userAgent) ? 'On an iPhone or iPad, first use Share, then Add to Home Screen, and open the game from there.' : 'This browser can’t show alerts.';
+    }
+    bell.onclick = async () => {
+      if (!who()) { rang.textContent = 'Choose who you are first.'; return; }
+      bell.disabled = true;
+      try {
+        const old = await current();
+        if (old) {
+          await call('api/table', { alerts: 'off', endpoint: old.endpoint });
+          await old.unsubscribe();
+          label(false);
+          rang.textContent = 'Alerts are off on this device.';
+        } else if (await Notification.requestPermission() !== 'granted') rang.textContent = 'Alerts are blocked for this site. You can allow them in the browser’s settings.';
+        else {
+          await navigator.serviceWorker.register('sw.js');
+          const worker = await navigator.serviceWorker.ready;
+          const key = Uint8Array.from(atob(alertKey.replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0));
+          const s = await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+          const r = await call('api/table', { alerts: 'on', endpoint: s.endpoint, character: who() });
+          if (r.error) await s.unsubscribe();
+          label(!r.error);
+          rang.textContent = r.error || `This device will hear about ${names[who()]}’s news.`;
+        }
+      } catch (e) { console.error(e); rang.textContent = 'Alerts couldn’t be turned on here. Try again, or use another browser.'; }
+      bell.disabled = false;
+    };
   };
 
   // A character's page: what the dungeon master sees in them, and the player's own words.
@@ -279,14 +430,16 @@
 
     const route = () => {
       const c = w.characters.find(x => '#' + x.id === location.hash);
-      const was = !page.hidden;
+      const table = location.hash === '#play', was = $('home').hidden;
       page.hidden = !c;
-      $('home').hidden = $('top').hidden = !!c;
-      document.title = c ? `${c.name} · ${title}` : title;
+      $('play').hidden = !table;
+      $('home').hidden = $('top').hidden = !!c || table;
+      document.title = c ? `${c.name} · ${title}` : table ? `Play · ${title}` : title;
       if (c) {
         page.replaceChildren(...(made[c.id] ||= build(c))); // kept, so going back never loses typing
         scrollTo(0, 0);
-      } else if (was) $(location.hash.slice(1))?.scrollIntoView();
+      } else if (table) scrollTo(0, 0);
+      else if (was) $(location.hash.slice(1))?.scrollIntoView();
     };
     addEventListener('hashchange', route);
     addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
@@ -294,7 +447,7 @@
   };
 
   const start = w => {
-    turn(w.characters);
+    play(w.characters);
     for (const n of document.querySelectorAll('[data-needs]')) n.hidden = !(w[n.dataset.needs] || []).length;
 
     $('heroes').append(...w.characters.map(c => {

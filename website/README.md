@@ -1,6 +1,6 @@
 # Campaign website
 
-A public page for *Portland After the Fall*: the world, a zoomable map, the party, the gallery and later the story. It also has a "What do you do?" box that sends a player's turn to Discord. There is nothing to build.
+A public page for *Portland After the Fall*: the world, a zoomable map, the party, the gallery and later the story. It also has a private play page, so someone can play the whole game without Discord. There is nothing to build.
 
 ## What changes during the game
 
@@ -45,20 +45,24 @@ For an animated WebP, also save one frame and name it in `portraitStill` (charac
 
 `wrangler.jsonc` sets up Cloudflare hosting at `portland.ironwoodtribe.com`. In Cloudflare, connect this repository to a Worker named `portland-after-the-fall` with root directory `website`. After that, every change on `main` publishes itself.
 
-## The "What do you do?" box
+## The play page
 
-`src/worker.js` checks the family password and posts to Discord. The box stays closed until both secrets are set in Cloudflare, under the Worker's **Settings > Variables and Secrets**, each with type **Secret**:
+Everything needed to play without Discord is at `#play`, behind the family password: the latest scenes, answers, whose turn it is, the turn box, the die and alerts. `src/worker.js` posts turns to Discord, and the page stays closed until these secrets are set in Cloudflare, under the Worker's **Settings > Variables and Secrets**, each with type **Secret**:
 
 | Name | Value |
 | --- | --- |
 | `DISCORD_WEBHOOK` | A webhook address made in the `#story` channel: **Edit Channel > Integrations > Webhooks** |
 | `FAMILY_PASSWORD` | A phrase the family shares, at least 10 characters long |
+| `SHEETS_KEY` | The long key that the program's setup makes. Without it, turns still go out but no scenes come back. |
 
-**Never put either one in this repository.** If one leaks, delete the webhook or change the password.
+**Never put any of them in this repository.** If one leaks, delete the webhook or change the password.
 
 - Everyone shares one password and chooses their own character, so the box relies on the family being honest about who is who.
 - Posts arrive under the character's first name, which is how the program in `dungeon-master` knows whose turn it is.
 - **The die:** the Worker makes the number, posts `🎲 rolled **17** on a d20` as the character, and only then shows it to the player. The program in `dungeon-master` relies on that exact wording and decides which rolls count.
+- **Scenes:** the program sends the state of the game to `PUT /api/table` after every change and at least every 10 minutes (`dungeon-master/table.py` describes it). Only the latest is kept, in the `portland-sheets` database. It never goes in this repository, because this repository is public.
+- **Buttons:** joining, starting, skipping, being away and moving on post exact texts that the program knows. They are listed as `BUTTONS` in `worker.js`.
+- **Alerts:** a player can turn on alerts for their device. They use the browser's own push service, so nobody gives an email or phone number. The alert says only that there is news. The site makes its own signing key and keeps it in the database. On an iPhone, the page must be added to the Home Screen first.
 - Tests: run `npm test` in this folder.
 
 ## Character pages
@@ -89,6 +93,7 @@ Copy the `website` folder and change only these. The code in `app.js`, `worker.j
 | Characters, places, map edges, scenery, gallery, character page questions | `public/data/world.json` |
 | Pictures | `public/art`. The map background is `map.webp`, and the top picture is `hero.svg` |
 | Title, introduction, "How we play" and other wording | `public/index.html` |
+| Name on phones and in alerts | `public/site.webmanifest` and `public/sw.js` |
 | Colors | The first lines of `public/style.css` |
 | Web address, Worker name and database name | `wrangler.jsonc` |
 | Story so far | Delete `public/data/progress.json` in the copy. The program starts a new one. |
