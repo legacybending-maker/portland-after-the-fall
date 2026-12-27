@@ -40,7 +40,6 @@ For an animated WebP, also save one frame and name it in `portraitStill` (charac
 ## Preview and artwork
 
 - Preview: `python3 -m http.server -d website/public`, then open `http://localhost:8000`. The box and the character pages can't be written in there. For those, run `npx wrangler dev` in this folder.
-- The bridge is drawn by `python3 website/tools/make_art.py`.
 - `art/map.webp` is the painted background, with no labels or place pictures in it. The page adds the mist, pins, labels and pictures on top, so the map can change without a new painting.
 - `bounds` in `world.json` says which real latitude and longitude each edge of that painting stands for. It was fitted to the painted bridges and rivers, to within about 1% of the map's width (Swan Island's lagoon is off by about 2%).
 - **To use a different or larger painting**, replace `art/map.webp`, fit `bounds` to it, and update the `aspect-ratio` of `.chart` in `style.css`. Pins and pictures move by themselves.
@@ -98,7 +97,7 @@ Copy the `website` folder and change only these. The code in `app.js`, `worker.j
 | What | Where |
 | --- | --- |
 | Characters, places, map edges, scenery, gallery, character page questions | `public/data/world.json` |
-| Pictures | `public/art`. The map background is `map.webp`, and the top picture is `hero.svg` |
+| Pictures | `public/art`. The map background is `map.webp`, and the top picture is `party-front.webp`, with `party-front-small.webp` for phones |
 | Title, introduction, "How we play" and other wording | `public/index.html` |
 | Name on phones and in alerts | `public/site.webmanifest` and `public/sw.js` |
 | Colors | The first lines of `public/style.css` |
