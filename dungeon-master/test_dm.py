@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 import art
+import background
 import claude_dm
 import dm
 import sheets
@@ -635,6 +636,21 @@ class Words(Table):
         self.later(60)
         self.assertEqual(len(self.prompts), 2)
 
+    def test_portrait_follows_a_changed_profile(self):
+        self.sheets = {"quinlan": sheet(love="ferries")}
+        self.game.tick()
+        self.replies = [{"portraits": [{"character": "Quinlan", "text": "You have a cat."}]},
+                        {"portraits": [{"character": "Quinlan", "text": "You travel light."}]}]
+        self.later(6)
+        self.game = self.new_game()
+        self.later(6)
+        self.assertEqual(self.portraits(), {"quinlan": "You have a cat."})
+        self.game.characters = dict(PARTY, Quinlan="# Quinlan\n\nNo cat.")
+        self.later(6)
+        self.assertEqual(self.portraits(), {"quinlan": "You travel light."})
+        self.later(60)
+        self.assertEqual(len(self.prompts), 2)
+
     def test_portraits_never_get_in_the_way(self):
         self.begin()
         self.sheets = {"erika": sheet(love="old maps")}
@@ -693,6 +709,53 @@ class Words(Table):
         with self.assertRaises(SheetsError):
             sheets.read(address)
         self.assertEqual(seen[:2], [("/api/sheets", "Bearer k"), ("/api/sheets", None)])
+
+
+class Background(unittest.TestCase):
+    def setUp(self):
+        free = background.socket.socket()
+        free.bind(("127.0.0.1", 0))
+        self.port = free.getsockname()[1]
+        free.close()
+
+    def test_one_copy_that_answers(self):
+        self.assertIsNone(background.ask("status", self.port))
+        lock = background.Lock(self.port)
+        self.addCleanup(lock.release)
+        with self.assertRaises(background.AlreadyRunning):
+            background.Lock(self.port)
+        ended = threading.Event()
+        with mock.patch.object(background, "SECONDS_TO_FINISH", 0):
+            lock.answer(stopped=ended.set)
+            lock.status = "It is well."
+            self.assertEqual(background.ask("status", self.port), "It is well.")
+            self.assertFalse(lock.stopping.is_set())
+            background.ask("stop", self.port)
+            self.assertTrue(ended.wait(5), "ends even in the middle of a scene")
+        self.assertTrue(lock.stopping.is_set())
+
+    def test_starting_and_stopping_for_real(self):
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder) / "config.json"
+            nowhere = "http://127.0.0.1:1"  # so Discord can't be reached
+            environment = dict(os.environ, PORTLAND_DM_DATA=folder, PORTLAND_DM_PORT=str(self.port),
+                               HTTPS_PROXY=nowhere, https_proxy=nowhere)
+
+            def program(word):
+                return subprocess.run([sys.executable, str(Path(dm.__file__)), word], env=environment,
+                                      capture_output=True, text=True, timeout=60)
+
+            self.assertIn("Run Setup.bat first", program("start").stderr)
+            config.write_text(json.dumps({"token": "t", "channel_id": "1"}))
+            try:
+                for _ in range(2):
+                    self.assertIn("running in the background", program("start").stdout)
+                log = (Path(folder) / "log.txt").read_text(encoding="utf-8")
+                self.assertEqual(log.count("is watching Discord"), 1, "only one copy")
+            finally:
+                stopped = program("stop").stdout
+            self.assertIn("It has stopped", stopped)
+            self.assertIn("wasn't running", program("stop").stdout)
 
 
 class DiscordSetup(unittest.TestCase):
@@ -1008,6 +1071,13 @@ class Trouble(Table):
         self.assertIn("I knock", self.prompts[2])
         self.assertEqual(len([p for p in self.discord.posts if "breather" in p]), 1)
         self.assertEqual(self.discord.posts[-1], "The river hums.")
+
+    def test_says_when_a_person_is_needed(self):
+        self.begin()
+        self.replies = [ClaudeError("Claude Code reported: Not logged in \u00b7 Please run /login")]
+        self.says("jeff", "I knock")
+        self.says("jeff", "!go")
+        self.assertIn("Setup.bat", self.discord.posts[-1])
 
     def test_start_is_retried(self):
         self.game.tick()

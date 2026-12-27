@@ -141,5 +141,5 @@ For portraits, give only `portraits`: one entry per character you are asked for,
 - Build it from the player's own words, then the profile and what they have done in the story. With no story yet, describe who is about to step into it.
 - Say what others see in them, what they bring to the people around them, and what they might be brave enough to do. Leave it open, and don't predict events.
 - Add no new history, powers, relationships or flaws. If the player's words say little, write something short.
-- When there is an earlier portrait, keep what still fits and let the rest grow.
+- When there is an earlier portrait, keep what still fits and let the rest grow. Leave out anything the profile and the player's words no longer support.
 - These are on the public website. Use first names only, and nothing about the real players.

@@ -1,7 +1,9 @@
 """Runs the Discord dungeon master from this computer.
 
     python dm.py setup    connect Discord and Claude (Setup.bat does this)
-    python dm.py          run the game (Start.bat does this)
+    python dm.py start    run the game in the background, or say how it's doing (Start.bat)
+    python dm.py stop     stop the game (Stop.bat)
+    python dm.py          run the game in this window
 """
 
 import json
@@ -9,7 +11,6 @@ import os
 import re
 import secrets
 import shutil
-import socket
 import subprocess
 import sys
 import time
@@ -19,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlencode
 
+import background
 import claude_dm
 import paste
 from discord_api import PERMISSIONS, Discord, DiscordError
@@ -33,7 +35,6 @@ DATA = Path(
     or Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share") / "PortlandDM"
 )
 CONFIG_FILE = DATA / "config.json"
-LOCK_PORT = 47653
 BOT_TOKEN = re.compile(r"[\w-]{20,}\.[\w-]{5,}\.[\w-]{25,}")
 GITHUB_KEY = re.compile(r"(?:github_pat|ghp)_\w+")
 DEFAULTS = {
@@ -327,17 +328,18 @@ def archive_story():
 
 
 def shortcut(wanted):
-    """Add or remove a minimized Start.bat shortcut in the Windows Startup folder."""
+    """Add or remove a shortcut in the Windows Startup folder. It opens no window."""
     script = (
         "$p = Join-Path ([Environment]::GetFolderPath('Startup')) 'Portland Dungeon Master.lnk';"
         "if ($env:DM_WANTED -eq '1') {"
         " $s = (New-Object -ComObject WScript.Shell).CreateShortcut($p);"
-        " $s.TargetPath = $env:DM_TARGET; $s.WorkingDirectory = $env:DM_FOLDER;"
+        " $s.TargetPath = $env:DM_TARGET; $s.Arguments = $env:DM_ARGUMENTS; $s.WorkingDirectory = $env:DM_FOLDER;"
         " $s.WindowStyle = 7; $s.Save()"
         "} elseif (Test-Path $p) { Remove-Item $p }"
     )
     environment = dict(os.environ, DM_WANTED="1" if wanted else "0",
-                       DM_TARGET=str(HERE / "Start.bat"), DM_FOLDER=str(HERE))
+                       DM_TARGET=background.python_without_a_window(),
+                       DM_ARGUMENTS=f'"{HERE / "dm.py"}" background', DM_FOLDER=str(HERE))
     done = subprocess.run(["powershell", "-NoProfile", "-Command", script], env=environment)
     if done.returncode:
         print("Windows didn't allow that. You can still open Start.bat yourself.")
@@ -359,16 +361,55 @@ def setup():
     setup_github(config, campaign)
     setup_sheets(config, campaign)
     write_json(CONFIG_FILE, config)
-    print("\nAll set. Open Start.bat to begin, and keep its window open or minimized.")
+    print("\nAll set.")
 
 
 # Running
 
 
-def run():
+def ready_config():
     config = load_config()
     if not config.get("token") or not config.get("channel_id"):
         sys.exit("Run Setup.bat first.")
+    return config
+
+
+def start():
+    """Begin in the background, unless it's running already, and say how it's doing."""
+    status = background.ask("status")
+    if status is None:
+        ready_config()
+        try:
+            background.Lock().release()
+        except background.AlreadyRunning:
+            sys.exit("Setup or an older copy is open in another window. Close that window first.")
+        background.launch(HERE / "dm.py")
+        end = time.monotonic() + 20
+        while status is None and time.monotonic() < end:
+            time.sleep(0.5)
+            status = background.ask("status")
+    path = DATA / "log.txt"
+    if path.exists():
+        print("Latest from the log:")
+        for line in path.read_text(encoding="utf-8").splitlines()[-8:]:
+            print("  " + line)
+    if status is None:
+        sys.exit("\nThe dungeon master didn't start. The log above may say why.")
+    print(f"\nThe dungeon master is running in the background. {status}")
+    print("You can close this window. Open Start.bat again to check on it, or Stop.bat to stop it.")
+
+
+def stop():
+    print("Stopping the dungeon master...")
+    if background.stop():
+        log("Stopped by Stop.bat.")
+        print("It has stopped. The game is saved, and Start.bat brings it back.")
+    else:
+        print("The dungeon master wasn't running.")
+
+
+def run(lock):
+    config = ready_config()
     campaign, party = load_campaign(config)
     if not party:
         sys.exit("The characters folder is missing. Download the whole repository, not just this folder.")
@@ -380,12 +421,14 @@ def run():
     )
     if game.notes and game.state["started"] and not game.state["from_notes"]:
         log("This story began before the campaign notes. To play the campaign, run Setup.bat and begin a new story.")
-    log("The dungeon master is watching Discord. Close this window to stop.")
+    log("The dungeon master is watching Discord.")
+    lock.answer()
     trouble = None
-    while True:
+    while not lock.stopping.is_set():
         pause = config["check_every_seconds"]
         try:
             game.tick()
+            lock.status = f"It last looked at Discord at {clock_now()}."
             if trouble:
                 log("Discord is back.")
                 trouble = None
@@ -400,24 +443,61 @@ def run():
             place = traceback.extract_tb(error.__traceback__)[-1]
             log(f"Unexpected {type(error).__name__} at {Path(place.filename).name}:{place.lineno}. Still running.")
             pause = max(pause, 300)
-        time.sleep(pause)
+        lock.stopping.wait(pause)
+
+
+def clock_now():
+    return f"{datetime.now():%I:%M %p}".lstrip("0")
 
 
 def main():
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(errors="replace")
+        if stream:  # there are none without a window
+            stream.reconfigure(errors="replace")
     DATA.mkdir(parents=True, exist_ok=True)
-    lock = socket.socket()
+    wanted = sys.argv[1] if len(sys.argv) > 1 else "run"
+    if wanted == "start":
+        start()
+        return
+    if wanted == "stop":
+        stop()
+        return
+    if wanted == "setup" and background.stop():
+        print("Pausing the dungeon master while you change things. Start.bat also brings it back.")
     try:
-        lock.bind(("127.0.0.1", LOCK_PORT))  # two copies would answer everything twice
-    except OSError:
-        sys.exit("The dungeon master is already running. Close its window first.")
+        lock = background.Lock()  # two copies would answer everything twice
+    except background.AlreadyRunning:
+        if wanted == "background":
+            return
+        sys.exit("The dungeon master is already running. Use Stop.bat, or close its window, first.")
+    if wanted == "background":
+        run_unseen(lock)
+        return
     try:
-        setup() if sys.argv[1:] == ["setup"] else run()
+        if wanted == "setup":
+            setup()
+            lock.release()
+            start()
+        else:
+            run(lock)
     except (DiscordError, NotesError) as error:
         sys.exit(str(error))
     except (KeyboardInterrupt, EOFError):
         sys.exit("Stopped.")
+
+
+def run_unseen(lock):
+    """Run with no window. If it has to stop, say why in the log and in a Windows message."""
+    try:
+        run(lock)
+        return
+    except (SystemExit, DiscordError, NotesError) as error:
+        reason = str(error)
+    except Exception as error:
+        reason = f"Something unexpected went wrong ({type(error).__name__})."
+    lock.release()  # so Start.bat works while the message is still open
+    log(f"Stopped: {reason}")
+    background.show_message(f"The dungeon master has stopped.\n\n{reason}\n\nWhen that's fixed, open Start.bat.")
 
 
 if __name__ == "__main__":
