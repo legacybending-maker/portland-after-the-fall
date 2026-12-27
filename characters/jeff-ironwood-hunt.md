@@ -97,7 +97,7 @@ Items seen in artwork are visual direction, not inventory.
 
 ## 7. Companions
 
-**TBD.** No companion is recorded for this character. See [unassigned companions](README.md#known-companions).
+**Guivnŭ (Established).** Dog. He belongs to the whole party, and he particularly likes Jeff. See [known companions](README.md#known-companions).
 
 ## 8. Relationships
 
@@ -128,6 +128,7 @@ Add new entries at the bottom. Do not edit or remove earlier ones.
 | 2026-12-26 | Visual references in the campaign Drive folder reviewed and recorded in section 3. No change to established facts. | Awaiting player review |
 | 2026-12-26 | More artwork and photographs added to Drive and recorded in section 3. No change to established facts. | Awaiting player review |
 | 2026-12-26 | Starting pack added at Jeff's request, open to change by the player. | Requested by Jeff |
+| 2026-12-27 | Guivnŭ, the dog, belongs to the whole party and particularly likes Jeff. | Confirmed by Jeff |
 
 ## 11. Open questions and unconfirmed information
 
