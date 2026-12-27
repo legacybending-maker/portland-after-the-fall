@@ -10,7 +10,7 @@ To give a new place from `progress.json` a picture, run `tools/prepare_map_art.p
 
 To give a chapter a picture, run `tools/prepare_story_art.py picture.png scene "Chapter title"`. The page finds `art/scene/chapter-title.webp` by itself.
 
-That tool puts one picture above each chapter. For another from the same chapter, run it with a title of its own and add `{ "chapter": "", "title": "", "caption": "", "alt": "" }` to `moments` in `world.json`. It shows below the chapter's text.
+That tool puts one picture above each chapter. For another from the same chapter, run it with a title of its own and add `{ "chapter": "", "title": "", "caption": "", "alt": "" }` to `moments` in `world.json`. It shows below the chapter's text. For a GIF, follow the note at the top of the tool.
 
 To add a character the party has met, add `{ "name": "", "role": "", "about": "" }` to `met` in `world.json`, then run `tools/prepare_story_art.py picture.png character "Name"`. The mini-map uses the same picture for a person of that name. Say only what the players have already seen.
 

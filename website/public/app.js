@@ -341,7 +341,7 @@
         if (t.kind !== 'character') {
           const icon = el('i', { className: look(t), textContent: t.icon || t.name[0] }), known = t.kind === 'person' && metAs(t.name);
           if (known) {
-            const face = el('img', { src: `art/character/${slug(known.name)}.webp`, alt: '', draggable: false });
+            const face = el('img', { src: `art/character/${slug(known.name)}${known.still ? '-still' : ''}.webp`, alt: '', draggable: false });
             face.onload = () => icon.replaceChildren(face); // the icon stays if there is no picture
           }
           return icon;
@@ -915,18 +915,18 @@
     if (pins.length) show(0);
 
     // Pictures named after a chapter's title or a character's name show up by themselves.
-    const art = (kind, name, alt, width, height) => {
+    const art = (kind, name, alt, width, height, still) => {
       if (!slug(name)) return null;
       const img = el('img', { alt, loading: 'lazy', width, height, src: `art/${kind}/${slug(name)}.webp` });
       img.onerror = () => img.remove();
-      return img;
+      return still ? el('picture', {}, el('source', { srcset: `art/${kind}/${slug(name)}-still.webp`, media: '(prefers-reduced-motion: reduce)' }), img) : img;
     };
-    $('folk').append(...(w.met || []).map(m => el('article', {}, art('character', m.name, `Portrait of ${m.name}`, 720, 960),
-      el('div', {}, el('h3', { textContent: m.name }), m.role && el('b', { textContent: m.role }), el('p', { textContent: m.about })))));
+    $('folk').append(...(w.met || []).map(m => el('article', {}, art('character', m.name, `Portrait of ${m.name}`, 720, 960, m.still),
+      el('div', {}, el('h3', { textContent: m.name }), m.role && el('b', { textContent: m.role }), m.about && el('p', { textContent: m.about })))));
     $('chapters').append(...(w.story || []).map(s => el('article', {}, s.title && el('h3', { textContent: s.title }), art('scene', s.title, `An illustration of “${s.title}”`, 1200, 800),
       ...s.text.split(/\n\s*\n/).map(t => el('p', { textContent: t.trim() })),
       // More pictures of the same chapter come after its text.
-      ...(w.moments || []).filter(m => slug(m.chapter) === slug(s.title)).map(m => el('figure', {}, art('scene', m.title, m.alt || m.caption, 1200, 800), el('figcaption', { textContent: m.caption }))))));
+      ...(w.moments || []).filter(m => slug(m.chapter) === slug(s.title)).map(m => el('figure', {}, art('scene', m.title, m.alt || m.caption, 1200, 800, m.still), el('figcaption', { textContent: m.caption }))))));
     $('pics').append(...(w.gallery || []).map(g => el('figure', { className: g.wide ? 'wide' : '' }, picture(g.image, g.still, g.caption), el('figcaption', { textContent: g.caption }))));
   };
 
