@@ -37,6 +37,7 @@ JEFF, MAEGEN = "Jeff Ironwood-Hunt", "Maegen"
 def scene(**changes):
     result = {
         "scene": "The river hums.", "recap": "It began.", "background": [], "party": [],
+        "stat_changes": [], "pack_changes": [],
         "facts_add": [], "facts_retire": [], "secret_notes": "TWIST", "big_moment": False, "chapter": 0,
         "pictures": [], "record": [], "roll_for": [], "chapter_title": "", "chapter_story": "", "places_found": [],
     }
@@ -817,6 +818,92 @@ class PasteOnWindows(unittest.TestCase):
 
     def test_ctrl_v(self):
         self.assertEqual(self.paste("\x16\r", clipboard="from the clipboard"), ["from the clipboard", False])
+
+
+def stat(character, name, change, why=""):
+    return {"character": character, "stat": name, "change": change, "why": why}
+
+
+def thing(character, item, carried=True, note=""):
+    return {"character": character, "item": item, "note": note, "carried": carried}
+
+
+class StatsAndPacks(Table):
+    def changes(self, stats=(), packs=(), user="erika"):
+        """Close a round in which only one person acted, with these changes."""
+        self.replies = [scene(stat_changes=list(stats), pack_changes=list(packs))]
+        self.says(user, "I act")
+        self.discord.posts.clear()
+        self.says(user, "!go")
+        self.assertEqual(self.replies, [])
+        return self.discord.posts[1:]
+
+    def test_the_story_changes_them(self):
+        self.begin()
+        said = self.changes(
+            [stat("Erika", "spirit", -2, "the cold river"), stat("Erika", "sparks", 9), stat("", "hearth", 1, "soup"),
+             stat("Erika", "luck", 1), stat("Nobody", "spirit", 1)],
+            [thing("Erika", "Brass key", note="Warm"), thing("Erika", "mortar and pestle", False),
+             thing("Erika", "Charms and talismans", note="One is humming"), thing("Erika", "Never had it", False)])
+        self.assertEqual(said, [
+            "**Erika:** Spirit 5 → 3 (the cold river), Sparks 1 → 3, now has Brass key, no longer has Mortar and pestle\n"
+            "**Everyone:** Hearth 3 → 4 (soup)"])
+        self.game = self.new_game()  # as after a restart
+        self.discord.posts.clear()
+        self.says("erika", "!sheet")
+        sheet_text = self.discord.posts[-1]
+        for part in ("Spirit ●●●○○ 3/5", "- Brass key: Warm", "- Charms and talismans: One is humming", "4/10"):
+            self.assertIn(part, sheet_text)
+        self.assertNotIn("Mortar", sheet_text)
+        self.assertIn('"spirit": 3', self.game.scene_prompt({}, [], False))
+
+    def test_nobody_loses_anything_while_away(self):
+        self.begin()
+        said = self.changes([stat("William", "spirit", -1), stat("Maegen", "sparks", 1)],
+                            [thing("William", "Mandolin", False), thing("Maegen", "Lantern")])
+        self.assertEqual(said, ["**Maegen:** Sparks 1 → 2, now has Lantern"])
+
+    def test_numbers_stay_in_range_and_quiet_scenes_say_nothing(self):
+        self.begin()
+        self.assertEqual(self.changes([stat("Erika", "spirit", 3)], [thing("Erika", "Herbal satchel")]), [])
+        self.changes([stat("Erika", "spirit", -40)])
+        self.assertEqual(self.changes([stat("Erika", "spirit", -1)]), [])
+        self.says("erika", "!sheet")
+        self.assertIn("○○○○○ 0/5", self.discord.posts[-1])
+
+    def test_anyone_can_look(self):
+        self.game.tick()
+        self.says("visitor", "!party")
+        for name in ("Jeff", "Erika", "William", "Quinlan", "Maegen"):
+            self.assertIn(f"**{name}** · Spirit 5/5 · Sparks 1/3 · Pack: ", self.discord.posts[-1])
+        self.says("visitor", "!inventory quin")
+        self.assertIn("- Grapevine staff: Wrapped in vines", self.discord.posts[-1])
+        self.says("visitor", "!sheet bob")
+        self.assertIn("!party", self.discord.posts[-1])
+
+    def test_website_gets_them_before_the_story_starts(self):
+        self.config["sheets_key"] = "k"
+        self.game.tick()
+        now = self.shown[-1]
+        self.assertEqual(sorted(now["party"]), ["erika", "jeff", "maegen", "quinlan", "william"])
+        self.assertEqual(now["party"]["maegen"], {"spirit": 5, "sparks": 1, "pack": []})
+        self.assertEqual([(s["id"], s["name"], s["max"]) for s in now["stats"]], [("spirit", "Spirit", 5), ("sparks", "Sparks", 3)])
+        self.assertEqual((now["shared"][0]["name"], now["shared"][0]["value"], now["shared"][0]["max"]), ("Hearth", 3, 10))
+        self.assertNotIn("guide", json.dumps(now))
+
+    def test_an_older_save_and_a_campaign_without_stats(self):
+        self.begin()
+        file = self.data / "state.json"
+        old = json.loads(file.read_text(encoding="utf-8"))
+        del old["sheets"], old["shared"]
+        file.write_text(json.dumps(old), encoding="utf-8")
+        self.game = self.new_game()
+        self.assertEqual(self.changes([stat("Erika", "spirit", -1)]), ["**Erika:** Spirit 5 → 4"])
+        plain = {k: v for k, v in CAMPAIGN.items() if k not in ("stats", "shared", "packs")}
+        self.game.campaign = plain
+        self.assertEqual(self.changes([stat("Erika", "spirit", -1)], [thing("Erika", "Rope")]), ["**Erika:** now has Rope"])
+        self.says("erika", "!sheet")
+        self.assertIn("- Rope", self.discord.posts[-1])
 
 
 class WebsiteOnly(Table):

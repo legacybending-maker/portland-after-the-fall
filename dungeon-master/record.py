@@ -15,7 +15,7 @@ def path(campaign, begun):
     return f"records/{campaign}-{begun}.md"
 
 
-def render(title, state, secret_notes):
+def render(title, state, secret_notes, sheets=""):
     """The whole record as a Markdown document."""
     def bullets(lines):
         return "\n".join(f"- {line}" for line in lines)
@@ -27,6 +27,7 @@ def render(title, state, secret_notes):
             f"{e['text']} (chapter {e['chapter']}, {e['date']})" for e in state["record"] if e["kind"] == kind)))
     sections += [
         ("The party now", bullets(f"**{name}:** {status}" for name, status in state["party"].items())),
+        ("Stats and packs", sheets),
         ("Places reached", bullets(f"**{p['name']}:** {p['about']}" for p in state["places"])),
         ("Saved facts", bullets(f"{f['text']} ({f['label']})" for f in state["facts"])),
         ("The dungeon master's private notes", secret_notes),

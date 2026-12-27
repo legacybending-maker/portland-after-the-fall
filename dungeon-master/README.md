@@ -41,6 +41,7 @@ Type `!play` and a name in `#story` to take a character, such as `!play Erika`. 
 | `!away` | Stops waiting for you until you next post |
 | `!around` or `!wait` | Always plays around you, or waits for you again |
 | `!go` | Moves on now with whoever has acted |
+| `!sheet`, `!sheet Erika`, `!party` | Your stats and pack, someone else's, or everyone's |
 | `!recap`, `!status`, `!help` | The story so far, who has acted, and these commands |
 
 Turns sent from the campaign website count too. They arrive in `#story` through a Discord webhook named after the character. Someone who has only played there can still type `!play` later and keep their character.
@@ -49,9 +50,20 @@ Turns sent from the campaign website count too. They arrive in `#story` through 
 
 A round closes two minutes after the last awaited player acts, or at the daily cutoff. If nobody acts, the story holds.
 
-**Dice** come up now and then, when a surprise would be fun. The dungeon master asks someone by name, and their first roll after that counts. Bold or funny ideas improve the odds, and there are no sheets or modifiers. If someone doesn't roll before the round closes, it's rolled for them.
+**Dice** come up now and then, when a surprise would be fun. The dungeon master asks someone by name, and their first roll after that counts. Bold or funny ideas improve the odds, and there are no modifiers to add up. If someone doesn't roll before the round closes, it's rolled for them.
 
 **Nobody holds up the game.** Rounds never wait for Maegen, but her action counts whenever she posts in time. Anyone who misses two rounds in a row stops being waited for until they post. Characters whose players are away do something small and fitting in the background. When the player returns, the bot tells them what it was, and they can change it.
+
+## Stats and packs
+
+The dungeon master keeps these, and nobody else has to. They show on the website's play page and with `!sheet` or `!party`, and a short line after a scene says what changed.
+
+- **Spirit** (0 to 5) is how much you have left in you. At zero you're out of the action for a while, never dead.
+- **Sparks** (0 to 3) are earned by brave, kind or ridiculous moments. Say in your turn that you spend one, and that moment goes your way whatever the die says.
+- **Pack** is what you carry. Everyday gear is assumed.
+- **Hearth** (0 to 10) belongs to everyone, and is how strong your community is.
+
+Someone whose player is away never loses anything. The names, sizes, meanings and starting packs are in the campaign's `campaign.json`. `about` is what players read, and `guide` is what the dungeon master follows. Change a `name` whenever you like, but keep the `id`, because the saved game uses it.
 
 ## Your character, in your words
 
@@ -98,7 +110,7 @@ Everything about this campaign is in [campaigns/portland-after-the-fall](campaig
 
 | File | What it holds |
 | --- | --- |
-| `campaign.json` | Where the characters are, who rounds never wait for, channel names, the art style, and the GitHub repositories for the website and the record. Leave a repository out to go without it. |
+| `campaign.json` | Where the characters are, who rounds never wait for, channel names, the stats and starting packs, the art style, and the GitHub repositories for the website and the record. Leave a repository out to go without it. |
 | `guidance.md` | The tone and house rules for the dungeon master |
 | `world.md` | What everyone knows about the setting |
 

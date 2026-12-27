@@ -43,6 +43,8 @@ SCENE_SCHEMA = _object(
     recap=TEXT,
     background=_list(character=TEXT, event=TEXT),
     party=_list(character=TEXT, status=TEXT),
+    stat_changes=_list(character=TEXT, stat=TEXT, change={"type": "integer"}, why=TEXT),
+    pack_changes=_list(character=TEXT, item=TEXT, note=TEXT, carried={"type": "boolean"}),
     facts_add=_list(
         label={"type": "string", "enum": ["established", "rumor", "theory"]}, text=TEXT
     ),
