@@ -10,7 +10,7 @@ To give a new place from `progress.json` a picture, run `tools/prepare_map_art.p
 
 To give a chapter a picture, run `tools/prepare_story_art.py picture.png scene "Chapter title"`. The page finds `art/scene/chapter-title.webp` by itself.
 
-To add a character the party has met, add `{ "name": "", "role": "", "about": "" }` to `met` in `world.json`, then run `tools/prepare_story_art.py picture.png character "Name"`. Say only what the players have already seen.
+To add a character the party has met, add `{ "name": "", "role": "", "about": "" }` to `met` in `world.json`, then run `tools/prepare_story_art.py picture.png character "Name"`. The mini-map uses the same picture for a person of that name. Say only what the players have already seen.
 
 Everything else lives in [`public/data/world.json`](public/data/world.json). Keep each place's `id` as it is, because the program refers to places by id.
 
