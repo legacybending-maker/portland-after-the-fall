@@ -22,6 +22,7 @@ import minimap
 import sheets
 import stats
 import table
+import talk
 from claude_dm import ClaudeError
 from discord_api import Discord, DiscordError, split_text
 from github import GitHubError, Repository
@@ -51,6 +52,7 @@ class FakeDiscord:
     def __init__(self, table):
         self.table, self.messages, self.posts, self.ticks, self.fail = table, [], [], [], False
         self.elsewhere, self.closed = [], []
+        self.added, self.replied_to, self.who, self.asked_who = [], [], {}, 0
 
     def latest_message_id(self, channel):
         return self.messages[-1]["id"] if self.messages else "0"
@@ -58,7 +60,7 @@ class FakeDiscord:
     def messages_after(self, channel, message_id):
         return [dict(m) for m in self.messages if int(m["id"]) > int(message_id)]
 
-    def post(self, channel, text, nonce=None):
+    def post(self, channel, text, nonce=None, reply_to=None):
         if self.fail:
             raise DiscordError("down", 503)
         if channel in self.closed:
@@ -67,10 +69,21 @@ class FakeDiscord:
             self.elsewhere.append((channel, text))
             return
         self.posts.append(text)
+        self.replied_to.append(reply_to)
         return self.table.add("bot", text, bot=True)
 
     def react(self, channel, message_id, emoji):
-        self.ticks.append(message_id)
+        if emoji == TICK:
+            self.ticks.append(message_id)
+        else:
+            self.added.append((message_id, emoji))
+
+    def unreact(self, channel, message_id, emoji):
+        self.added.remove((message_id, emoji))
+
+    def reactors(self, channel, message_id, emoji):
+        self.asked_who += 1
+        return self.who[message_id, emoji]
 
 
 class Table(unittest.TestCase):
@@ -87,11 +100,12 @@ class Table(unittest.TestCase):
         self.notes, self.site, self.archive = {}, None, None
         self.sheets, self.sheet_reads = {}, []
         self.shown, self.table_error = [], None
+        self.site_talk = []
         self.game = self.new_game()
 
     def new_game(self):
         return Game(self.discord, self.config, self.data, PARTY, CAMPAIGN, self.notes, self.site, self.archive, ask=self.ask,
-                    read_sheets=self.read_sheets, send_table=self.send_table, now=lambda: self.clock, log=self.logs.append)
+                    read_sheets=self.read_sheets, send_table=self.send_table, read_talk=self.read_talk, now=lambda: self.clock, log=self.logs.append)
 
     def read_sheets(self, address, key=""):
         self.sheet_reads.append(key)
@@ -103,6 +117,11 @@ class Table(unittest.TestCase):
         if self.table_error:
             raise self.table_error
         self.shown.append(json.loads(json.dumps(contents)))
+
+    def read_talk(self, address, key, after):
+        if isinstance(self.site_talk, Exception):
+            raise self.site_talk
+        return [e for e in self.site_talk if e["n"] > after]
 
     def ask(self, prompt, schema, folder, model):
         self.prompts.append(prompt)
@@ -934,6 +953,163 @@ class StatsAndPacks(Table):
         self.assertIn("- Rope", self.discord.posts[-1])
 
 
+def said(n, to, who, emoji="", text="", gone=False):
+    return {"n": n, "to": to, "who": who, "emoji": emoji, "text": text, "gone": gone}
+
+
+class Talking(Table):
+    """Reactions and replies between players."""
+
+    def setUp(self):
+        super().setUp()
+        self.config["sheets_key"] = "k"
+
+    def reply(self, user, text, above):
+        message = self.add(user, text)
+        message.update(type=19, referenced_message=above)
+        self.game.tick()
+        return message
+
+    def talk(self):
+        return self.shown[-1]["talk"]
+
+    def test_a_reply_in_discord_is_chat(self):
+        self.begin("jeff", "erika")
+        turn = self.says("erika", "I climb the crane")
+        chat = self.reply("jeff", "Mind the rust!", turn)
+        more = self.reply("erika", "You mind it", chat)
+        self.assertEqual([a[0] for a in self.discord.added], [chat["id"], more["id"]])
+        self.assertEqual(self.talk(), {turn["id"]: {"reactions": [], "replies": [
+            {"who": "jeff", "text": "Mind the rust!"}, {"who": "erika", "text": "You mind it"}]}})
+        self.assertEqual(self.shown[-1]["waiting"], ["jeff"])
+        self.game = self.new_game()  # as after a restart
+        self.later(60)
+        self.assertEqual(self.prompts, [], "still waiting for Jeff")
+        self.says("jeff", "!go")
+        self.assertIn("I climb the crane", self.prompts[-1])
+        self.assertNotIn("Mind the rust", self.prompts[-1])
+        self.assertNotIn("You mind it", self.prompts[-1])
+        late = self.reply("jeff", "Told you", turn)
+        chat["content"] = "Mind the gap!"
+        self.discord.messages.remove(more)
+        self.game.tick()
+        self.assertEqual([r["text"] for r in self.talk()[turn["id"]]["replies"]], ["Mind the gap!", "Told you"])
+        self.assertNotIn(late["id"], self.discord.ticks)
+
+    def test_replies_that_are_still_turns(self):
+        self.begin("jeff", "erika")
+        opening = self.discord.messages[-1]
+        first = self.says("erika", "I climb")
+        self.reply("erika", "and wave", first)
+        self.reply("jeff", "I follow", opening)
+        self.assertEqual([t["text"] for t in self.shown[-1]["rounds"][-1]["turns"]], ["I climb", "and wave", "I follow"])
+        self.replies = [{"answer": "Very."}]
+        self.reply("jeff", "? is it high", first)
+        self.assertIn("is it high", self.prompts[-1])
+        self.reply("visitor", "hello", first)
+        self.assertIn("Welcome!", self.discord.posts[-1])
+
+    def test_an_update_keeps_turns_already_taken(self):
+        self.begin("jeff", "erika")
+        turn = self.says("erika", "I climb")
+        reply = self.says("jeff", "I hold the ladder")
+        reply.update(type=19, referenced_message=turn)
+        self.game.tick()
+        self.assertEqual(len(self.shown[-1]["rounds"][-1]["turns"]), 2)
+
+    def test_reactions_in_discord(self):
+        self.begin("jeff", "erika")
+        turn = self.says("erika", "I climb")
+        turn["reactions"] = [
+            {"emoji": {"id": None, "name": "😂"}, "count": 3, "me": True},
+            {"emoji": {"id": None, "name": TICK}, "count": 1, "me": True},
+            {"emoji": {"id": "5", "name": "family"}, "count": 1},
+            {"emoji": {"id": None, "name": "👍"}, "count": 1, "me": True}]
+        self.discord.who[turn["id"], "😂"] = ["bot", "jeff", "stranger"]
+        self.game.tick()
+        self.game.tick()
+        self.assertEqual(self.talk(), {turn["id"]: {"reactions": [{"emoji": "😂", "who": ["jeff"]}], "replies": []}})
+        self.assertEqual(self.discord.asked_who, 1, "asked only when the count changes")
+        del turn["reactions"]
+        self.game.tick()
+        self.assertEqual(self.talk(), {})
+
+    def test_the_websites_side(self):
+        self.begin("jeff", "erika")
+        turn = self.says("erika", "I climb")
+        number = turn["id"]
+        self.site_talk = [
+            said(1, number, "quinlan", "😂"), said(2, number, "jeff", "😂"), said(3, number, "quinlan", text="Ha!"),
+            said(4, number, "nobody", "👍"), said(5, "../9", "jeff", "👍"), said(6, number, "jeff", TICK)]
+        self.game.tick()
+        self.game = self.new_game()
+        self.game.tick()
+        self.assertEqual(set(self.discord.added), {(number, "😂")})
+        self.assertEqual((self.discord.posts, self.discord.replied_to[-1]), (["💬 **Quinlan:** Ha!"], number))
+        self.assertEqual(self.talk(), {}, "the website has its own already")
+        self.discord.added = [(number, "😂")]
+        self.site_talk.append(said(7, number, "quinlan", "😂", gone=True))
+        self.game.tick()
+        self.assertEqual(len(self.discord.added), 1, "Jeff's is still there")
+        self.site_talk.append(said(8, number, "jeff", "😂", gone=True))
+        self.game.tick()
+        self.assertEqual(self.discord.added, [])
+        self.reply("jeff", "Good one", self.discord.messages[-1])
+        self.assertEqual(self.talk()[number]["replies"], [{"who": "jeff", "text": "Good one"}])
+        self.assertEqual(self.shown[-1]["waiting"], ["jeff"])
+
+    def test_problems_never_hold_up_the_game(self):
+        self.begin("jeff", "erika")
+        self.site_talk = SheetsError("The website answered 404", 404)
+        self.says("erika", "I climb")
+        self.assertEqual([line for line in self.logs if "Reactions" in line], [])
+        self.site_talk = SheetsError("The website answered 500", 500)
+        self.later(6)
+        self.later(6)
+        self.assertEqual(len([line for line in self.logs if "Reactions" in line]), 1)
+        self.says("jeff", "I follow")
+        self.later(3)
+        self.assertEqual(len(self.prompts), 1)
+
+    def test_over_http(self):
+        seen, answers = [], []
+
+        class Handler(BaseHTTPRequestHandler):
+            def answer(self):
+                body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                seen.append((self.command, self.path, self.headers["Authorization"], json.loads(body) if body else None))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps(answers.pop(0)).encode())
+
+            do_GET = do_PUT = do_POST = do_DELETE = answer
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        address = f"http://127.0.0.1:{server.server_port}"
+        two, one = said(2, "7", "jeff", "👍"), said(1, "7", "erika", text="Ha!")
+        answers += [{"talk": [two, one]}, {"nothing": 1}, [{"id": "5"}], None, None, {"id": "8"}]
+        self.assertEqual(talk.read(address, "k", 0), [one, two])
+        with self.assertRaises(SheetsError):
+            talk.read(address, "k", 2)
+        discord = Discord("t", api=address)
+        self.assertEqual(discord.reactors("1", "7", "👍"), ["5"])
+        discord.react("1", "7", "../x")
+        discord.unreact("1", "7", "👍")
+        discord.post("1", "Ha!", "talk-1", reply_to="7")
+        thumb = "/channels/1/messages/7/reactions/%F0%9F%91%8D"
+        self.assertEqual([s[:3] for s in seen], [
+            ("GET", "/api/talk?after=0", "Bearer k"), ("GET", "/api/talk?after=2", "Bearer k"),
+            ("GET", thumb + "?limit=100", "Bot t"), ("PUT", "/channels/1/messages/7/reactions/..%2Fx/@me", "Bot t"),
+            ("DELETE", thumb + "/@me", "Bot t"), ("POST", "/channels/1/messages", "Bot t")])
+        self.assertEqual(seen[-1][3]["message_reference"], {"message_id": "7", "fail_if_not_exists": False})
+
+
 def mark(kind, name, x, y, icon="", w=1, h=1):
     return {"kind": kind, "name": name, "x": x, "y": y, "icon": icon, "w": w, "h": h}
 
@@ -1030,24 +1206,24 @@ class WebsiteOnly(Table):
         self.assertEqual((sorted(now["waiting"]), now["to_roll"]), (["jeff", "quinlan"], {"quinlan": "to climb"}))
         self.assertEqual([s["writing"] for s in self.shown[-2:]], [True, False])
         self.game.state["retry_at"] = self.clock + 30
-        self.website("Quinlan", "? how old is it")
+        question = self.website("Quinlan", "? how old is it")
         self.assertEqual(self.shown[-1]["rounds"][-1]["answers"],
-                         [{"asked": [{"who": "quinlan", "text": "how old is it"}], "answer": ""}])
+                         [{"asked": [{"who": "quinlan", "text": "how old is it", "id": question["id"]}], "answer": ""}])
         self.replies = [{"answer": "Very old."}]
         self.later(1)
         self.website("Quinlan", f"{TICK} rolled **17** on a d20")
-        self.website("Quinlan", "I become a heron")
+        turn = self.website("Quinlan", "I become a heron")
         now = self.shown[-1]
         self.assertEqual(now["rounds"][-1], {
-            "number": 1, "scene": "A bell rings.", "turns": [{"who": "quinlan", "text": "I become a heron"}],
+            "number": 1, "scene": "A bell rings.", "turns": [{"who": "quinlan", "text": "I become a heron", "id": turn["id"]}],
             "rolls": {"quinlan": 17},
-            "answers": [{"asked": [{"who": "quinlan", "text": "how old is it"}], "answer": "Very old."}]})
+            "answers": [{"asked": [{"who": "quinlan", "text": "how old is it", "id": question["id"]}], "answer": "Very old."}]})
         self.assertEqual((now["waiting"], now["to_roll"]), (["jeff"], {}))
         self.replies = [scene(scene="Up it flies.", background=[{"character": JEFF, "event": "Held the rope."}])]
         self.website("Quinlan", "!go")
         now = self.shown[-1]
         self.assertEqual([r["scene"] for r in now["rounds"]], ["A bell rings.", "Up it flies."])
-        self.assertEqual(now["rounds"][0]["turns"], [{"who": "quinlan", "text": "I become a heron"}])
+        self.assertEqual(now["rounds"][0]["turns"], [{"who": "quinlan", "text": "I become a heron", "id": turn["id"]}])
         self.assertEqual(now["background"], {"jeff": ["Held the rope."]})
         self.website("Quinlan", "!skip")
         self.assertTrue(self.shown[-1]["players"]["quinlan"]["skipping"])
