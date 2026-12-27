@@ -192,7 +192,8 @@
       const whole = (v, least, most) => Number.isInteger(v) && v >= least && v <= most;
       if (!map || !whole(map.cols, 3, 16) || !whole(map.rows, 3, 16)) return null;
       const { cols, rows } = map, plan = el('div', { className: 'plan' }), key = el('ul');
-      const things = list(map.things).filter(t => whole(t?.x, 0, cols - 1) && whole(t?.y, 0, rows - 1) && (t.kind === 'character' ? names[t.who] : t.name));
+      const order = ['character', 'person', 'exit', 'hazard', 'place'];
+      const things = list(map.things).filter(t => order.includes(t?.kind) && whole(t?.x, 0, cols - 1) && whole(t?.y, 0, rows - 1) && (t.kind === 'character' ? names[t.who] : t.name));
       if (!things.length) return null;
       const ground = Array.from({ length: rows }, (_, y) => Array.from({ length: cols }, (_, x) => {
         const letter = String(list(map.ground)[y] || '')[x];
@@ -204,23 +205,35 @@
       const third = (at, of, words) => words[Math.min(2, Math.floor(at / of * 3))];
       const spot = t => [third(t.y, rows, ['north', '', 'south']) + third(t.x, cols, ['west', '', 'east'])].map(w => w ? `in the ${w}` : 'in the middle')[0];
       const span = (v, room) => Math.min(whole(v, 1, 16) ? v : 1, room);
+      const look = t => t.kind === 'place' ? 'spot' : t.kind; // the big map has the class name "place"
       const mark = t => {
-        if (t.kind !== 'character') return el('i', { className: t.kind === 'place' ? 'spot' : 'person', textContent: t.icon || t.name[0] });
+        if (t.kind !== 'character') return el('i', { className: look(t), textContent: t.icon || t.name[0] });
         const c = characters.find(c => c.id === t.who), img = el('img', { src: c.portraitStill || c.portrait, alt: '' });
         img.style.borderColor = c.colour;
         return img;
       };
-      const order = ['character', 'person', 'place'];
+      const stands = t => t.kind === 'character' || t.kind === 'person';
+      const taken = new Set(things.filter(stands).map(t => `${t.x},${t.y}`));
       things.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).forEach(t => {
-        const node = mark(t), big = t.kind === 'place';
-        node.style.gridArea = `${t.y + 1} / ${t.x + 1} / span ${big ? span(t.h, rows - t.y) : 1} / span ${big ? span(t.w, cols - t.x) : 1}`;
-        plan.append(node);
+        const wide = stands(t) ? 1 : span(t.w, cols - t.x), tall = stands(t) ? 1 : span(t.h, rows - t.y);
+        const place = (node, x, y, w, h) => { node.style.gridArea = `${y + 1} / ${x + 1} / span ${h} / span ${w}`; plan.append(node); };
+        if (stands(t)) return place(mark(t), t.x, t.y, 1, 1);
+        // The outline covers the whole thing. Its icon goes where nobody stands, so neither hides the other.
+        const squares = Array.from({ length: wide * tall }, (_, i) => [t.x + i % wide, t.y + Math.floor(i / wide)]);
+        const free = squares.find(([x, y]) => !taken.has(`${x},${y}`));
+        place(el('b', { className: `area ${look(t)}` }), t.x, t.y, wide, tall);
+        if (!free) return;
+        taken.add(String(free));
+        place(el('i', { textContent: t.icon || t.name[0] }), ...free, 1, 1);
+      });
+      things.forEach(t => {
         key.append(el('li', {}, mark(t), el('span', { textContent: names[t.who] || t.name })));
       });
       plan.setAttribute('role', 'img');
       plan.setAttribute('aria-label', `Map, north at the top. ${things.map(t => `${names[t.who] || t.name} is ${spot(t)}.`).join(' ')}`);
       const used = [...new Set(ground.flat())].map(letter => [letter, game?.ground?.[letter]?.name]).filter(([, name]) => name);
-      return el('figure', { className: 'minimap' }, map.name && el('figcaption', { textContent: map.name }), plan, key,
+      return el('figure', { className: 'minimap' }, map.name && el('figcaption', { textContent: map.name }),
+        el('p', { className: 'compass', textContent: `North is up. ${map.scale || ''}`.trim() }), plan, key,
         used.length && el('ul', { className: 'grounds' }, ...used.map(([letter, name]) => {
           const swatch = el('i', { innerHTML: terrain([[letter]]) });
           return el('li', {}, swatch, el('span', { textContent: name }));
