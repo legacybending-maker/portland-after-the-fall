@@ -14,7 +14,9 @@ from pathlib import Path
 
 import art
 import claude_dm
+import journal
 import minimap
+import party_table
 import record
 import sheets
 import stats
@@ -43,6 +45,7 @@ RETRY_MINUTES = (5, 15, 30, 60)
 # Waiting won't fix these. Someone has to sign in to Claude again or repair the install.
 NEEDS_A_PERSON = re.compile(r"logged in|/login|authenticat|oauth|Run Setup", re.IGNORECASE)
 SAVES_KEPT = 30
+LIMIT_TOLD_EVERY = 12 * 3600
 PICTURES_PER_ROUND = 2
 SHEETS_EVERY_SECONDS = 300
 SHEETS_SETTLE_SECONDS = 300  # lets a player finish writing before a portrait is made
@@ -70,6 +73,7 @@ Reply or react to another player's message and it's just between the players. It
 **Your character**
 `!sheet` your stats and what you carry, `!sheet Name` someone else's, `!party` everyone's
 The dungeon master keeps these up to date, so there's nothing to write down.
+`!notes` what your character has written down in the story. To add something, write it in a turn, like "I note down the ferry times"
 
 **Anytime**
 `!map` where everyone is, `!recap` the story so far, `!status` who has acted, `!go` move on now, `!start` begin the story"""
@@ -104,6 +108,7 @@ def new_state():
         "shared": {},  # the same for the numbers the whole party has in common
         "shared_last": {},  # and why each of those last changed
         "reasons_kept": True,  # false for a game from before the reasons were saved
+        "journals": {},  # character -> what they have written down in the story
         "facts": [],
         "next_fact": 1,
         "scenes": [],
@@ -116,6 +121,7 @@ def new_state():
         "late_edits": [],  # turns changed after the scene that used them was written
         "talk_seen": 0,  # the last reaction or reply taken from the website
         "site_reactions": {},  # message -> emoji -> who chose it on the website
+        "party_table": {},  # chat and notes -> website entry -> its Discord message and a mark of its text
         "story": [],  # for the website: one entry per chapter
         "places": [],  # for the website: where the party has been
         "pictured": [],  # names of what an art prompt has been posted for
@@ -132,6 +138,7 @@ def new_state():
         "retry_at": 0,
         "told_about_failure": False,
         "calls": [],
+        "told_about_limit": 0,  # when players last heard that the day's calls were used up
         "go": False,  # someone asked to move on now
         "start_wanted": False,  # someone asked to start, and Claude hasn't managed it yet
     }
@@ -213,7 +220,7 @@ def load_notes(folder="", scrambled=None):
 
 class Game:
     def __init__(self, discord, config, data, characters, campaign, notes=None, site=None, archive=None,
-                 ask=claude_dm.ask, read_sheets=sheets.read, send_table=table.send, read_talk=talk.read,
+                 ask=claude_dm.ask, read_sheets=sheets.read, send_table=table.send, read_talk=talk.read, read_party=party_table.read,
                  now=time.time, log=print):
         self.discord = discord
         self.config = config
@@ -235,6 +242,7 @@ class Game:
         self.table_trouble = None
         self.open_turns = []  # the open round's turns: name, text, message id, from the website
         self.talk = talk.Talk(self, read_talk)
+        self.party_table = party_table.PartyTable(self, read_party)
         self.now = now
         self.log = log
         self.channel = config["channel_id"]
@@ -272,8 +280,11 @@ class Game:
         """Messages from people, whether typed on Discord or sent from the website."""
         return [
             m for m in self.discord.messages_after(self.channel, message_id)
-            if self.sender(m) and m.get("type", 0) in ORDINARY_MESSAGE_TYPES
+            if self.sender(m) and self.is_ordinary(m)
         ]
+
+    def is_ordinary(self, message):
+        return message.get("type", 0) in ORDINARY_MESSAGE_TYPES
 
     def queue(self, text):
         self.state["outbox"] += [
@@ -356,7 +367,7 @@ class Game:
             state["cursor"] = message["id"]
             go = self.notice(message) or go
             self.save()
-        if state["questions"] and self.may_call():
+        if state["questions"] and self.may_play():
             self.answer_questions()
         actions = {}
         if state["started"]:
@@ -364,10 +375,11 @@ class Game:
             actions = self.turns_in(messages)
             self.tick_off(messages)
             self.maybe_close(actions, messages, go)
-        elif state["start_wanted"] and self.may_call():
+        elif state["start_wanted"] and self.may_play():
             self.play({}, state["cursor"])
         self.update_words(SHEETS_EVERY_SECONDS)
         self.talk.update()
+        self.party_table.update()
         self.show_table(actions if state["round_start"] == since else {})
         self.update_portraits()
         self.publish()
@@ -518,6 +530,8 @@ class Game:
             self.say(self.status())
         elif word == "map":
             self.show_maps(self.say)
+        elif word in ("notes", "journal"):
+            self.say(self.notes_for(rest, name))
         elif word in ("sheet", "stats", "pack", "inventory", "party"):
             self.say(self.sheet_for("all" if word == "party" else rest, name))
         elif not player:
@@ -606,6 +620,10 @@ class Game:
             return "I don't know who that is. Try `!party` to see everyone."
         return stats.describe_party(self.state, self.campaign, self.characters)
 
+    def notes_for(self, wanted, name):
+        target = self.match(wanted) if wanted.strip() else name
+        return journal.describe(self.state, target) if target else "Whose notes? Try `!notes` and a character's name."
+
     def status(self):
         if not self.state["started"]:
             joined = ", ".join(self.played()) or "nobody yet"
@@ -643,7 +661,7 @@ class Game:
             pause = max(pause, ONLY_ROLLED_SECONDS)
         settled = now - last >= pause
         everyone = settled and not self.waiting_on(actions)
-        if (everyone or state["go"] or now >= state["deadline"]) and self.may_call():
+        if (everyone or state["go"] or now >= state["deadline"]) and self.may_play():
             self.play(actions, messages[-1]["id"] if messages else state["cursor"])
 
     def may_call(self):
@@ -651,6 +669,25 @@ class Game:
         now = self.now()
         self.state["calls"] = [t for t in self.state["calls"] if now - t < 86400]
         return now >= self.state["retry_at"] and len(self.state["calls"]) < self.config["max_calls_per_day"]
+
+    def may_play(self):
+        """The same, for something players are waiting on. They hear about it if the daily limit is in the way."""
+        if self.may_call():
+            return True
+        state, now, limit = self.state, self.now(), self.config["max_calls_per_day"]
+        if now >= state["retry_at"] and now - state["told_about_limit"] >= LIMIT_TOLD_EVERY:
+            state["told_about_limit"] = now
+            self.save()
+            self.log(f"Claude has been asked {limit} times in 24 hours, which is the limit in config.json "
+                     "(max_calls_per_day). The game waits until that eases.")
+            when = ""
+            if limit > 0:
+                frees = datetime.fromtimestamp(state["calls"][-limit] + 86400)
+                when = f" around {frees.strftime('%I:%M %p').lstrip('0')}"
+            self.say(f"The dungeon master has reached today's limit and will carry on by itself{when}. "
+                     "Everything you've written is safe. Whoever runs the game can raise the limit: "
+                     "it's `max_calls_per_day` in config.json.")
+        return False
 
     def ask_claude(self, prompt, schema):
         self.state["calls"].append(self.now())
@@ -722,6 +759,7 @@ class Game:
         changes = stats.apply(
             state, self.campaign, self.characters, absent, result["stat_changes"], result["pack_changes"],
             state["round"] + 1)
+        changes += journal.add(state, self.characters, result["journal"], state["round"] + 1)
         state["maps"] = minimap.tidy(
             result["maps"], state["maps"], state["known_maps"], self.characters, self.campaign.get("map_icons", {}))
         state["known_maps"] = minimap.remember(state["known_maps"], state["maps"])
@@ -792,7 +830,8 @@ class Game:
         turns = self.open_turns if actions else []
         contents = table.view(self.state, turns, self.waiting_on(done) if self.state["started"] else [], writing)
         contents.update(stats.view(self.state, self.campaign, self.characters))
-        contents.update(ground=minimap.key(), talk=self.talk.view())
+        contents.update(ground=minimap.key(), talk=self.talk.view(), journal=journal.view(self.state),
+                        **self.party_table.view())
         due = now >= self.table_after
         if not due and (contents == self.table_sent or self.table_trouble):
             return
@@ -1042,6 +1081,7 @@ class Game:
             ("Saved facts", facts),
             ("The party now", party),
             ("Stats and packs now", stats.for_claude(state, self.campaign, self.characters)),
+            ("What characters have written down", journal.for_claude(state)),
             ("The maps you drew for the newest scene", minimap.for_claude(state["maps"])),
             ("Places you have mapped before", minimap.for_claude(
                 [m for m in state["known_maps"] if m["name"] not in [now["name"] for now in state["maps"]]])),

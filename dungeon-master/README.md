@@ -42,6 +42,7 @@ Type `!play` and a name in `#story` to take a character, such as `!play Erika`. 
 | `!around` or `!wait` | Always plays around you, or waits for you again |
 | `!go` | Moves on now with whoever has acted |
 | `!sheet`, `!sheet Erika`, `!party` | Your stats and pack, someone else's, or everyone's |
+| `!notes`, `!notes Quinlan` | What a character has written down in the story |
 | `!map` | The newest map of where everyone is |
 | `!recap`, `!status`, `!help` | The story so far, who has acted, and these commands |
 
@@ -54,6 +55,10 @@ A round closes two minutes after the last awaited player acts, or at the daily c
 **Dice** come up now and then, when a surprise would be fun. The dungeon master asks someone by name, and their first roll after that counts. Bold or funny ideas improve the odds, and there are no modifiers to add up. If someone doesn't roll before the round closes, it's rolled for them.
 
 **Nobody holds up the game.** Rounds never wait for Maegen, but her action counts whenever she posts in time. Anyone who misses two rounds in a row stops being waited for until they post. Characters whose players are away do something small and fitting in the background. When the player returns, the bot tells them what it was, and they can change it.
+
+## The party table
+
+`#table-talk` and the party table on the website's play page are linked. What you write in one shows in the other within about half a minute, and so do edits and deletions. A note shared with the whole party on the website shows there too, marked 📌. Notes kept private or sent to chosen players never do. None of it is a turn, and the dungeon master doesn't read it. In Discord, only messages from people who have picked a character with `!play` go to the website. This needs the website key from setup.
 
 ## Reactions and replies
 
@@ -70,6 +75,8 @@ A map is 18 squares wide and 14 high. Discord shows the 11 columns where everyon
 ## Stats and packs
 
 The dungeon master keeps these, and nobody else has to. They show on the website's play page and with `!sheet` or `!party`, and a short line after a scene says what changed. `!sheet` also says why each number last changed, and so does the website when you click one.
+
+When a character writes something down in a turn, such as "I note down the ferry times", the dungeon master saves it in their journal. Everyone can read it on the website or with `!notes`. Notes that a player types on the website for themselves are separate, and the dungeon master doesn't see them.
 
 - **Spirit** (0 to 5) is how much you have left in you. At zero you're out of the action for a while, never dead.
 - **Sparks** (0 to 3) are earned by brave, kind or ridiculous moments. Say in your turn that you spend one, and that moment goes your way whatever the die says.
@@ -99,7 +106,7 @@ When the party meets someone who matters or finds a new place, a ready-made prom
 - **The website** gets the story so far and newly found places after each round, first names only. It's public, so secrets never go there. If GitHub can't be reached, the game carries on and the program tries again later. Beginning a new story clears the old one from the website.
 - **The record** is kept in the private repository for the dungeon master of a later campaign: the chapters, choices that mattered, people met, how characters changed and threads left open. It holds secrets, so players shouldn't open it. It never holds Discord messages. Each story gets its own file, so nothing is overwritten.
 - **It runs with no window.** Open **Start.bat** any time to see whether it's running and what it last did, and **Stop.bat** to stop it. Stopping affects only this program. If you agreed in setup, it starts by itself when you sign in to Windows.
-- **If it needs you,** it says so. If Claude is signed out, a message appears in `#story`. If the program has to stop, a small Windows message says why.
+- **If it needs you,** it says so. If Claude is signed out, a message appears in `#story`. The same goes for reaching the daily limit on asking Claude. If the program has to stop, a small Windows message says why.
 - **Updating:** open Stop.bat, get the newest ZIP from the project and run Setup.bat. The saved game is kept elsewhere, so it isn't affected.
 - **A new story:** run Setup.bat again. It offers to put the current story away.
 

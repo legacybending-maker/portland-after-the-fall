@@ -22,19 +22,27 @@ RETRY_SECONDS = 300
 
 def read(address, key, after):
     """What was said on the website since the numbered entry, oldest first."""
-    request = urllib.request.Request(f"{address.rstrip('/')}/api/talk?after={int(after)}")
+    try:
+        found = fetch(address, f"/api/talk?after={int(after)}", key)["talk"]
+        return sorted((e for e in found if isinstance(e["n"], int)), key=lambda e: e["n"])
+    except (KeyError, TypeError):
+        raise SheetsError("The website's answer made no sense") from None
+
+
+def fetch(address, path, key):
+    """Get something that the website shares only with the program."""
+    request = urllib.request.Request(address.rstrip("/") + path)
     request.add_header("User-Agent", "private-family-game")
     # Unredirected, so the key can't follow a redirect to another site.
     request.add_unredirected_header("Authorization", "Bearer " + key)
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
-            found = json.loads(response.read(1_000_000))["talk"]
-        return sorted((e for e in found if isinstance(e["n"], int)), key=lambda e: e["n"])
+            return json.loads(response.read(1_000_000))
     except urllib.error.HTTPError as error:
         raise SheetsError(f"The website answered {error.code}", error.code) from None
     except (OSError, http.client.HTTPException) as error:
         raise SheetsError(f"Could not reach the website ({type(error).__name__})") from None
-    except (ValueError, KeyError, TypeError, AttributeError):
+    except ValueError:
         raise SheetsError("The website's answer made no sense") from None
 
 

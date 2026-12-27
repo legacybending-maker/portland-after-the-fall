@@ -19,6 +19,7 @@ import background
 import claude_dm
 import dm
 import minimap
+import party_table
 import sheets
 import stats
 import table
@@ -40,7 +41,7 @@ JEFF, MAEGEN = "Jeff Ironwood-Hunt", "Maegen"
 def scene(**changes):
     result = {
         "scene": "The river hums.", "recap": "It began.", "background": [], "party": [],
-        "stat_changes": [], "pack_changes": [], "maps": [],
+        "stat_changes": [], "pack_changes": [], "journal": [], "maps": [],
         "facts_add": [], "facts_retire": [], "secret_notes": "TWIST", "big_moment": False, "chapter": 0,
         "pictures": [], "record": [], "roll_for": [], "chapter_title": "", "chapter_story": "", "places_found": [],
     }
@@ -52,6 +53,7 @@ class FakeDiscord:
     def __init__(self, table):
         self.table, self.messages, self.posts, self.ticks, self.fail = table, [], [], [], False
         self.elsewhere, self.closed = [], []
+        self.table_talk, self.siblings = [], {}
         self.added, self.replied_to, self.who, self.asked_who = [], [], {}, 0
 
     def latest_message_id(self, channel):
@@ -65,12 +67,33 @@ class FakeDiscord:
             raise DiscordError("down", 503)
         if channel in self.closed:
             raise DiscordError("gone", 404)
+        if channel == "3":
+            self.table_talk.append(self.table.message("bot", text, bot=True))
+            return self.table_talk[-1]
         if channel != "1":
             self.elsewhere.append((channel, text))
             return
         self.posts.append(text)
         self.replied_to.append(reply_to)
         return self.table.add("bot", text, bot=True)
+
+    def sibling(self, channel, name):
+        return self.siblings.get(name)
+
+    def recent(self, channel, count):
+        return [dict(m) for m in self.table_talk[-count:]]
+
+    def mine(self, message_id):
+        found = next((m for m in self.table_talk if m["id"] == message_id), None)
+        if not found:
+            raise DiscordError("gone", 404)
+        return found
+
+    def edit(self, channel, message_id, text):
+        self.mine(message_id)["content"] = text
+
+    def delete(self, channel, message_id):
+        self.table_talk.remove(self.mine(message_id))
 
     def react(self, channel, message_id, emoji):
         if emoji == TICK:
@@ -101,11 +124,13 @@ class Table(unittest.TestCase):
         self.sheets, self.sheet_reads = {}, []
         self.shown, self.table_error = [], None
         self.site_talk = []
+        self.site_party = {"chat": [], "notes": []}
         self.game = self.new_game()
 
     def new_game(self):
         return Game(self.discord, self.config, self.data, PARTY, CAMPAIGN, self.notes, self.site, self.archive, ask=self.ask,
-                    read_sheets=self.read_sheets, send_table=self.send_table, read_talk=self.read_talk, now=lambda: self.clock, log=self.logs.append)
+                    read_sheets=self.read_sheets, send_table=self.send_table, read_talk=self.read_talk,
+                    read_party=self.read_party, now=lambda: self.clock, log=self.logs.append)
 
     def read_sheets(self, address, key=""):
         self.sheet_reads.append(key)
@@ -123,6 +148,11 @@ class Table(unittest.TestCase):
             raise self.site_talk
         return [e for e in self.site_talk if e["n"] > after]
 
+    def read_party(self, address, key):
+        if isinstance(self.site_party, Exception):
+            raise self.site_party
+        return self.site_party
+
     def ask(self, prompt, schema, folder, model):
         self.prompts.append(prompt)
         usual = {"portraits": []} if schema is claude_dm.PORTRAIT_SCHEMA else scene()
@@ -131,11 +161,13 @@ class Table(unittest.TestCase):
             raise reply
         return reply
 
-    def add(self, user, text, bot=False):
+    def message(self, user, text, bot=False):
         self.count += 1
         number = ((int(self.clock * 1000) - 1420070400000) << 22) + self.count
-        self.discord.messages.append(
-            {"id": str(number), "type": 0, "content": text, "author": {"id": user, "bot": bot}})
+        return {"id": str(number), "type": 0, "content": text, "author": {"id": user, "bot": bot}}
+
+    def add(self, user, text, bot=False):
+        self.discord.messages.append(self.message(user, text, bot))
         return self.discord.messages[-1]
 
     def says(self, user, text):
@@ -999,6 +1031,48 @@ def said(n, to, who, emoji="", text="", gone=False):
     return {"n": n, "to": to, "who": who, "emoji": emoji, "text": text, "gone": gone}
 
 
+class Journals(Table):
+    """What characters write down in the story."""
+
+    def setUp(self):
+        super().setUp()
+        self.config["sheets_key"] = "k"
+
+    def write(self, *notes):
+        self.replies = [scene(journal=[dict(zip(("character", "title", "text"), n)) for n in notes])]
+        self.says("erika", "I write it down")
+        self.discord.posts.clear()
+        self.says("erika", "!go")
+        return self.discord.posts[1:]
+
+    def test_what_a_character_writes_down_is_kept(self):
+        self.begin()
+        self.assertEqual(self.write(("Erika", " Ferry  times ", "Last boat at dusk."), ("Nobody", "x", "y"), ("Erika", "", " ")),
+                         ["📓 **Erika** wrote down *Ferry times*."])
+        kept = {"id": 1, "round": 2, "title": "Ferry times", "text": "Last boat at dusk."}
+        self.game = self.new_game()
+        self.game.tick()
+        self.assertEqual(self.shown[-1]["journal"], {"erika": [kept]})
+        self.assertIn("Last boat at dusk.", self.game.scene_prompt({}, [], False))
+        self.assertEqual(self.write(("Erika", "Again", "last boat at dusk.")), [], "not saved twice")
+        for asked in ("!notes", "!notes Erika"):
+            self.says("erika", asked)
+            self.assertIn("**Ferry times**\nLast boat at dusk.", self.discord.posts[-1])
+        self.says("erika", "!notes William")
+        self.assertIn("William hasn't written anything down yet", self.discord.posts[-1])
+        self.says("visitor", "!notes")
+        self.assertIn("Whose notes?", self.discord.posts[-1])
+
+    def test_long_journals(self):
+        self.begin()
+        self.write(*(("Erika", f"Note {n}", f"Text {n} " + "x" * 600) for n in range(1, 106)))
+        journal = self.shown[-1]["journal"]["erika"]
+        self.assertEqual((len(journal), journal[0]["id"], journal[-1]["id"], len(journal[0]["text"])), (60, 46, 105, 500))
+        self.assertEqual(len(self.game.state["journals"]["Erika"]), 105)
+        self.assertNotIn("Text 90 ", self.game.scene_prompt({}, [], False))
+        self.assertIn("Text 91 ", self.game.scene_prompt({}, [], False))
+
+
 class Talking(Table):
     """Reactions and replies between players."""
 
@@ -1177,6 +1251,100 @@ class Talking(Table):
             ("GET", thumb + "?limit=100", "Bot t"), ("PUT", "/channels/1/messages/7/reactions/..%2Fx/@me", "Bot t"),
             ("DELETE", thumb + "/@me", "Bot t"), ("POST", "/channels/1/messages", "Bot t")])
         self.assertEqual(seen[-1][3]["message_reference"], {"message_id": "7", "fail_if_not_exists": False})
+
+
+class PartyTable(Table):
+    """The website's party table and the table talk channel."""
+
+    def setUp(self):
+        super().setUp()
+        self.config["sheets_key"] = "k"
+        self.discord.siblings["table-talk"] = "3"
+        self.begin("jeff", "erika")
+
+    def on_site(self, chat=(), notes=()):
+        self.site_party = {kind: [{"id": n, "who": who, "text": text, "at": int(self.clock) - age}
+                                  for n, who, text, age in given] for kind, given in (("chat", chat), ("notes", notes))}
+        self.game.tick()
+        return [m["content"] for m in self.discord.table_talk]
+
+    def test_from_the_website(self):
+        rope, note = (3, "erika", "Who has the rope?", 5), (1, "jeff", "The bell hums.", 5)
+        both = ["**Erika:** Who has the rope?", "📌 **Jeff** shared a note:\nThe bell hums."]
+        self.assertEqual(self.on_site([(2, "erika", "Last week", 9 * 86400), rope, (4, "nobody", "Hi", 5)], [note]), both)
+        self.game = self.new_game()
+        self.assertEqual(self.on_site([rope], [note]), both, "not said twice after a restart")
+        self.assertEqual(self.on_site([(3, "erika", "Who has rope?", 5)], [])[:1], ["**Erika:** Who has rope?"])
+        self.assertEqual(self.on_site(), [], "deleted, or no longer shared")
+        self.assertEqual(self.on_site([], [note]), both[1:], "shared again")
+        self.assertEqual(len(self.on_site([(9, "jeff", "x" * 5000, 0)])[-1]), 1901)
+        self.assertEqual(self.shown[-1]["chat"], [], "the website has its own already")
+        self.assertEqual(self.prompts, [])
+        self.assertNotIn("rope", self.game.scene_prompt({}, [], False))
+
+    def test_from_discord(self):
+        def typed(user, text, **more):
+            self.discord.table_talk.append({**self.message(user, text), **more})
+            self.game.tick()
+            return self.discord.table_talk[-1]
+
+        first = typed("jeff", "Ask <@erika>, <@123> <:raccoon:99>")
+        typed("visitor", "Who am I?")
+        typed("erika", "", attachments=[{}])
+        typed("erika", "joined", type=7)
+        self.assertEqual(self.shown[-1]["chat"], [
+            {"id": first["id"], "who": "jeff", "text": "Ask <@erika>, @someone :raccoon:", "at": int(self.clock)}])
+        first["content"] = "Never mind"
+        self.game.tick()
+        self.assertEqual(self.shown[-1]["chat"][0]["text"], "Never mind")
+        self.discord.table_talk.remove(first)
+        self.game.tick()
+        self.assertEqual(self.shown[-1]["chat"], [])
+        self.assertEqual(self.shown[-1]["rounds"][-1]["turns"], [])
+
+    def test_trouble_never_spreads(self):
+        lots = [(n, "erika", f"Line {n}", 5) for n in range(1, 121)]
+        self.assertEqual(len(self.on_site(lots[:100])), 100)
+        self.assertEqual(len(self.on_site(lots[20:])), 120, "scrolled off the website's list, not deleted")
+        self.assertEqual(len(self.on_site(lots[19:119])), 119, "one deleted, and an older one back in the list")
+        self.assertEqual(len(self.on_site()), 119, "an empty website doesn't wipe the channel")
+        self.discord.table_talk.clear()
+        self.site_party = SheetsError("The website answered 404", 404)
+        self.game.tick()
+        self.later(6)
+        self.assertEqual(self.logs[-1:], [line for line in self.logs[-1:] if "party table" not in line])
+        self.discord.siblings.clear()
+        self.game = self.new_game()
+        self.game.tick()
+        self.assertNotIn("chat", self.shown[-1])
+
+    def test_someone_deleted_the_programs_post(self):
+        self.on_site([(1, "erika", "Hello", 5)])
+        self.discord.table_talk.clear()
+        self.assertEqual(self.on_site([(1, "erika", "Hello!", 5)]), [])
+        self.assertEqual(self.on_site([(2, "erika", "Again", 5)]), ["**Erika:** Again"])
+
+    def test_over_http(self):
+        with mock.patch.object(talk, "fetch", return_value={"chat": [{"id": 1, "who": "jeff", "text": " Hi ", "at": 5}], "notes": []}):
+            self.assertEqual(party_table.read("a", "k"), {"chat": [{"id": 1, "who": "jeff", "text": "Hi", "at": 5}], "notes": []})
+        for bad in ([], {"chat": []}, {"chat": [{"id": 1}], "notes": []}):
+            with mock.patch.object(talk, "fetch", return_value=bad), self.assertRaises(SheetsError):
+                party_table.read("a", "k")
+        asked = []
+
+        def call(discord, method, path, body=None):
+            asked.append((method, path))
+            return {"guild_id": "7"} if path == "/channels/1" else [
+                {"id": "5", "type": 2, "name": "table-talk"}, {"id": "2", "type": 0, "name": "table-talk"}]
+
+        with mock.patch.object(Discord, "call", call):
+            discord = Discord("t")
+            self.assertEqual(discord.sibling("1", "table-talk"), "2")
+            self.assertEqual([m["id"] for m in discord.recent("2", 50)], ["2", "5"])
+            discord.edit("2", "8", "x")
+            discord.delete("2", "8")
+        self.assertEqual(asked, [("GET", "/channels/1"), ("GET", "/guilds/7/channels"), ("GET", "/channels/2/messages?limit=50"),
+                                 ("PATCH", "/channels/2/messages/8"), ("DELETE", "/channels/2/messages/8")])
 
 
 def mark(kind, name, x, y, icon="", w=1, h=1):
@@ -1613,8 +1781,14 @@ class Trouble(Table):
             self.says("jeff", "I knock")
             self.says("jeff", "!go")
         self.assertEqual(len(self.prompts), 1)
+        self.says("jeff", "? is anyone there")
+        told = [post for post in self.discord.posts if "today's limit" in post]
+        self.assertEqual(len(told), 1, "said once, not every time")
+        self.assertRegex(told[0], r"around \d+:\d\d [AP]M")
+        self.assertTrue(any("max_calls_per_day" in line for line in self.logs))
+        self.replies = [{"answer": "Only the river."}]
         self.later(25 * 60)
-        self.assertEqual(len(self.prompts), 2)
+        self.assertEqual(len(self.prompts), 3, "the question and the round both carry on")
 
     def test_secrets_stay_out_of_sight(self):
         self.replies = [scene(secret_notes="The ferryman did it")]
