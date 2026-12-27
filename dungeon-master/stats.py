@@ -20,13 +20,23 @@ def sheet(state, campaign, name):
     """One character's sheet. Anything the story hasn't touched is as the campaign starts it."""
     saved = state["sheets"].get(name, {})
     numbers = saved.get("stats", {})
-    pack = saved.get("pack")
-    if pack is None:
-        pack = campaign.get("packs", {}).get(name.split()[0], [])
+    pack = saved.get("pack", [])
+    held = {item["name"].casefold() for item in pack}
+    starting = _starting_pack(campaign, name)
+    given = saved.get("given")
+    if given is None:  # saved before this was kept, so judge by whether most of it is there
+        most = sum(i["name"].casefold() in held for i in starting) * 2 >= len(starting)
+        given = [i["name"] for i in starting] if most else []
+    # What the campaign has added since then joins the pack. What the story took away stays gone.
+    pack = [i for i in starting if i["name"] not in given and i["name"].casefold() not in held] + pack
     return {
         "stats": {s["id"]: _within(s, numbers.get(s["id"], s["start"])) for s in campaign.get("stats", [])},
         "pack": [dict(item) for item in pack],
     }
+
+
+def _starting_pack(campaign, name):
+    return campaign.get("packs", {}).get(name.split()[0], [])
 
 
 def shared(state, campaign):
@@ -91,6 +101,7 @@ def apply(state, campaign, characters, absent, stat_changes, pack_changes):
             {key: value for key, value in new["stats"].items() if value != old["stats"][key]})
         if new["pack"] != old["pack"]:
             saved["pack"] = new["pack"]
+            saved["given"] = [i["name"] for i in _starting_pack(campaign, name)]
         had, has = [i["name"] for i in old["pack"]], [i["name"] for i in new["pack"]]
         parts = numbers_changed(name, stats, old["stats"], new["stats"])
         parts += [f"now has {thing}" for thing in has if thing not in had]

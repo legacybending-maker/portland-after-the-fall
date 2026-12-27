@@ -26,6 +26,25 @@
     }
   ],
   "packs": {
+    "Jeff": [
+      { "name": "The Contrary Compass", "note": "Magical. Big brass compass that ignores north and points to the nearest thing that needs mending" },
+      { "name": "Crank lantern", "note": "Rebuilt from a bike dynamo, never needs fuel" },
+      { "name": "Leather tool roll", "note": "Wrenches, files and a very good screwdriver" },
+      { "name": "Waxed rain cloak", "note": "" },
+      { "name": "Field notebook and old TriMet map", "note": "The map is covered in corrections" },
+      { "name": "Pocketknife and fire steel", "note": "" },
+      { "name": "Tin of salvaged screws", "note": "And one gear that fits nothing, so far" }
+    ],
+    "Maegen": [
+      { "name": "The Homecoming Kettle", "note": "Magical. Pours hot tea that tastes like home to whoever drinks it" },
+      { "name": "Tool apron", "note": "A pocket for everything" },
+      { "name": "Sewing and gear repair kit", "note": "Waxed thread, patches, buttons" },
+      { "name": "Sourdough starter in a jar", "note": "Older than the Fall, and needs feeding" },
+      { "name": "Hand-crank label maker", "note": "Still has tape" },
+      { "name": "Canning jars and beeswax wraps", "note": "" },
+      { "name": "Lavender bundle", "note": "For sleep, moths and morale" },
+      { "name": "Half a roll of duct tape", "note": "Saved for emergencies" }
+    ],
     "Erika": [
       { "name": "Field journal and plant press", "note": "" },
       { "name": "Herbal satchel", "note": "" },

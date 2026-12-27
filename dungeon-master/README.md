@@ -63,7 +63,7 @@ The dungeon master keeps these, and nobody else has to. They show on the website
 - **Pack** is what you carry. Everyday gear is assumed.
 - **Hearth** (0 to 10) belongs to everyone, and is how strong your community is.
 
-Someone whose player is away never loses anything. The names, sizes, meanings and starting packs are in the campaign's `campaign.json`. `about` is what players read, and `guide` is what the dungeon master follows. Change a `name` whenever you like, but keep the `id`, because the saved game uses it.
+Someone whose player is away never loses anything. The names, sizes, meanings and starting packs are in the campaign's `campaign.json`. `about` is what players read, and `guide` is what the dungeon master follows. Change a `name` whenever you like, but keep the `id`, because the saved game uses it. Things added to a starting pack reach a game already under way, and nothing gained or lost in play changes.
 
 ## Your character, in your words
 

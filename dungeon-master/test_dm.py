@@ -19,6 +19,7 @@ import background
 import claude_dm
 import dm
 import sheets
+import stats
 import table
 from claude_dm import ClaudeError
 from discord_api import Discord, DiscordError, split_text
@@ -886,10 +887,36 @@ class StatsAndPacks(Table):
         self.game.tick()
         now = self.shown[-1]
         self.assertEqual(sorted(now["party"]), ["erika", "jeff", "maegen", "quinlan", "william"])
-        self.assertEqual(now["party"]["maegen"], {"spirit": 5, "sparks": 1, "pack": []})
+        self.assertEqual(now["party"]["maegen"], {"spirit": 5, "sparks": 1, "pack": CAMPAIGN["packs"]["Maegen"]})
         self.assertEqual([(s["id"], s["name"], s["max"]) for s in now["stats"]], [("spirit", "Spirit", 5), ("sparks", "Sparks", 3)])
         self.assertEqual((now["shared"][0]["name"], now["shared"][0]["value"], now["shared"][0]["max"]), ("Hearth", 3, 10))
         self.assertNotIn("guide", json.dumps(now))
+
+    def test_new_starting_things_reach_a_game_under_way(self):
+        def names(who):
+            return [i["name"] for i in self.game_pack(who)]
+
+        packs = CAMPAIGN["packs"]
+        self.game.campaign = dict(CAMPAIGN, packs={"Erika": packs["Erika"]})
+        self.begin()
+        self.changes([], [thing("Erika", "Mortar and pestle", False), thing("Maegen", "Lantern", note="Lit")])
+        self.changes([], [thing(JEFF, "Pocketknife and fire steel", note="Bent")], user="jeff")
+        before = names("Erika")
+        for kept in (True, False):  # the second time as the first version saved it
+            if not kept:
+                for saved in self.game.state["sheets"].values():
+                    saved.pop("given", None)
+            self.game.campaign = CAMPAIGN
+            self.assertEqual(names("Erika"), before, "what was lost stays lost")
+            self.assertEqual(names("Maegen"), [i["name"] for i in packs["Maegen"]] + ["Lantern"])
+            self.assertEqual(sorted(names(JEFF)), sorted(i["name"] for i in packs["Jeff"]), "no doubles")
+            self.assertIn({"name": "Pocketknife and fire steel", "note": "Bent"}, self.game_pack(JEFF))
+        self.changes([], [thing("Maegen", "Tool apron", False)], user="maegen")
+        self.assertNotIn("Tool apron", names("Maegen"))
+        self.assertIn("The Homecoming Kettle", names("Maegen"))
+
+    def game_pack(self, who):
+        return stats.sheet(self.game.state, self.game.campaign, who)["pack"]
 
     def test_an_older_save_and_a_campaign_without_stats(self):
         self.begin()
