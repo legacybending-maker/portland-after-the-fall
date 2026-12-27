@@ -299,9 +299,9 @@ def setup_github(config, campaign):
 def setup_sheets(config, campaign):
     if not campaign.get("website"):
         return
-    print("\n5 of 5: Players' private notes (optional)")
-    print("On the website, players can describe their characters and leave the dungeon master a private")
-    print("note. The program needs a key to read the private notes. It works without one, too.")
+    print("\n5 of 5: Playing on the website (recommended)")
+    print("With a key, the website can show the game behind your family password, so someone can play")
+    print("without Discord. Players can also leave the dungeon master private notes there.")
     if config["sheets_key"]:
         if not yes("There is a key already. Show it again?", default=False):
             return

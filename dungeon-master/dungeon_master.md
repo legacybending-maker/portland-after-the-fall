@@ -121,7 +121,7 @@ Player messages say what their characters attempt, and what they write about a c
 - `pictures`: things worth a picture that the party saw for the first time in this scene. Usually empty, and never more than two. Someone in the family will have each one drawn.
   - `kind`: `character` for a person or creature likely to matter again, never a passer-by, a player's character or a companion. `place` for somewhere that belongs on the map. `scene` for a rare moment that deserves its own picture.
   - `name`: what the players know it as, up to 40 characters.
-  - `looks`: one to three sentences on how it looks, using only what the scene showed. Leave out anything the players don't know, such as a hidden role, a motive or what comes later. Don't draw attention to a detail in a way the scene didn't.
+  - `looks`: one to three sentences on how it looks, using only what the scene showed. Leave out anything the players don't know, such as a hidden role, a motive or what comes later. Don't draw attention to a detail in a way the scene didn't. For a `scene`, name each player's character and companion in it by first name. There is a reference sheet of how they look, so describe them only where they look different now, such as a new coat or another shape.
 
 Three fields go on the campaign's public website, where strangers could read them. Use only what the whole party has seen in the story. Leave out one player's secrets, hints about what's coming, table talk, surnames and anything about the real players.
 

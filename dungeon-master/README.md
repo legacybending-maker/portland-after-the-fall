@@ -18,7 +18,7 @@ You need a paid Claude plan and a Discord server you own.
 2. Open the `dungeon-master` folder and double-click **Setup.bat**. Windows may warn you about a downloaded file. Choose **More info**, then **Run anyway**.
 3. Follow the questions. Setup installs Python and Claude Code if they're missing, signs you in to Claude, invites the bot, and makes the `#story`, `#table-talk` and `#art-prompts` channels.
 4. The next question is optional: should the program update the website and keep a record of the campaign? If you say yes, a GitHub page opens to make a key. Choose **Only select repositories**, pick the two that setup names, then **Generate token**, and paste the key into the setup window. It lasts a year.
-5. One more optional question makes a key so the program can read players' private notes from the website. Setup shows it and says where it goes in Cloudflare. If the website isn't live yet, run Setup.bat again later to see the key.
+5. The last question makes a key that lets someone play the whole game on the website, and leave the dungeon master private notes there. Say yes unless everyone is on Discord. Setup shows the key and says where it goes in Cloudflare. If the website isn't live yet, run Setup.bat again later to see the key.
 6. Double-click **Start.bat**. Keep its window open or minimized.
 
 ### 3. Protect your plan and your secrets
@@ -45,6 +45,8 @@ Type `!play` and a name in `#story` to take a character, such as `!play Erika`. 
 
 Turns sent from the campaign website count too. They arrive in `#story` through a Discord webhook named after the character. Someone who has only played there can still type `!play` later and keep their character.
 
+**Nobody needs Discord.** The website's play page sits behind the family password and shows the scenes, answers, dice and whose turn it is, usually within half a minute. A player there can join, act, ask, roll, start the story, move on, skip a round or step away. The game itself still runs in `#story`, so what they write shows up there, and their page shows the actions and questions the other players post.
+
 A round closes two minutes after the last awaited player acts, or at the daily cutoff. If nobody acts, the story holds.
 
 **Dice** come up now and then, when a surprise would be fun. The dungeon master asks someone by name, and their first roll after that counts. Bold or funny ideas improve the odds, and there are no sheets or modifiers. If someone doesn't roll before the round closes, it's rolled for them.
@@ -61,7 +63,7 @@ Players can also leave the dungeon master a private note. It is never sent to Di
 
 ## Pictures
 
-When the party meets someone who matters or finds a new place, a ready-made prompt appears in `#art-prompts`. Attach the picture it names, paste the prompt into ChatGPT, and save the result to the Drive folder under the file name it gives. Then tell Claude in the project, who can put it on the website. A prompt describes only what the party has already seen, and there are at most two per round. It's fine to skip any of them.
+When the party meets someone who matters or finds a new place, a ready-made prompt appears in `#art-prompts`. Attach the reference sheet it names (both are in the "Dnd media" Drive folder, and worth saving to your phone), paste the prompt into ChatGPT, and save the result to the Drive folder under the file name it gives. Then tell Claude in the project, who can put it on the website. A prompt describes only what the party has already seen, and there are at most two per round. It's fine to skip any of them.
 
 ## Good to know
 
