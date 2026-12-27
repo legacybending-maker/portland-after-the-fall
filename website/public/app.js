@@ -105,20 +105,41 @@
 
   // Stats and packs are kept by the dungeon master program, which also names them and says what they mean.
   const array = v => Array.isArray(v) ? v : [];
-  const meter = (name, value, max) => {
+  // Tapping a stat or a pack tells why it last changed, with a way to the scene where that happened.
+  const opened = new Set(); // stays as it is when a new turn redraws the page
+  const why = (key, className, inside, game, lines, round) => {
+    const said = el('div', { className: 'why' }, ...lines.map(textContent => el('p', { textContent })));
+    if (array(game.rounds).some(r => r?.number === round)) {
+      said.append(el('button', { type: 'button', textContent: 'Go to that scene', onclick: () => dispatchEvent(new CustomEvent('scene', { detail: round })) }));
+    }
+    const top = el('button', { type: 'button', className }, ...inside);
+    const show = () => { said.hidden = !opened.has(key); top.setAttribute('aria-expanded', !said.hidden); };
+    top.onclick = () => { if (!opened.delete(key)) opened.add(key); show(); };
+    show();
+    return el('div', {}, top, said);
+  };
+  const NEVER = 'No change recorded yet.';
+  const because = v => typeof v === 'string' && v.trim() ? `: ${v.trim().replace(/[.!]*$/, x => x || '.')}` : '. The reason wasn’t written down.';
+  const meter = (key, game, name, value, max, last) => {
     max = Math.min(20, Math.max(1, Math.round(max) || 1));
     value = Math.min(max, Math.max(0, Math.round(value) || 0));
-    return el('div', { className: 'meter' }, el('b', { textContent: name }),
+    const moved = Number(last?.change), when = last?.round > 0 ? ` in round ${last.round}` : '';
+    return why(key, 'meter', [el('b', { textContent: name }),
       el('span', { className: 'pips' }, ...Array.from({ length: max }, (_, i) => el('i', { className: i < value ? 'full' : '' }))),
-      el('span', { textContent: `${value} of ${max}` }));
+      el('span', { textContent: `${value} of ${max}` })], game,
+    [moved ? `${moved > 0 ? 'Up' : 'Down'} ${Math.abs(moved)}${when}${because(last.why)}` : NEVER], moved ? last.round : 0);
   };
-  const metersOf = (game, id) => {
+  // `spot` says which part of the site this is on, so opening a stat in one leaves the others alone.
+  const metersOf = (game, id, spot) => {
     const mine = game?.party?.[id];
-    return mine ? array(game.stats).filter(s => s?.id in mine).map(s => meter(s.name, mine[s.id], s.max)) : [];
+    return mine ? array(game.stats).filter(s => s?.id in mine).map(s => meter(`${spot} ${id} ${s.id}`, game, s.name, mine[s.id], s.max, mine.last?.[s.id])) : [];
   };
-  const packOf = (game, id) => {
+  const packOf = (game, id, spot, heading) => {
+    const last = game?.party?.[id]?.last?.pack, when = last?.round > 0 ? ` in round ${last.round}` : '';
+    const lines = array(last?.changes).filter(x => x?.name).map(x => `${x.change === 'gained' ? `Gained ${x.name}` : x.change === 'lost' ? `Lost ${x.name}` : `${x.name} changed`}${when}${because(x.why)}`);
+    const title = el(heading, {}, why(`${spot} ${id} pack`, 'packed', ['Pack'], game || {}, lines.length ? lines : [NEVER], lines.length ? last.round : 0));
     const pack = array(game?.party?.[id]?.pack).filter(x => x?.name);
-    return pack.length ? el('ul', { className: 'pack' }, ...pack.map(x => el('li', {}, el('strong', { textContent: x.name }), x.note ? `: ${x.note}` : ''))) : el('p', { textContent: 'Nothing worth noting yet.' });
+    return [title, pack.length ? el('ul', { className: 'pack' }, ...pack.map(x => el('li', {}, el('strong', { textContent: x.name }), x.note ? `: ${x.note}` : ''))) : el('p', { textContent: 'Nothing worth noting yet.' })];
   };
 
   // What the visitor typed or chose stays on this device only.
@@ -450,7 +471,7 @@
       return maps.length ? [...maps, away.length && el('p', { textContent: `Elsewhere: ${and(away)}.` })] : [];
     };
     const roundView = r => el('section', { className: 'round' },
-      el('h2', { textContent: `Round ${r.number}` }), ...mapsView(r), ...prose(r.scene),
+      el('h2', { textContent: `Round ${r.number}`, id: `round-${r.number}`, tabIndex: -1 }), ...mapsView(r), ...prose(r.scene),
       ...list(r.answers).flatMap(a => [...list(a?.asked).map(q => line(q?.who, q?.text, `${names[q?.who] || 'Someone'} asked`, q)),
         a?.answer ? el('div', { className: 'answer' }, el('b', { textContent: 'The dungeon master answered' }), ...prose(a.answer)) : null].filter(Boolean)),
       ...list(r.turns).map(t => line(t?.who, t?.text, '', t)),
@@ -513,10 +534,10 @@
       const has = c => game?.party?.[c.id], mine = who();
       const cards = characters.filter(has).sort((a, b) => (b.id === mine) - (a.id === mine));
       $('board').hidden = !(open && seated && cards.length);
-      $('mine').replaceChildren(...(open && seated && mine ? metersOf(game, mine) : []));
-      $('shared').replaceChildren(...array(game?.shared).map(s => el('div', {}, meter(s?.name, s?.value, s?.max), el('p', { textContent: s?.about || '' }))));
+      $('mine').replaceChildren(...(open && seated && mine ? metersOf(game, mine, 'mine') : []));
+      $('shared').replaceChildren(...array(game?.shared).map(s => el('div', {}, meter(`shared ${s?.name}`, game, s?.name, s?.value, s?.max, s?.last), el('p', { textContent: s?.about || '' }))));
       $('cards').replaceChildren(...cards.map(c => el('article', {}, el('img', { src: c.portraitStill || c.portrait, alt: '' }),
-        el('div', {}, el('h3', { textContent: c.name }), ...metersOf(game, c.id), el('h4', { textContent: 'Pack' }), packOf(game, c.id)))));
+        el('div', {}, el('h3', { textContent: c.name }), ...metersOf(game, c.id, 'cards'), ...packOf(game, c.id, 'cards', 'h4')))));
       $('meaning').replaceChildren(...array(game?.stats).flatMap(s => [el('dt', { textContent: s?.name || '' }), el('dd', { textContent: s?.about || '' })]));
     };
 
@@ -538,9 +559,23 @@
     const visiting = () => open && seated && !$('play').hidden && !document.hidden;
     $('door').onsubmit = e => { e.preventDefault(); refresh(); };
     $('earlier').onclick = () => { all = true; draw(); };
+    let going = 0; // the round someone asked to see
+    const arrive = () => {
+      if (!going) return;
+      if (list(game?.rounds).at(-1)?.number !== going) all = true;
+      draw();
+      const scene = $(`round-${going}`);
+      going = 0;
+      scene?.scrollIntoView();
+      scene?.focus({ preventScroll: true });
+    };
+    addEventListener('scene', e => {
+      going = e.detail;
+      if (location.hash === '#play') arrive(); else location.hash = '#play';
+    });
     setInterval(() => { if (visiting()) refresh(); }, EVERY * 1000);
     document.addEventListener('visibilitychange', () => { if (visiting()) refresh(); });
-    addEventListener('hashchange', () => setTimeout(() => { if (visiting()) refresh(); }));
+    addEventListener('hashchange', () => setTimeout(() => { arrive(); if (visiting()) refresh(); }));
     fetch('api/act').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(r => {
       open = !!r.ready;
       draw();
@@ -725,9 +760,9 @@
       // Stats show only on a device that has given the family password.
       const carried = el('div', { className: 'band carried', hidden: true });
       const carry = () => {
-        const meters = metersOf(game, c.id);
+        const meters = metersOf(game, c.id, 'page');
         carried.hidden = !game?.party?.[c.id];
-        if (!carried.hidden) carried.replaceChildren(el('h2', { textContent: 'Right now' }), ...meters, el('h3', { textContent: 'Pack' }), packOf(game, c.id),
+        if (!carried.hidden) carried.replaceChildren(el('h2', { textContent: 'Right now' }), ...meters, ...packOf(game, c.id, 'page', 'h3'),
           el('p', { className: 'small', textContent: 'The dungeon master keeps this up to date. Only people with the family password see it.' }));
       };
       addEventListener('table', carry);
