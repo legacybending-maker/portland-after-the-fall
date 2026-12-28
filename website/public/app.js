@@ -176,7 +176,7 @@
   const play = (characters, met) => {
     const form = $('act'), said = $('said'), words = $('words'), pass = $('pass'), send = $('send');
     const EVERY = 30, ASLEEP = 25 * 60; // seconds; the program checks in at least every 10 minutes
-    let open = false, seated = false, game = null, heard = 0, now = 0, alertKey = '', all = false, asking = false, drawn = '', sent = [], talk = [], shared = [], mail = {}, chatted = [], emoji = [], chat = null, prompted = '';
+    let open = false, seated = false, game = null, heard = 0, now = 0, alertKey = '', all = false, asking = false, drawn = '', sent = [], talk = [], mail = {}, emoji = [], chat = null, prompted = '';
     const hereRolls = {}, die = $('roll'), pip = $('pip'), rolled = $('rolled');
     const names = Object.fromEntries(characters.map(c => [c.id, c.name]));
     const list = v => Array.isArray(v) ? v : [];
@@ -648,6 +648,7 @@
       const arrived = yes && !seated && ['#notes', '#chat'].includes(location.hash);
       seated = yes;
       draw();
+      if (arrived && location.hash === '#chat') fold(false);
       if (arrived) $(location.hash.slice(1)).scrollIntoView();
     };
     const refresh = async () => {
@@ -657,7 +658,8 @@
         const r = await call('api/table', {});
         if (r.error) { if (!seated) $('knock').textContent = r.error; }
         else {
-          ({ table: game, heard, now, alertKey, talk = [], notes: shared = [], mail = {}, chat: chatted = [], emoji = [] } = r);
+          ({ table: game, heard, now, alertKey, talk = [], mail = {}, emoji = [] } = r);
+          setChat(list(r.chat), r.earlier);
           $('knock').textContent = '';
           seat(true);
         }
@@ -843,7 +845,7 @@
           const r = await askNotes(id, notebook.word[id], { action: 'delete', id: n.id });
           drop.disabled = false;
           tellNotes(r.error || 'Deleted.', r.error);
-          if (!r.error) { shared = shared.filter(x => x.id !== n.id); drawChat(); if (notebook.editing === n.id) compose(); }
+          if (!r.error) { forget({ kind: 'note', id: n.id }); if (notebook.editing === n.id) compose(); }
           drawNotes();
         };
         return el('article', {}, el('p', {}, ...(n.lost ? ['This note was locked with an older key, so it can’t be opened.'] : plain(n.text))),
@@ -914,53 +916,119 @@
     addEventListener('beforeunload', e => { if (notebook.dirty) e.preventDefault(); });
     compose();
 
-    // The party table: chat and the notes shared with everyone, oldest first.
-    const SHOWN = 30;
-    let older = false, chatDrawn = '', atTable = false;
+    // The party table: chat, the notes shared with everyone and Discord's table talk, oldest first.
+    // The server sends the newest messages with the table. Older ones come when someone asks for them.
+    const FEW = 8, STEP = 20;
+    const table = { all: new Map(), earlier: false, shown: FEW, found: null, folded: keep.get('folded') === 'yes', drawn: '', seen: false };
+    const keyOf = x => x.kind + x.id;
+    const byTime = (a, b) => a.at - b.at;
+    const setChat = (newest, earlier) => {
+      if (!newest.some(x => table.all.has(keyOf(x)))) table.all.clear(); // so much is new that there may be a gap
+      const from = newest[0]?.at ?? 0;
+      for (const [k, x] of table.all) if (x.at >= from) table.all.delete(k);
+      if (!table.all.size) table.earlier = !!earlier;
+      for (const x of newest) table.all.set(keyOf(x), x);
+    };
+    const askChat = body => call('api/table', { character: who(), ...body }).catch(() => ({ error: 'No connection. Nothing is lost, so try again in a moment.' }));
+    const marked = (text, words) => {
+      const sought = words.split(/\s+/).filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      return sought.length ? String(text).split(new RegExp(`(${sought.join('|')})`, 'gi')).flatMap((x, i) => i % 2 ? [el('mark', { textContent: x })] : plain(x)) : plain(text);
+    };
     const drawChat = () => {
-      const id = who();
+      const id = who(), { found, folded } = table;
       $('chat').hidden = !(open && seated);
       if ($('chat').hidden) return;
-      // Discord's own messages come with the table, once the program links the two.
-      const discord = list(game?.chat).filter(x => x?.text && names[x.who]).map(x => ({ ...x, discord: true }));
+      $('foldchat').setAttribute('aria-expanded', !folded);
+      $('chatbody').hidden = folded;
       $('linked').hidden = !Array.isArray(game?.chat);
-      const everything = [...shared.map(n => ({ ...n, note: true })), ...chatted, ...discord].sort((a, b) => a.at - b.at);
-      const newest = Math.max(0, ...everything.map(x => x.at));
-      if (atTable && !document.hidden) keep.set('table', newest);
+      const everything = [...table.all.values()].filter(x => names[x.who]).sort(byTime);
+      if (table.seen && !document.hidden) keep.set('table', Math.max(0, ...everything.map(x => x.at)));
       const fresh = everything.filter(x => x.who !== id && x.at > Number(keep.get('table'))).length;
       $('shortcuts').firstChild.textContent = fresh ? `Party table (${fresh} new)` : 'Party table';
-      const key = JSON.stringify([id, older, everything]);
-      if (key === chatDrawn) return;
-      chatDrawn = key;
-      $('olderchat').hidden = older || everything.length <= SHOWN;
-      $('chatter').replaceChildren(...(everything.length ? everything.slice(older ? 0 : -SHOWN).map(x => {
-        const c = characters.find(y => y.id === x.who);
-        const drop = x.who === id && !x.note && !x.discord && el('button', { type: 'button', className: 'plain', textContent: 'Delete' });
+      $('chatnews').hidden = !folded || !fresh;
+      $('chatnews').textContent = `${fresh} new ${fresh === 1 ? 'message' : 'messages'}`;
+      const key = JSON.stringify([id, table.shown, table.earlier, found, everything]);
+      if (key === table.drawn) return;
+      table.drawn = key;
+      $('clearchat').hidden = !found;
+      $('morefound').hidden = !found?.earlier;
+      $('olderchat').hidden = !!found || (everything.length <= table.shown && !table.earlier);
+      $('fewerchat').hidden = !!found || table.shown === FEW;
+      $('chatfound').textContent = !found ? '' : found.list.length ? `${found.list.length}${found.earlier ? ' or more' : ''} ${found.list.length === 1 && !found.earlier ? 'message' : 'messages'} with “${found.words}”, newest first.` : `No messages with “${found.words}”.`;
+      const showing = found ? found.list : everything.slice(-table.shown);
+      $('chatter').replaceChildren(...(showing.length || found ? showing.map(x => {
+        const c = characters.find(y => y.id === x.who), note = x.kind === 'note';
+        const drop = x.who === id && x.kind === 'chat' && el('button', { type: 'button', className: 'plain', textContent: 'Delete' });
         if (drop) drop.onclick = async () => {
           if (drop.textContent === 'Delete') { drop.textContent = 'Delete it for good?'; return; }
           drop.disabled = true;
-          await sayChat({ chat: 'remove', id: x.id });
+          if (!(await sayChat({ chat: 'remove', id: x.id })).error) forget(x);
           drop.disabled = false;
         };
-        return el('div', { className: x.note ? 'said shared' : 'said' }, c && el('img', { src: c.portraitStill || c.portrait, alt: '' }),
-          el('div', {}, el('b', { textContent: x.note ? `${names[x.who]} shared a note` : names[x.who] || '' }), el('p', {}, ...plain(x.text)),
-            el('small', { textContent: new Date(x.at * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + (x.discord ? ', in Discord' : '') }), drop));
+        return el('div', { className: note ? 'said shared' : 'said' }, c && el('img', { src: c.portraitStill || c.portrait, alt: '' }),
+          el('div', {}, el('b', { textContent: note ? `${names[x.who]} shared a note` : names[x.who] }), el('p', {}, ...marked(x.text, found?.words || '')),
+            el('small', { textContent: new Date(x.at * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + (x.kind === 'discord' ? ', in Discord' : '') }), drop));
       }) : [el('p', { textContent: 'Nobody has said anything yet.' })]));
     };
+    const forget = x => {
+      table.all.delete(keyOf(x));
+      if (table.found) table.found.list = table.found.list.filter(y => keyOf(y) !== keyOf(x));
+      drawChat();
+    };
     const sayChat = async body => {
-      const r = await call('api/table', { character: who(), ...body }).catch(() => ({ error: 'No connection. Nothing is lost, so try again in a moment.' }));
-      if (r.chat) chatted = r.chat;
+      const r = await askChat(body);
+      if (r.chat) setChat(r.chat, r.earlier);
       $('chatsaid').textContent = r.error || '';
       drawChat();
       return r;
     };
-    $('olderchat').onclick = () => { older = true; drawChat(); };
+    const waiting = async (button, work) => {
+      button.disabled = true;
+      await work();
+      button.disabled = false;
+    };
+    const fold = folded => { table.folded = folded; drawChat(); };
+    $('foldchat').onclick = () => { fold(!table.folded); keep.set('folded', table.folded ? 'yes' : ''); };
+    $('olderchat').onclick = () => waiting($('olderchat'), async () => {
+      const wanted = table.shown + STEP;
+      if (table.all.size < wanted && table.earlier) {
+        const r = await askChat({ chat: 'find', before: Math.min(...[...table.all.values()].map(x => x.at)) });
+        $('chatfound').textContent = r.error || '';
+        if (r.error) return;
+        for (const x of r.chat) if (!table.all.has(keyOf(x))) table.all.set(keyOf(x), x);
+        table.earlier = r.earlier;
+      }
+      table.shown = wanted;
+      drawChat();
+    });
+    $('fewerchat').onclick = () => { table.shown = FEW; drawChat(); $('chat').scrollIntoView(); };
+    const endSearch = () => { table.found = null; $('chatwords').value = ''; drawChat(); };
+    $('clearchat').onclick = endSearch;
+    $('chatwords').oninput = () => { if (table.found && !$('chatwords').value) endSearch(); };
+    const search = async (words, before) => {
+      const r = await askChat({ chat: 'find', words, before });
+      if (r.error) { $('chatfound').textContent = r.error; return; }
+      const had = before ? table.found.list : [];
+      table.found = { words, earlier: r.earlier, list: [...had, ...r.chat.reverse().filter(x => names[x.who] && !had.some(y => keyOf(y) === keyOf(x)))] };
+      drawChat();
+    };
+    $('findchat').onsubmit = e => {
+      e.preventDefault();
+      const words = $('chatwords').value.trim();
+      if (words) holding(e.target, () => search(words)); else endSearch();
+    };
+    $('morefound').onclick = () => waiting($('morefound'), () => search(table.found.words, table.found.list.at(-1).at));
     $('chatform').onsubmit = e => {
       e.preventDefault();
       if (!who()) { $('chatsaid').textContent = 'Choose who you are above first.'; return; }
-      holding(e.target, async () => { if (!(await sayChat({ chat: 'say', text: $('chattext').value })).error) $('chattext').value = ''; });
+      holding(e.target, async () => {
+        if ((await sayChat({ chat: 'say', text: $('chattext').value })).error) return;
+        $('chattext').value = '';
+        if (table.found) endSearch();
+      });
     };
-    new IntersectionObserver(([x]) => { atTable = x.isIntersecting; drawChat(); }).observe($('chatform'));
+    addEventListener('hashchange', () => { if (location.hash === '#chat') fold(false); });
+    new IntersectionObserver(([x]) => { table.seen = x.isIntersecting; drawChat(); }).observe($('chatform'));
 
     // Alerts use the browser's own push service, so there is no address or number to give.
     const bell = $('bell'), rang = $('rang');

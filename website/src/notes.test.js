@@ -26,6 +26,7 @@ function setup(over = {}) {
   return { db, env, notes: post("/api/notes"), sheet: post("/api/sheet"), table: post("/api/table"),
     carried: async (key = env.SHEETS_KEY) => (await worker.fetch(new Request("https://site.example/api/chat", { headers: { Authorization: `Bearer ${key}` } }), env)).json() };
 }
+const shared = async table => (await table({})).chat.filter(x => x.kind === "note");
 const erika = { character: "erika", word: "foxglove" };
 const save = { ...erika, action: "save" };
 
@@ -40,16 +41,16 @@ test("a note is private until it goes on the party table", async () => {
   const [note] = (await notes({ ...save, text: " The bell hums at dusk. " })).notes;
   assert.equal(note.text, "The bell hums at dusk.");
   assert.deepEqual(note.to, []);
-  assert.deepEqual((await table({})).notes, []);
+  assert.deepEqual((await shared(table)), []);
   assert.ok(!JSON.stringify(db.prepare("SELECT * FROM notes").all()).includes("hums"));
 
   await notes({ ...save, id: note.id, text: "The bell hums.", to: "party" });
-  const [seen] = (await table({})).notes;
+  const [seen] = (await shared(table));
   assert.deepEqual([seen.who, seen.text], ["erika", "The bell hums."]);
 
   const again = (await notes({ ...save, id: note.id, text: "Mine again." })).notes;
   assert.deepEqual(again.map(n => [n.text, n.to]), [["Mine again.", []]]);
-  assert.deepEqual((await table({})).notes, []);
+  assert.deepEqual((await shared(table)), []);
 });
 
 test("a note sent to chosen players reaches only them", async () => {
@@ -63,7 +64,7 @@ test("a note sent to chosen players reaches only them", async () => {
   assert.deepEqual((await notes({ character: "william", word: "mandolin" })).received, []);
   assert.equal((await notes({ ...jeff, word: "mandolin" })).status, 403);
   const open = await table({});
-  assert.deepEqual([open.notes, Object.keys(open.mail)], [[], ["jeff"]]);
+  assert.deepEqual([open.chat, Object.keys(open.mail)], [[], ["jeff"]]);
   assert.ok(!JSON.stringify([open, db.prepare("SELECT * FROM notes").all()]).includes("clerk"));
 
   // A change is news again, and taking someone off the list takes the note back.
@@ -145,4 +146,27 @@ test("the program gets what's on the party table, and never a private note", asy
   await notes({ ...save, id: note.id, text: "Only mine now." });
   assert.deepEqual((await carried()).notes.map(n => n.text), ["Second."]);
   assert.equal((await carried("guess")).chat, undefined);
+});
+
+test("the party table is searched and paged, Discord's messages included", async () => {
+  const { db, env, notes, table, carried } = setup();
+  const send = chat => worker.fetch(new Request("https://site.example/api/table", { method: "PUT", headers: { Authorization: `Bearer ${env.SHEETS_KEY}` }, body: JSON.stringify({ rounds: [], chat }) }), env, { waitUntil() {} });
+  const said = (id, text, at) => ({ id: String(id), who: "quinlan", text, at });
+  await send([said(1, "The rope is wet.", 10), said(2, "Sorry", 20), said(3, "Guivnŭ ate the rope", 30)]);
+  await send([said(2, "Sorry!", 20), said(4, "Good dog.", 40)]); // 1 left the list, 2 was edited, 3 was deleted
+  await notes(claim);
+  await notes({ ...save, text: "Private rope." });
+  await notes({ ...save, text: "Rope costs three buttons.", to: "party" });
+  for (let i = 0; i < 40; i++) db.prepare("INSERT INTO chat (who, text, at) VALUES ('jeff', ?, ?)").run(i === 7 ? "100% Rope" : `Line ${i}`, 100 + i);
+  const find = async body => (await table({ chat: "find", ...body })).chat.map(x => x.text);
+  assert.deepEqual(await find({ words: "ROPE" }), ["The rope is wet.", "100% Rope", "Rope costs three buttons."]);
+  assert.deepEqual(await find({ words: "erika rope" }), ["Rope costs three buttons."]);
+  assert.deepEqual(await find({ words: "%" }), ["100% Rope"]);
+  assert.deepEqual(await find({ words: "private" }), []);
+  const newest = await table({});
+  assert.deepEqual([newest.chat.length, newest.earlier, newest.chat.at(-1).kind], [30, true, "note"]);
+  const older = await table({ chat: "find", before: newest.chat[0].at });
+  assert.deepEqual([older.chat.slice(0, 3).map(x => x.text), older.chat.at(-1).id, older.earlier], [["The rope is wet.", "Sorry!", "Good dog."], newest.chat[0].id, false]);
+  assert.equal((await carried()).chat.length, 40); // Discord's own messages never go back to it
+  assert.equal((await table({ chat: "find", words: "rope", password: "guess" })).status, 401);
 });

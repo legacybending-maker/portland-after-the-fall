@@ -2,7 +2,7 @@
 // read it with the family password. Only the latest state is kept, in the D1 database.
 import world from "../public/data/world.json" with { type: "json" };
 import { answer, familyIsOpen, isFamily, isProgram } from "./shared.js";
-import { CHAT, addChat, recentChat } from "./chat.js";
+import { CHAT, DISCORD, addChat, keepDiscord, party, recentChat } from "./chat.js";
 import { NOTES, SENT, mail, sharedNotes } from "./notes.js";
 
 const MAX_TABLE = 400_000;
@@ -18,6 +18,7 @@ const TABLES = [
   NOTES,
   SENT,
   CHAT,
+  DISCORD,
 ];
 // Alerts are only ever sent to the browser makers' own push services.
 const PUSH = /^https:\/\/(?:fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|(?:[\w-]+\.)*push\.apple\.com|(?:[\w-]+\.)*notify\.windows\.com)\//;
@@ -53,6 +54,7 @@ export async function put(request, env, ctx) {
   await prepare(env);
   const old = await recall(env, "table");
   await store(env, "table", text);
+  await keepDiscord(env, list(table.chat));
   const news = old ? newsFor(JSON.parse(old.value), table) : [];
   if (news.length) ctx.waitUntil(alert(env, news, new URL(request.url).origin));
   return answer(200, { ok: true });
@@ -83,8 +85,8 @@ export async function read(request, env) {
   if (body.alerts) return subscribe(body, env);
   if (body.talk) return addTalk(body, env);
   if (body.chat) return addChat(body, env);
-  const [kept, keys, talk, notes, sent, chat] = await Promise.all([recall(env, "table"), alertKeys(env), shownTalk(env), sharedNotes(env), mail(env), recentChat(env)]);
-  return answer(200, { now: seconds(), heard: kept?.at || 0, table: kept ? JSON.parse(kept.value) : null, talk, notes, mail: sent, chat, emoji: EMOJI, alertKey: keys.public });
+  const [kept, keys, talk, sent, { chat, earlier }] = await Promise.all([recall(env, "table"), alertKeys(env), shownTalk(env), mail(env), party(env)]);
+  return answer(200, { now: seconds(), heard: kept?.at || 0, table: kept ? JSON.parse(kept.value) : null, talk, mail: sent, chat, earlier, emoji: EMOJI, alertKey: keys.public });
 }
 
 /** Reactions and replies between players. They are table talk: they never go through the webhook, so they are never turns. */
