@@ -162,16 +162,27 @@
     </form>
   </section>
   <section class="band notebook partytable" id="chat" tabindex="-1" hidden>
-    <h2>The party table</h2>
+    <h2><button type="button" id="foldchat" aria-expanded="true" aria-controls="chatbody">The party table</button></h2>
+    <p id="chatnews" hidden></p>
+    <div id="chatbody">
     <p>Talk and shared notes for everyone in the party. The dungeon master doesn’t read this, and nothing here is a turn.<span id="linked" hidden> It shows in Discord’s table talk too.</span></p>
+    <form id="findchat" class="editor" role="search">
+      <label for="chatwords">Search the party table</label>
+      <div><input id="chatwords" type="search" maxlength="100" placeholder="A word or a name" enterkeyhint="search" autocomplete="off"><button class="big">Search</button></div>
+    </form>
+    <p id="chatfound" role="status"></p>
+    <button type="button" class="plain" id="clearchat" hidden>Back to the newest messages</button>
     <button type="button" class="plain" id="olderchat" hidden>Show earlier messages</button>
+    <button type="button" class="plain" id="fewerchat" hidden>Show only the newest</button>
     <div id="chatter"></div>
+    <button type="button" class="plain" id="morefound" hidden>Show more results</button>
     <form id="chatform" class="editor">
       <label for="chattext">Say something to the party</label>
       <textarea id="chattext" rows="2" maxlength="1000" required></textarea>
       <button class="big">Send</button>
       <p class="note bad" id="chatsaid" role="status"></p>
     </form>
+    </div>
   </section>
   <section class="band notebook" id="notes" tabindex="-1" hidden>
     <h2>Notes</h2>
