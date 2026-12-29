@@ -14,7 +14,9 @@
     { "name": "Pim", "role": "Newsboy", "about": "Pim ran out onto the bare riverbed after treasure, and a dozen neighbors ran after him. Soon he was stuck in the mud and sinking." },
     { "name": "The Giant Sturgeon", "face": true, "about": "An enormous sturgeon, found thrashing in a shrinking pool on the bare riverbed, right beside Pim the newsboy." },
     { "name": "Rook", "role": "One of Prewitt’s adjusters", "still": true, "about": "One of the Evergreen Surety people in grey raincoats. She asked Prewitt, in front of everyone, whether he really owed William. Then she wrapped the rope round her own fists and helped haul Quinlan and Pim out." },
-    { "name": "Mr. Abelard", "about": "The friends found him sitting in the mud of the bare riverbed, waiting for his bride’s ferry. When the river came back, William and Quinlan rescued him together." }
+    { "name": "Mr. Abelard", "about": "The friends found him sitting in the mud of the bare riverbed, waiting for his bride’s ferry. When the river came back, William and Quinlan rescued him together." },
+    { "name": "Ottoline Reyes", "role": "Superintendent of the Works", "about": "Ottoline arrived at sunrise with a crane barge, and wants the bell under the bridge stuffed with sandbags by nightfall." },
+    { "name": "Sorrel Vance", "about": "Sorrel brought thirty singers from Forest Park at sunrise, and wants nobody to go near the bell at all." }
   ],
   "questions": [
     { "id": "from", "ask": "Where do you come from?", "hint": "A place, a family, a job you had before the Fall, or a mystery." },
