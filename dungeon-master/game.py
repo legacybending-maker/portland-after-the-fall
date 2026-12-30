@@ -1150,6 +1150,7 @@ class Game:
             ("Stats and packs now", stats.for_claude(state, self.campaign, self.characters)),
             ("What characters have written down", journal.for_claude(state)),
             ("The maps you drew for the newest scene", minimap.for_claude(state["maps"])),
+            ("Where a close-up would help", minimap.crowded(state["maps"])),
             ("Places you have mapped before", minimap.for_claude(
                 [m for m in state["known_maps"] if m["name"] not in [now["name"] for now in state["maps"]]])),
             ("What absent characters have been doing", background),

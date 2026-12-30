@@ -70,6 +70,8 @@ In Discord, use **Reply** on another player's message. The program adds 💬 to 
 
 Each new scene comes with a small map, or one for each place if the party is split. It shows every character, the people who matter, the main structures, the ways out and the known dangers, and nothing the players haven't seen. The dungeon master is told to match it to the scene. Whatever it doesn't move stays exactly where it was, and the program works out the distances from the squares.
 
+When people crowd into a small part of a place, the dungeon master draws a close-up, where each square covers less ground. Anyone far away is on the larger map beside it. The top of each map says how much a square covers.
+
 A map is 18 squares wide and 14 high. Discord shows the 11 columns where everyone is, so it fits a phone, or the whole map at half size if people are further apart. The website has all of it. The program draws it from emoji, and the website draws its own from the same positions. Each character's icon is set under `map_icons` in `campaign.json`.
 
 ## Stats and packs

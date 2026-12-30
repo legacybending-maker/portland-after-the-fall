@@ -19,6 +19,9 @@ MOST_THINGS = 8  # of each kind, so the key stays short
 MOST_PEOPLE = 16
 LONGEST_NAME = 24
 MOST_FEET = 1000
+CROWD = 4  # this many people within CROWD_COLUMNS by CROWD_ROWS deserve a map of their own
+CROWD_COLUMNS, CROWD_ROWS = 6, 5
+FINE_ENOUGH = 3  # feet in a square, below which a closer look adds nothing
 NEAREST_THINGS = 3  # listed for each character in Discord
 BEINGS = ("character", "person")
 # In drawing order, so a danger or a way out inside a building stays visible, and people come on top.
@@ -191,6 +194,21 @@ def remember(known, maps):
     return ([one for one in known if one["name"].casefold() not in names] + lasting)[-MAPS_REMEMBERED:]
 
 
+def crowded(maps):
+    """For the dungeon master: where people stand so close together that a closer look would help."""
+    advice = []
+    for one in maps:
+        beings = [t for t in one["things"] if t["kind"] in BEINGS]
+        crowds = [[t for t in beings if 0 <= t["x"] - x < CROWD_COLUMNS and 0 <= t["y"] - y < CROWD_ROWS]
+                  for x in range(COLUMNS) for y in range(ROWS)]
+        crowd = max(crowds, key=len)
+        if one["feet"] > FINE_ENOUGH and len(crowd) >= CROWD:
+            feet = max(1, round(one["feet"] * CROWD_COLUMNS / COLUMNS))
+            advice.append(f"- {one['name']}: {', '.join(t['name'] for t in crowd)} are close together. If the next scene "
+                          f"stays with them there, draw a close-up at about {feet} {'foot' if feet == 1 else 'feet'} a square.")
+    return "\n".join(advice)
+
+
 def _part_for_a_phone(one):
     """The columns to show, as start and end: the ones with every character and the most else. None if too spread out."""
     if one["cols"] <= PHONE_COLUMNS:
@@ -221,7 +239,8 @@ def _halved(one):
             right, bottom = (thing["x"] + thing["w"] - 1) // BLOCK, (thing["y"] + thing["h"] - 1) // BLOCK
             things.append(dict(thing, x=x, y=y, w=right - x + 1, h=bottom - y + 1))
     ground = [row[::BLOCK] for row in one["ground"][::BLOCK]]
-    return dict(one, cols=cols, rows=rows, ground=ground, things=things)
+    feet = one["feet"] * BLOCK
+    return dict(one, cols=cols, rows=rows, feet=feet, scale=_scale(feet), ground=ground, things=things)
 
 
 def draw(one):
@@ -236,7 +255,8 @@ def draw(one):
             grid[y][x] = thing["icon"]
     grid = [row[part[0]:part[1]] for row in grid]
     shown = {square for row in grid for square in row}
-    lines = [f"🗺️ **{one['name']}**", *("".join(row) for row in grid)]
+    scale = f" · {one['scale'][0].lower()}{one['scale'][1:]}" if one["scale"] else ""
+    lines = [f"🗺️ **{one['name']}**{scale}", *("".join(row) for row in grid)]
     standing = {(t["x"], t["y"]): t["name"] for t in one["things"] if t["kind"] in BEINGS}
     for title, kinds in (("", ("character",)), ("", ("person", "place")), ("Ways out: ", ("exit",)), ("Dangers: ", ("hazard",))):
         key = []
@@ -254,8 +274,6 @@ def draw(one):
     small = [f"{icon} {name}" for name, icon in GROUND.values() if icon in shown] + ["north is up"]
     if one is not whole:
         small.append("drawn at half size, because everyone is spread out")
-    elif one["scale"]:
-        small.append(one["scale"])
     lines.append("-# " + " · ".join(small))
     return "\n".join(lines)
 
