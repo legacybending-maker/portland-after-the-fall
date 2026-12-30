@@ -1491,7 +1491,7 @@ class Maps(Table):
         drawn, left_out = self.discord.posts[-2:]
         self.assertEqual(self.discord.posts[-3], "The river hums.")
         self.assertEqual(drawn, "\n".join([
-            "🗺️ **The ferry landing**",
+            "🗺️ **The ferry landing** · one square is about 5 feet",
             "🟩🟩🟩🟩🟩🟩🏗️🏗️🏗️🟩🟦",
             "🟩🟩🧭🟩🟩🟩🏗️🏗️🏗️🟩🟦",
             "🟩🟩🍂🟩🟩🟩🏗️🏗️🧔🟩🟦",
@@ -1506,7 +1506,7 @@ class Maps(Table):
             "**Distances in feet**",
             "🍂 Jeff 5 · The ferryman 30 · Loose cable here · Old crane 20 · Path to town 55",
             "🧭 Erika 5 · The ferryman 30 · Loose cable 5 · Old crane 20 · Path to town 60",
-            "-# 🟩 grass · 🟦 water · 🟫 dirt or wood · north is up · One square is about 5 feet"]))
+            "-# 🟩 grass · 🟦 water · 🟫 dirt or wood · north is up"]))
         self.assertEqual(left_out, "Elsewhere: William, Quinlan, Maegen")
         shown = self.shown[-1]
         self.assertEqual(shown["ground"]["w"], {"name": "water", "icon": "🟦"})
@@ -1552,6 +1552,21 @@ class Maps(Table):
         self.assertEqual({t["name"] for t in back[0]["things"]}, {"Maegen", "Old crane", "Path to town", "Fast current"})
         self.assertEqual(back[0]["ground"], first[0]["ground"])
 
+    def test_someone_new_fits_on_a_crowded_map(self):
+        crowd = [mark("person", f"Neighbor {n}", n, 0) for n in range(minimap.MOST_PEOPLE)]
+        self.begin()
+        self.replies = [scene(maps=[drawn_map("Market", crowd)]),
+                        scene(maps=[drawn_map("Market", [mark("person", "Newcomer", 5, 5)], same=True)])]
+        for expected in ("Neighbor 15", "Newcomer"):
+            self.says("erika", "I look around")
+            self.says("erika", "!go")
+            names = [t["name"] for t in self.game.state["maps"][0]["things"]]
+            self.assertEqual(len(names), minimap.MOST_PEOPLE)
+            self.assertIn(expected, names)
+        self.assertIn("The map of Market was full, so it leaves out Neighbor 15.", self.logs)
+        many = self.tidy([drawn_map("Market", [mark("exit", f"Door {n}", n, 0) for n in range(9)])])
+        self.assertEqual([t["name"] for t in many[0]["things"]], [f"Door {n}" for n in range(8)])
+
     def test_a_game_under_way_keeps_its_map(self):
         self.begin()
         old = {"name": "Yard", "cols": 9, "rows": 7, "scale": "One square is about 10 feet", "ground": ["gggggwwww"] * 7,
@@ -1582,6 +1597,30 @@ class Maps(Table):
         self.assertTrue(text[1].startswith("🧭") and text[1].endswith("🍂"))
         self.assertIn("🍂 Jeff 85", text)
         self.assertIn("half size", text[-1])
+        self.assertEqual(text[0], "🗺️ **Bank** · one square is about 10 feet")
+
+    def test_a_crowd_asks_for_a_close_up(self):
+        crowd = [mark("character", "Erika", 4, 4), mark("character", JEFF, 6, 4), mark("person", "Ann", 9, 5)]
+        self.begin()
+        self.replies = [scene(maps=[drawn_map("Market", crowd + [mark("character", "Maegen", 17, 13)], feet=10)])]
+        self.says("erika", "I look around")
+        self.says("erika", "!go")
+        self.assertNotIn("close-up would help", self.game.scene_prompt({}, [], False))
+        self.replies = [scene(maps=[drawn_map("Market", [mark("person", "Bo", 5, 8)], same=True)])]
+        self.says("erika", "I look around")
+        self.says("erika", "!go")
+        self.assertIn("- Market: Erika, Jeff, Ann, Bo are close together. If the next scene stays with them there, "
+                      "draw a close-up at about 3 feet a square.", self.game.scene_prompt({}, [], False))
+        # The close-up has the crowd, and the larger map keeps whoever is far away.
+        near = drawn_map("Market: the well", [dict(t, x=2 * n, y=2 * n) for n, t in enumerate(crowd)], feet=3)
+        wide = drawn_map("Market", [mark("place", "The well", 6, 5)], same=True, gone=["Erika", JEFF, "Ann", "Bo"])
+        self.replies = [scene(maps=[near, wide])]
+        self.says("erika", "I look around")
+        self.says("erika", "!go")
+        maps = self.game.state["maps"]
+        self.assertEqual([[t["name"] for t in one["things"]] for one in maps], [["Erika", "Jeff", "Ann"], ["Maegen", "The well"]])
+        self.assertEqual([one["feet"] for one in maps], [3, 10])
+        self.assertEqual(minimap.crowded(maps), "")
 
     def test_a_messy_map_still_draws(self):
         messy = drawn_map("@everyone **here**", [

@@ -16,8 +16,12 @@ PHONE_COLUMNS = 11  # as many as fit across a phone in Discord
 MOST_MAPS = 3
 MAPS_REMEMBERED = 8
 MOST_THINGS = 8  # of each kind, so the key stays short
+MOST_PEOPLE = 16
 LONGEST_NAME = 24
 MOST_FEET = 1000
+CROWD = 4  # this many people within CROWD_COLUMNS by CROWD_ROWS deserve a map of their own
+CROWD_COLUMNS, CROWD_ROWS = 6, 5
+FINE_ENOUGH = 3  # feet in a square, below which a closer look adds nothing
 NEAREST_THINGS = 3  # listed for each character in Discord
 BEINGS = ("character", "person")
 # In drawing order, so a danger or a way out inside a building stays visible, and people come on top.
@@ -95,27 +99,37 @@ def finer(one):
 
 
 def _carried_over(one, last, known, characters):
-    """What the dungeon master left as it was: the ground, the distances and whatever didn't move."""
+    """What the dungeon master left as it was: the ground, the distances and whatever didn't move, apart from the rest."""
     name = _name(one["name"]).casefold()
     here = next((m for m in [*last, *reversed(known)] if m["name"].casefold() == name), None)
     if not one["same_place"] or not here:
-        return _ground(one["ground"], one["details"]), max(0, min(MOST_FEET, int(one["feet"]))), one["things"]
+        return _ground(one["ground"], one["details"]), max(0, min(MOST_FEET, int(one["feet"]))), [], one["things"]
     # A character may be given by full name, but is kept by first name.
     first_names = {n: n.split()[0] for n in characters}
     touched = [t["name"] for t in one["things"]] + one["gone"]
     touched = {_name(first_names.get(n, n)).casefold() for n in touched}
     still = [t for t in here["things"] if t["name"].casefold() not in touched]
-    return here["ground"], here["feet"], still + one["things"]
+    return here["ground"], here["feet"], still, one["things"]
 
 
-def tidy(given, last, known, characters, icons):
+def _most_that_fit(kind, still, new):
+    """As many of a kind as a map takes, and the names of the rest. What the newest scene put there comes first."""
+    if kind == "character":
+        return [t for t in still + new if t["kind"] == kind], []
+    still, new = ([t for t in things if t["kind"] == kind and _name(t["name"])] for things in (still, new))
+    most = MOST_PEOPLE if kind == "person" else MOST_THINGS
+    room = max(0, most - len(new))
+    return still[:room] + new[:most], [_name(t["name"]) for t in still[room:] + new[most:]]
+
+
+def tidy(given, last, known, characters, icons, log=lambda text: None):
     """The dungeon master's maps, made safe to draw. Each character is on one map at most."""
     maps, placed = [], set()
     # Someone who is named on a map now is there, whatever was carried over to another.
     named = {(n, _name(one["name"])) for one in given[:MOST_MAPS] for t in one["things"] if t["kind"] == "character"
              for n in characters if t["name"] in (n, n.split()[0])}
     for one in given[:MOST_MAPS]:
-        ground, feet, wanted = _carried_over(one, last, known, characters)
+        ground, feet, still, new = _carried_over(one, last, known, characters)
         things, taken = [], set()
         used = {icon for _, icon in GROUND.values()} | {icons.get(n.split()[0], "") for n in characters}
 
@@ -126,7 +140,10 @@ def tidy(given, last, known, characters, icons):
             return icon
 
         for kind in reversed(KINDS):
-            for item in [i for i in wanted if i["kind"] == kind]:
+            fitting, left_off = _most_that_fit(kind, still, new)
+            if left_off:
+                log(f"The map of {_name(one['name']) or 'Here'} was full, so it leaves out {', '.join(left_off)}.")
+            for item in fitting:
                 x, y = _on(item["x"], COLUMNS), _on(item["y"], ROWS)
                 name = _name(item["name"])
                 thing = {"kind": kind}
@@ -138,8 +155,6 @@ def tidy(given, last, known, characters, icons):
                     placed.add(full)
                     first = full.split()[0]
                     thing.update(who=character_id(full), name=first, icon=icons.get(first) or icon_for(kind, ""))
-                elif not name or sum(t["kind"] == kind for t in things) >= MOST_THINGS:
-                    continue
                 else:
                     thing.update(name=name, icon=icon_for(kind, item["icon"].strip()))
                 if kind not in BEINGS:
@@ -179,6 +194,21 @@ def remember(known, maps):
     return ([one for one in known if one["name"].casefold() not in names] + lasting)[-MAPS_REMEMBERED:]
 
 
+def crowded(maps):
+    """For the dungeon master: where people stand so close together that a closer look would help."""
+    advice = []
+    for one in maps:
+        beings = [t for t in one["things"] if t["kind"] in BEINGS]
+        crowds = [[t for t in beings if 0 <= t["x"] - x < CROWD_COLUMNS and 0 <= t["y"] - y < CROWD_ROWS]
+                  for x in range(COLUMNS) for y in range(ROWS)]
+        crowd = max(crowds, key=len)
+        if one["feet"] > FINE_ENOUGH and len(crowd) >= CROWD:
+            feet = max(1, round(one["feet"] * CROWD_COLUMNS / COLUMNS))
+            advice.append(f"- {one['name']}: {', '.join(t['name'] for t in crowd)} are close together. If the next scene "
+                          f"stays with them there, draw a close-up at about {feet} {'foot' if feet == 1 else 'feet'} a square.")
+    return "\n".join(advice)
+
+
 def _part_for_a_phone(one):
     """The columns to show, as start and end: the ones with every character and the most else. None if too spread out."""
     if one["cols"] <= PHONE_COLUMNS:
@@ -209,7 +239,8 @@ def _halved(one):
             right, bottom = (thing["x"] + thing["w"] - 1) // BLOCK, (thing["y"] + thing["h"] - 1) // BLOCK
             things.append(dict(thing, x=x, y=y, w=right - x + 1, h=bottom - y + 1))
     ground = [row[::BLOCK] for row in one["ground"][::BLOCK]]
-    return dict(one, cols=cols, rows=rows, ground=ground, things=things)
+    feet = one["feet"] * BLOCK
+    return dict(one, cols=cols, rows=rows, feet=feet, scale=_scale(feet), ground=ground, things=things)
 
 
 def draw(one):
@@ -224,7 +255,8 @@ def draw(one):
             grid[y][x] = thing["icon"]
     grid = [row[part[0]:part[1]] for row in grid]
     shown = {square for row in grid for square in row}
-    lines = [f"🗺️ **{one['name']}**", *("".join(row) for row in grid)]
+    scale = f" · {one['scale'][0].lower()}{one['scale'][1:]}" if one["scale"] else ""
+    lines = [f"🗺️ **{one['name']}**{scale}", *("".join(row) for row in grid)]
     standing = {(t["x"], t["y"]): t["name"] for t in one["things"] if t["kind"] in BEINGS}
     for title, kinds in (("", ("character",)), ("", ("person", "place")), ("Ways out: ", ("exit",)), ("Dangers: ", ("hazard",))):
         key = []
@@ -242,8 +274,6 @@ def draw(one):
     small = [f"{icon} {name}" for name, icon in GROUND.values() if icon in shown] + ["north is up"]
     if one is not whole:
         small.append("drawn at half size, because everyone is spread out")
-    elif one["scale"]:
-        small.append(one["scale"])
     lines.append("-# " + " · ".join(small))
     return "\n".join(lines)
 
