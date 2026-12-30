@@ -773,7 +773,8 @@ class Game:
             state["round"] + 1)
         changes += journal.add(state, self.characters, result["journal"], state["round"] + 1)
         state["maps"] = minimap.tidy(
-            result["maps"], state["maps"], state["known_maps"], self.characters, self.campaign.get("map_icons", {}))
+            result["maps"], state["maps"], state["known_maps"], self.characters, self.campaign.get("map_icons", {}),
+            self.log)
         state["known_maps"] = minimap.remember(state["known_maps"], state["maps"])
         state["facts"] = [f for f in state["facts"] if f["number"] not in result["facts_retire"]]
         for fact in result["facts_add"]:

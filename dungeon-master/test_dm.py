@@ -1552,6 +1552,21 @@ class Maps(Table):
         self.assertEqual({t["name"] for t in back[0]["things"]}, {"Maegen", "Old crane", "Path to town", "Fast current"})
         self.assertEqual(back[0]["ground"], first[0]["ground"])
 
+    def test_someone_new_fits_on_a_crowded_map(self):
+        crowd = [mark("person", f"Neighbor {n}", n, 0) for n in range(minimap.MOST_PEOPLE)]
+        self.begin()
+        self.replies = [scene(maps=[drawn_map("Market", crowd)]),
+                        scene(maps=[drawn_map("Market", [mark("person", "Newcomer", 5, 5)], same=True)])]
+        for expected in ("Neighbor 15", "Newcomer"):
+            self.says("erika", "I look around")
+            self.says("erika", "!go")
+            names = [t["name"] for t in self.game.state["maps"][0]["things"]]
+            self.assertEqual(len(names), minimap.MOST_PEOPLE)
+            self.assertIn(expected, names)
+        self.assertIn("The map of Market was full, so it leaves out Neighbor 15.", self.logs)
+        many = self.tidy([drawn_map("Market", [mark("exit", f"Door {n}", n, 0) for n in range(9)])])
+        self.assertEqual([t["name"] for t in many[0]["things"]], [f"Door {n}" for n in range(8)])
+
     def test_a_game_under_way_keeps_its_map(self):
         self.begin()
         old = {"name": "Yard", "cols": 9, "rows": 7, "scale": "One square is about 10 feet", "ground": ["gggggwwww"] * 7,

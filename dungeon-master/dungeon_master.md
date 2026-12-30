@@ -150,9 +150,9 @@ Player messages say what their characters attempt, and what they write about a c
   - `feet`: how many feet one square covers, as a whole number, such as 3 for a room, 5 for a yard or 20 for a riverbank. Choose one that fits the whole place on the map with people a few squares apart rather than on top of each other.
   - `ground`: 7 strings of exactly 9 letters, the top row being north. Each letter covers a block of 2 by 2 squares, so the first letter is `x` 0 to 1 and `y` 0 to 1. `g` grass, `t` trees, `w` water, `p` pavement or floor, `d` dirt or wood, `s` sand or mud, `b` wall, `r` rubble, `h` fire or heat, `o` dark. Shape it like the place in the scene: a riverbank, a street between walls, a room.
   - `details`: patches laid over the ground in single squares, for what is thinner than a block: a wall one square thick, the gap for a door, a footbridge, a stream. Each has a `ground` letter, `x`, `y`, `w` and `h`. Ten at most, and often none.
-  - `things`: what players would weigh before acting. Eight of each kind at most, and leave out what doesn't matter.
+  - `things`: what players would weigh before acting. Up to sixteen people and eight of each other kind, and leave out what doesn't matter.
     - `character`: every player's character who is there, absent ones too, each on one map only.
-    - `person`: people and creatures who matter in the scene.
+    - `person`: people and creatures who matter in the scene. Before you finish, go through the scene for everyone it names. Each one who is there must be on the map, newcomers above all. When the party comes back to a place, only the place itself was kept, so give everyone who is there now.
     - `place`: important structures and large objects, and smaller ones someone might use, hide behind or climb.
     - `exit`: ways in and out, named by where they lead, such as "Stairs to the street".
     - `hazard`: dangers the party has noticed, such as "Weak floor" or "Fast current".
