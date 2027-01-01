@@ -44,6 +44,7 @@ Type `!play` and a name in `#story` to take a character, such as `!play Erika`. 
 | `!sheet`, `!sheet Erika`, `!party` | Your stats and pack, someone else's, or everyone's |
 | `!notes`, `!notes Quinlan` | What a character has written down in the story |
 | `!map` | The newest map of where everyone is |
+| `!map closer` | Draws the newest map again, closer to the action, without touching the round. You can add what looks wrong, such as `!map closer Ann should be by the door`. |
 | `!recap`, `!status`, `!help` | The story so far, who has acted, and these commands |
 
 Turns sent from the campaign website count too. They arrive in `#story` through a Discord webhook named after the character. Someone who has only played there can still type `!play` later and keep their character.

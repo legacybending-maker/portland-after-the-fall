@@ -289,9 +289,14 @@ def _distances(one):
     return ["**Distances in feet**", *lines] if lines else []
 
 
+def who(maps):
+    """The players' characters on the maps."""
+    return {t["who"] for one in maps for t in one["things"] if t["kind"] == "character"}
+
+
 def elsewhere(maps, characters):
     """A line for anyone the maps leave out."""
-    on = {t["who"] for one in maps for t in one["things"] if t["kind"] == "character"}
+    on = who(maps)
     off = [name.split()[0] for name in characters if character_id(name) not in on]
     return f"Elsewhere: {', '.join(off)}" if maps and off else ""
 
