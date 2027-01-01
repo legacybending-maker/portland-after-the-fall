@@ -79,6 +79,7 @@ SCENE_SCHEMA = _object(
     places_found=_list(name=TEXT, about=TEXT, lat={"type": "number"}, lon={"type": "number"}),
 )
 ANSWER_SCHEMA = _object(answer=TEXT)
+MAP_SCHEMA = _object(maps=SCENE_SCHEMA["properties"]["maps"])
 PORTRAIT_SCHEMA = _object(portraits=_list(character=TEXT, text=TEXT))
 
 

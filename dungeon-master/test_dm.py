@@ -1622,6 +1622,47 @@ class Maps(Table):
         self.assertEqual([one["feet"] for one in maps], [3, 10])
         self.assertEqual(minimap.crowded(maps), "")
 
+    def test_drawn_again_in_the_middle_of_a_round(self):
+        self.config["sheets_key"] = "k"
+        self.game.tick()
+        self.says("erika", "!play erika")
+        self.says("erika", "!map closer")
+        self.assertIn("no map yet", self.discord.posts[-1])
+        self.replies = [scene(maps=[self.LANDING])]
+        self.says("erika", "!start")
+        self.says("stranger", "!map closer")
+        self.says("erika", "I climb the crane")
+        before = json.loads(json.dumps(self.game.state))
+        self.prompts.clear()
+        near = drawn_map("The landing: the crane", [mark("character", "Erika", 3, 3), mark("character", JEFF, 9, 9)], feet=2)
+        self.replies = [{"maps": [near]}]
+        self.says("erika", "!map closer Jeff is further off")
+        self.assertEqual(len(self.prompts), 1)
+        self.assertTrue(self.prompts[0].endswith('"Jeff is further off"'))
+        self.assertNotIn("climb the crane", self.prompts[0])
+        self.assertIn("drawing the map again", self.discord.posts[-3])
+        self.assertTrue(self.discord.posts[-2].startswith("🗺️ **The landing: the crane** · one square is about 2 feet"))
+        after = self.game.state
+        for kept in ("round", "round_start", "deadline", "scenes", "facts", "secret", "recap", "sheets", "redraw"):
+            self.assertEqual(after[kept], before[kept], kept)
+        shown = self.shown[-1]["rounds"][-1]
+        self.assertEqual([one["name"] for one in shown["maps"]], ["The landing: the crane"])
+        self.assertEqual(shown["scene"], "The river hums.")
+        self.assertIn("I climb the crane", json.dumps(shown["turns"]))
+        # The larger map is still known, and a map that loses someone is turned down.
+        self.assertIn("The ferry landing", [one["name"] for one in after["known_maps"]])
+        self.replies = [{"maps": [dict(near, things=near["things"][:1])]}]
+        self.says("erika", "!map closer")
+        self.assertIn("the old one stays", self.discord.posts[-1])
+        self.assertEqual(minimap.who(self.game.state["maps"]), {"erika", "jeff"})
+        # If Claude can't answer just now, it's tried again by itself.
+        self.replies = [ClaudeError("busy"), {"maps": [near]}]
+        self.says("erika", "!map closer")
+        self.assertEqual(self.game.state["redraw"], "")
+        self.later(60)
+        self.assertIsNone(self.game.state["redraw"])
+        self.assertEqual(sum("The landing: the crane" in post for post in self.discord.posts), 2)
+
     def test_a_messy_map_still_draws(self):
         messy = drawn_map("@everyone **here**", [
             mark("character", "Nobody", 1, 1), mark("character", "Erika", -4, 99), mark("person", "", 2, 2),

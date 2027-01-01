@@ -36,6 +36,8 @@ WEBSITE_ROLL = re.compile(TICK + r" rolled \*\*(\d{1,2})\*\* on a d20")
 # What the website posts when someone takes their seat there.
 WEBSITE_JOIN = "\N{WAVING HAND SIGN} joined the game"
 # A website player's own choices. Nothing here can take another character's seat.
+MAP_AGAIN = ("closer", "redraw")  # after !map
+NO_MAP = "There's no map yet. The next scene brings one."
 WEBSITE_COMMANDS = ("!start", "!go", "!skip", "!away", "!wait", "!around")
 ORDINARY_MESSAGE_TYPES = (0, 19)  # a new message, or a reply
 MISSES_BEFORE_NOT_WAITING = 2
@@ -79,7 +81,7 @@ The dungeon master keeps these up to date, so there's nothing to write down.
 `!notes` what your character has written down in the story. To add something, write it in a turn, like "I note down the ferry times"
 
 **Anytime**
-`!map` where everyone is, `!recap` the story so far, `!status` who has acted, `!go` move on now, `!start` begin the story"""
+`!map` where everyone is, `!map closer` draws it again with a closer look at the action, `!recap` the story so far, `!status` who has acted, `!go` move on now, `!start` begin the story"""
 
 
 def new_state():
@@ -116,6 +118,7 @@ def new_state():
         "next_fact": 1,
         "scenes": [],
         "maps": [],  # where everyone is in the newest scene
+        "redraw": None,  # what a player said when asking for the newest map to be drawn again
         "known_maps": [],  # what stays put in places mapped lately
         "rounds": [],  # for the website's play page: recent rounds as the players saw them
         "chat": {},  # Discord message that is chat, not a turn -> the turn or question it's about
@@ -379,6 +382,8 @@ class Game:
             self.save()
         if state["questions"] and self.may_play():
             self.answer_questions()
+        if state["redraw"] is not None and self.may_play():
+            self.redraw_maps()
         actions = {}
         if state["started"]:
             # Read from Discord each time, so edits and deletions count until the close.
@@ -541,7 +546,16 @@ class Game:
         elif word == "status":
             self.say(self.status())
         elif word == "map":
-            self.show_maps(self.say)
+            how, _, said = rest.strip().partition(" ")
+            if how.lower() not in MAP_AGAIN:
+                self.show_maps(self.say)
+            elif not player:
+                self.say(self.free_characters())
+            elif not state["maps"]:
+                self.say(NO_MAP)
+            elif state["redraw"] is None:
+                state["redraw"] = said.strip()
+                self.say("The dungeon master is drawing the map again. Give it a minute or two. The round carries on as it is.")
         elif word in ("notes", "journal"):
             self.say(self.notes_for(rest, name))
         elif word in ("sheet", "stats", "pack", "inventory", "party"):
@@ -620,7 +634,7 @@ class Game:
         if left_out:
             post(left_out)
         if not maps and post == self.say:
-            post("There's no map yet. The next scene brings one.")
+            post(NO_MAP)
 
     def sheet_for(self, wanted, name):
         """Stats and packs: one character's, or everyone's."""
@@ -818,6 +832,7 @@ class Game:
             self.queue("\n".join(f"{TICK} The die rolled **{number}** for {name.split()[0]}."
                                  for name, number in state["rolled_for"].items()))
         self.queue(result["scene"])
+        state["redraw"] = None
         self.show_maps(self.queue)
         if changes:
             self.queue("\n".join(changes))
@@ -1009,6 +1024,38 @@ class Game:
             self.state["rounds"][-1]["answers"].append({"asked": asked, "answer": result["answer"]})
         self.queue(result["answer"])
         self.book_due = 0
+        self.save()
+        self.flush()
+
+    def redraw_maps(self):
+        """Draw where everyone is once more, without touching the scene, the turns or the round."""
+        state = self.state
+        task = (
+            "# Draw the map again\n\nA player asked for a better map of your newest scene. Give only `maps`, following the "
+            "instructions for that field. The story hasn't moved on: show everyone where they stood when that scene ended, "
+            "and nothing the players have done or said since. Draw a close-up of wherever the action is, with the people "
+            "there spread over most of it, and check it against the scene for anyone missing. Every player's character on "
+            "the maps you drew must be on one of these too."
+        )
+        if state["redraw"]:
+            task += ("\n\nWhat the player said about it, to follow only where the scene agrees:\n"
+                     + json.dumps(state["redraw"], ensure_ascii=False))
+        result = self.call(self.context() + "\n\n" + task, claude_dm.MAP_SCHEMA)
+        if result is None:
+            return
+        state["redraw"] = None
+        maps = minimap.tidy(result["maps"], state["maps"], state["known_maps"], self.characters,
+                            self.campaign.get("map_icons", {}), self.log)
+        if not maps or minimap.who(state["maps"]) - minimap.who(maps):
+            self.log("The new map left someone out, so the old one stays.")
+            self.queue("The new map didn't come out right, so the old one stays. You can ask again with `!map closer`.")
+        else:
+            state["maps"] = maps
+            state["known_maps"] = minimap.remember(state["known_maps"], maps)
+            if state["rounds"]:
+                state["rounds"][-1]["maps"] = minimap.for_website(maps)
+            self.show_maps(self.queue)
+            self.book_due = 0
         self.save()
         self.flush()
 
