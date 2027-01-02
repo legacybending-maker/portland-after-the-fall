@@ -337,8 +337,8 @@
       }
       return icon;
     };
-    const views = {}; // how far each map is zoomed and what is chosen, so a new turn arriving doesn't reset it
-    const mapView = map => {
+    const views = {}; // how far each map is zoomed and what is chosen. A new turn keeps it; a new round or a redrawn map starts again
+    const mapView = (map, round) => {
       if (!map || !whole(map.cols, 3, 40) || !whole(map.rows, 3, 40)) return null;
       const { cols, rows } = map;
       const stands = t => t.kind === 'character' || t.kind === 'person';
@@ -412,7 +412,7 @@
       plan.setAttribute('role', 'img');
       plan.setAttribute('aria-label', `Map, north at the top. The list below says who and what is on it${me ? ' and how far each is from you' : ''}.`);
 
-      const view = views[map.name] ||= { z: 1, left: 0, top: 0, x: -1, y: -1 };
+      const view = views[`${round} ${JSON.stringify(map)}`] ||= { z: 1, left: 0, top: 0, x: -1, y: -1, close: true };
       const pane = el('div', { className: 'pane', tabIndex: 0 }, plan), told = el('p', { className: 'told' });
       pane.setAttribute('aria-label', 'Map. Scroll to move around when zoomed in.');
       pane.setAttribute('role', 'group');
@@ -439,26 +439,48 @@
         }
       };
       const most = () => Math.max(2, 76 * cols / (pane.clientWidth || 1));
-      const buttons = {};
+      // When everyone stands in one part of the map, it opens there (view.close): all of them and one square around,
+      // as large as fits. A player who zooms or moves it is in charge from then on.
+      const crowd = things.filter(stands);
+      const edge = (k, size, end) => end ? Math.min(size, Math.max(...crowd.map(t => t[k])) + 2) : Math.max(0, Math.min(...crowd.map(t => t[k])) - 1);
+      const box = crowd.length && { x: edge('x', cols), y: edge('y', rows), right: edge('x', cols, true), foot: edge('y', rows, true) };
+      const closeUp = () => {
+        if (!box) return null;
+        const width = pane.clientWidth, whole = width * rows / cols, wide = box.right - box.x, high = box.foot - box.y;
+        const cell = Math.min(width / wide, Math.max(whole, screen.height * .55) / high, 76);
+        if (cell * cols / width < 1.25) return null; // hardly closer than the whole map
+        const height = Math.max(whole, high * cell);
+        return { z: cell * cols / width, height, left: (box.x + wide / 2) * cell - width / 2, top: (box.y + high / 2) * cell - height / 2 };
+      };
+      const buttons = {}, zoomed = el('span', { textContent: ' Zoomed in on where everyone is.', hidden: true });
       const lay = () => {
         if (!pane.clientWidth) return;
+        const near = closeUp();
+        if (view.close) Object.assign(view, near ? { z: near.z, left: near.left, top: near.top } : { z: 1, left: 0, top: 0 });
         view.z = Math.min(most(), Math.max(1, view.z));
+        const whole = pane.clientWidth * rows / cols;
+        pane.style.aspectRatio = 'auto'; // only until the height is known, or it would set the width
+        pane.style.height = `${Math.min(whole * view.z, near ? near.height : whole)}px`;
         const { left, top } = view, cell = pane.clientWidth * view.z / cols;
         plan.style.width = `${view.z * 100}%`;
         plan.style.setProperty('--cell', `${cell}px`);
         label(cell);
         pane.scrollTo(left, top);
+        Object.assign(view, { left: pane.scrollLeft, top: pane.scrollTop });
+        zoomed.hidden = !(near && view.close);
+        buttons.all.hidden = !near;
+        buttons.all.textContent = view.z > 1 ? 'Whole map' : 'Show everyone';
         buttons.out.disabled = view.z <= 1;
         buttons.in.disabled = view.z >= most() - .01;
       };
       const zoomTo = (z, x = pane.clientWidth / 2, y = pane.clientHeight / 2) => {
         const to = Math.min(most(), Math.max(1, z)), by = to / view.z;
-        Object.assign(view, { z: to, left: (pane.scrollLeft + x) * by - x, top: (pane.scrollTop + y) * by - y });
+        Object.assign(view, { close: false, z: to, left: (pane.scrollLeft + x) * by - x, top: (pane.scrollTop + y) * by - y });
         lay();
       };
       const centre = t => {
         const cell = pane.clientWidth * view.z / cols;
-        Object.assign(view, { left: (t.x + t.w / 2) * cell - pane.clientWidth / 2, top: (t.y + t.h / 2) * cell - pane.clientHeight / 2 });
+        Object.assign(view, { close: false, left: (t.x + t.w / 2) * cell - pane.clientWidth / 2, top: (t.y + t.h / 2) * cell - pane.clientHeight / 2 });
         lay();
       };
       const choose = (t, x = t.x, y = t.y) => {
@@ -473,6 +495,7 @@
         return buttons[id];
       };
       const tools = el('div', { className: 'chips' }, button('in', '+', 'Zoom in', () => zoomTo(view.z * 1.6)), button('out', '−', 'Zoom out', () => zoomTo(view.z / 1.6)),
+        button('all', 'Whole map', '', () => { if (view.z > 1) zoomTo(1); else { view.close = true; lay(); } }),
         me && button('me', 'Find me', '', () => { view.z = Math.max(view.z, Math.min(most(), 48 * cols / pane.clientWidth)); centre(me); choose(me); }));
 
       const at = e => { const b = plan.getBoundingClientRect(); return [(e.clientX - b.left - plan.clientLeft) / b.width * cols, (e.clientY - b.top - plan.clientTop) / b.height * rows, b.width / cols]; };
@@ -488,7 +511,10 @@
         choose(someone || something || { ...square, name: name[0].toUpperCase() + name.slice(1) });
       });
       // Touch scrolls by itself. A mouse drags, and two fingers zoom.
-      pane.addEventListener('scroll', () => Object.assign(view, { left: pane.scrollLeft, top: pane.scrollTop }));
+      pane.addEventListener('scroll', () => {
+        if (Math.hypot(pane.scrollLeft - view.left, pane.scrollTop - view.top) > 2 && view.close) { view.close = false; zoomed.hidden = true; }
+        Object.assign(view, { left: pane.scrollLeft, top: pane.scrollTop });
+      });
       pane.addEventListener('pointerdown', e => { dragged = false; if (e.pointerType === 'mouse' && e.button === 0) drag = [e.clientX, e.clientY, pane.scrollLeft, pane.scrollTop]; });
       pane.addEventListener('pointermove', e => {
         if (!drag || !e.buttons) { drag = null; return; }
@@ -522,14 +548,14 @@
         mark(t), el('span', {}, t === me ? `${t.name} (you)` : t.name, near(t) && el('small', { textContent: near(t) }))))));
       const used = [...new Set(ground.flat())].map(letter => [letter, game?.ground?.[letter]?.name]).filter(([, name]) => name);
       return el('figure', { className: 'minimap' }, map.name && el('figcaption', { textContent: map.name }),
-        el('p', { className: 'compass', textContent: `North is up. ${map.scale || ''}`.trim() }), pane, tools, told, key,
+        el('p', { className: 'compass', textContent: `North is up. ${map.scale || ''}`.trim() }, zoomed), pane, tools, told, key,
         used.length && el('ul', { className: 'grounds' }, ...used.map(([letter, name]) => {
           const swatch = el('i', { innerHTML: terrain([[letter]]) });
           return el('li', {}, swatch, el('span', { textContent: name }));
         })));
     };
     const mapsView = r => {
-      const maps = list(r.maps).map(mapView).filter(Boolean);
+      const maps = list(r.maps).map(m => mapView(m, r.number)).filter(Boolean);
       const shown = new Set(list(r.maps).flatMap(m => list(m?.things).map(t => t?.who)));
       const away = Object.keys(game?.players || {}).filter(id => names[id] && !shown.has(id));
       return maps.length ? [...maps, away.length && el('p', { textContent: `Elsewhere: ${and(away)}.` })] : [];
