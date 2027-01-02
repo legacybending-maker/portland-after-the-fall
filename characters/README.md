@@ -151,7 +151,7 @@ The images live in the private campaign Drive folder. **Photographs of real peop
 
 These are generated illustrations. Jeff approved using them on the campaign website on 2026-12-26.
 
-The black cat is named only in *Erika's travel pack*, which shows Deirdre. The other pictures often show a black cat with four legs, and that cat has no name or owner. The dog is a German shepherd in most pictures and a husky in the cavern scenes. Guivnŭ's own portrait, `character-Guivnú.png`, shows a German shepherd with a rust-red bandana, a round brass tag, and saddlebags.
+Deirdre's own portrait, `character- Deirdre.png`, was corrected on 2026-12-28 to match the real cat: all black, with no white markings. It takes priority over older pictures of her, such as *Erika's travel pack*. The other pictures often show a black cat with four legs, and that cat has no name or owner. The dog is a German shepherd in most pictures and a husky in the cavern scenes. Guivnŭ's own portrait, `character-Guivnú.png`, shows a German shepherd with a rust-red bandana, a round brass tag, and saddlebags.
 
 **Inspiration only:** `file_000000009d7081fd9a1e4f797fcfb8d0.webp` shows a boy walking above a sleeping dragon. It carries an artist's signature, so it must not be published.
 
